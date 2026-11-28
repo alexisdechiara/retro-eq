@@ -91,3 +91,60 @@ Le garde d'instance unique compile et fonctionne sur une vraie machine : la seco
 - Les expressions avec `AND` (`dpi`, `unicode-ident`) n'ont que des branches admises.
 
 Limites : seul le champ `license` déclaré a été lu, pas le texte des licences ; `cargo deny` n'est pas installé ; le code non Rust embarqué (Skia, téléchargé à la compilation par le moteur de rendu de Slint) n'apparaît pas dans `cargo metadata`.
+
+### 2026-11-28 : essais à l'écran pilotés à distance (personne n'a écouté ni regardé sur place)
+
+Ce commentaire complète les séries ci-dessus. Il couvre deux points qu'elles laissaient « pas vérifié » : la seconde instance avec une fenêtre au premier plan, et l'arrêt brutal pendant le passage d'une variante.
+
+**Conditions**
+
+- `target\release\retro-eq.exe` déjà compilé, sur le PC d'Alexis. Equalizer APO 1.4.2, sortie « Casque (INZONE H9 II - Game) ». Peace fermé (revérifié).
+- Pilotage par l'outil de contrôle d'écran de Claude (clics). Aucune frappe clavier n'a pu être envoyée (voir ticket 17).
+- Test « Duels en jeu », bascule 10 s, bruit blanc en boucle (environ −56 dB capté).
+- Une veille relisait `retro-eq.txt` et `config.txt` toutes les 150 ms et notait chaque changement avec l'heure et le PID de l'appli. Journal de test lu : `t1795872812658.jsonl`. Premier plan lu par `GetForegroundWindow`.
+- Captures dans le scratchpad de la session (hors dépôt), dossier `ecran\`.
+
+**Mesuré : a. fenêtre d'import**
+
+- Pendant un test : « Importer un fichier… » (Mes profils) n'ouvre pas de boîte. Le message est « Un test est en cours : termine-le ou arrête-le d'abord. » (`19-import-refuse-pendant-test.jpg`). La question « la boîte suspend-elle les tics ? » ne se pose donc pas pendant un test. C'est le refus voulu par `importer` (`crates/retro-app/src/pont.rs`, l. 1480-1483).
+- Hors test (Réglages) : la boîte « Ouvrir » s'ouvre, et « Annuler » la ferme sans message ni effet.
+
+**Mesuré : b. seconde instance**
+
+- Fenêtre de la première instance au premier plan : lancée à 14:36:24.528, la seconde se ferme à 14:36:24.632, code 0. Sur stderr : `Retro EQ est déjà ouverte.` Aucune écriture dans le dossier config.
+- Bloc-notes au premier plan, fenêtre de Retro EQ derrière : seconde instance fermée, code 0. Le premier plan reste au Bloc-notes : **la première fenêtre n'est pas ramenée devant**, et rien ne s'affiche.
+- Fenêtre de Retro EQ fermée (cachée près de l'horloge) : même chose, la fenêtre reste cachée.
+
+**Mesuré : c. arrêt brutal pendant une variante**
+
+- La variante (duel 2, Graves +) était active depuis 14:35:44.167 : `Preamp: -4.00 dB` + `PK Fc 122.47448713915891 Hz Gain 4.00 dB Q 0.645`.
+- `Stop-Process -Force` à 14:35:55.725. **La variante reste dans `retro-eq.txt`** (attendu : personne ne peut l'enlever). `etat-moteur.json` ne contenait que la référence (préampli 0, aucun filtre).
+- Relance à 14:36:06.127 : `retro-eq.txt` est réécrit à 14:36:06.142 avec `Preamp: 0.00 dB`, soit la référence en 15 ms.
+- L'accueil propose « Reprendre le test · Duel 2 sur 12 · Ta référence est gardée : tu reprends là où tu t'es arrêté » (`20-relance-apres-arret-brutal-reprendre.jpg`).
+- Le test est **en pause** (« Test en pause », rien ne bascule). La réponse du duel 1 est gardée, visible dans la barre d'avancement (`21-test-repris-en-pause-duel2.jpg`).
+- À la reprise (14:37:35), le journal note `reprise` puis `duel_retire` du duel 2, qui recommence à son premier passage avec un nouveau tirage.
+
+**Mesuré : d. Quitter par l'icône près de l'horloge pendant un duel**
+
+- « Quitter » vers 14:38:04, pendant le passage de la variante.
+- Référence écrite à 14:38:04.576 (`Preamp: 0.00 dB`). Processus parti à 14:38:06. Journal : `{"type":"pause","raison":"Manuelle",...}`.
+- La relance suivante démarre normalement et propose de reprendre le test.
+
+**Mesuré : e. gel. Le menu de l'icône arrête les bascules**
+
+- Duel 2 repris, passage 1 (variante) commencé à 14:37:45.521 (journal) et écrit à 14:37:45.684. La bascule suivante était prévue vers 14:37:55,5.
+- Le menu de l'icône (« Ouvrir Retro EQ / Égaliseur actif / Quitter ») a été ouvert entre 14:37:48 et 14:37:54 : la capture de 14:37:54 le montre ouvert, avec « Prochaine bascule dans 0:01 ».
+- **Aucune bascule n'a eu lieu tant qu'il est resté ouvert** : pas de `passage_demarre` 2 dans le journal, `retro-eq.txt` inchangé jusqu'au « Quitter ». La variante a donc joué environ 19 s (14:37:45.7 → 14:38:04.6) au lieu de 10 s.
+- **Déduit** : la boucle modale du menu Windows bloque la boucle d'événements de Slint, donc le minuteur du test. Toute boîte modale ouverte sur le fil de l'interface aurait le même effet. Pendant un vrai test, ouvrir ce menu allonge un passage sans que personne le voie.
+- En dehors de ce cas, aucun clic resté sans réaction plus d'une seconde. Quelques clics n'ont pris qu'au deuxième essai, sans doute à cause de l'outil (voir ticket 18).
+
+**Mesuré : rendre le son d'origine avec un test en pause**
+
+- Réglages › « Rendre le son d'origine », avec le test toujours en pause, à 14:38:54.
+- `config.txt` est revenu à `Include: peace.txt` (SHA-256 `AC45311B…2FBF9E`). `retro-eq.txt` et `config.txt.avant-retro-eq` sont retirés, `moteur_autorise` repasse à false, `peace.txt` est intact.
+
+**Pas vérifié**
+
+- L'arrêt ou le redémarrage de Windows pendant un duel.
+- Le blocage de l'interface si WASAPI ne répond pas (rien ne l'a provoqué).
+- Le même gel avec d'autres fenêtres modales (boîte « Ouvrir » hors test, par exemple pendant le Visualiseur).
