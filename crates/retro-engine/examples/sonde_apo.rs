@@ -18,6 +18,10 @@
 //! - `reponse <dossier config>` : compare le spectre capté à plat et avec un plateau bas de
 //!   +6 dB à 100 Hz, Q 0,71 (ou haut à 8 kHz avec `SONDE_HAUT`), et le confronte à la courbe
 //!   calculée par `retro-dsp`.
+//! - `rafale <dossier config> <nombre> <pause ms>` : enchaîne `nombre` écritures de courbe
+//!   (deux courbes en alternance, `pause ms` entre deux, 0 accepté) pour voir si le
+//!   renommage final est parfois refusé pendant qu'Equalizer APO relit le fichier. Compte
+//!   réussites et échecs, regroupe les échecs par message, et donne la durée d'une écriture.
 //!
 //! Un son doit jouer sur la sortie par défaut pendant la mesure (le `.wav` fabriqué plus
 //! haut, en boucle). À la fin, le moteur est retiré (`retirer`), même en cas d'erreur.
@@ -80,13 +84,147 @@ mod windows {
                     mesurer_clics(moteur, trames, &depart, &arrivee)
                 })
             }
+            Some("rafale") => {
+                let dossier = PathBuf::from(arg(&args, 1)?);
+                let nombre: u32 = arg(&args, 2)?.parse()?;
+                let pause = Duration::from_millis(arg(&args, 3)?.parse()?);
+                avec_moteur(arg(&args, 1)?, None, |moteur, trames| {
+                    mesurer_rafale(moteur, trames, &dossier, nombre, pause)
+                })
+            }
             _ => Err(USAGE.into()),
         }
     }
 
     const USAGE: &str = "usage : wav <fichier> <sinus|bruit|multi> | delai <dossier> \
         | fondu <dossier> <paliers> <pause ms> | clic <dossier> [paliers] [pause ms] \
-        | clic-filtre <dossier> <cloche|plateau|duel> [paliers] [pause ms] | reponse <dossier>";
+        | clic-filtre <dossier> <cloche|plateau|duel> [paliers] [pause ms] | reponse <dossier> \
+        | rafale <dossier> <nombre> <pause ms>";
+
+    /// Vérifie qu'Equalizer APO suit bien le fichier en ce moment : il ne le relit que si un
+    /// flux audio est actif. On passe le préampli de 0 à −12 dB et on regarde si le niveau
+    /// capté baisse d'environ 12 dB. Rend l'écart mesuré.
+    fn apo_suit_le_fichier(moteur: &mut EqualizerApo, trames: &Receiver<Trame>) -> Issue<f64> {
+        moteur.appliquer(&preampli(0.0))?;
+        std::thread::sleep(Duration::from_millis(300));
+        while trames.try_recv().is_ok() {}
+        let haut = mediane(lire(trames, Duration::from_millis(700)).iter().map(|n| n.1));
+        moteur.appliquer(&preampli(-12.0))?;
+        std::thread::sleep(Duration::from_millis(300));
+        while trames.try_recv().is_ok() {}
+        let bas = mediane(lire(trames, Duration::from_millis(700)).iter().map(|n| n.1));
+        let ecart = haut - bas;
+        if !(10.0..14.0).contains(&ecart) {
+            return Err(format!(
+                "Equalizer APO ne suit pas le fichier (écart capté {ecart:.1} dB au lieu de 12) : \
+                 lance un son sur la sortie par défaut"
+            )
+            .into());
+        }
+        Ok(ecart)
+    }
+
+    /// Le message d'une erreur du moteur, avec le code d'erreur Windows quand il y en a un
+    /// (5 = accès refusé, 32 = fichier utilisé par un autre processus…).
+    fn decrire_erreur(erreur: &retro_engine::ErreurMoteur) -> String {
+        match erreur {
+            retro_engine::ErreurMoteur::Io { source, .. } => match source.raw_os_error() {
+                Some(code) => format!("{erreur} [code Windows {code}, {:?}]", source.kind()),
+                None => format!("{erreur} [{:?}]", source.kind()),
+            },
+            autre => autre.to_string(),
+        }
+    }
+
+    /// Les noms des fichiers temporaires (`*.tmp`) restés dans le dossier config.
+    fn temporaires_restants(dossier: &std::path::Path) -> Vec<String> {
+        std::fs::read_dir(dossier)
+            .map(|entrees| {
+                entrees
+                    .filter_map(Result::ok)
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .filter(|nom| nom.ends_with(".tmp"))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Enchaîne `nombre` écritures en alternant deux courbes, sans s'arrêter à la première
+    /// erreur, et dit combien ont échoué et pourquoi.
+    fn mesurer_rafale(
+        moteur: &mut EqualizerApo,
+        trames: &Receiver<Trame>,
+        dossier: &std::path::Path,
+        nombre: u32,
+        pause: Duration,
+    ) -> Issue<()> {
+        // Avant : Equalizer APO relit-il bien le fichier ? Sinon la rafale ne prouverait rien.
+        let ecart = apo_suit_le_fichier(moteur, trames)?;
+        println!(
+            "avant la rafale : changement de {ecart:.1} dB capté, Equalizer APO suit le fichier"
+        );
+        // Deux courbes de même forme mais de contenus différents : chaque écriture change
+        // vraiment le fichier, donc Equalizer APO le relit à chaque fois.
+        let courbes = [
+            Courbe {
+                preampli_db: -2.0,
+                filtres: vec![cloche(1000.0, 2.0, 1.41)],
+            },
+            Courbe {
+                preampli_db: -2.0,
+                filtres: vec![cloche(1000.0, -2.0, 1.41)],
+            },
+        ];
+        // `BTreeMap` : un dictionnaire trié par clé, pour un affichage stable des messages.
+        let mut echecs: std::collections::BTreeMap<String, u32> = Default::default();
+        let mut durees_ms: Vec<f64> = Vec::with_capacity(nombre as usize);
+        for i in 0..nombre {
+            let debut = Instant::now();
+            let resultat = moteur.appliquer(&courbes[i as usize % 2]);
+            durees_ms.push(debut.elapsed().as_secs_f64() * 1000.0);
+            if let Err(e) = resultat {
+                // `entry(..).or_insert(0)` : la case du message, créée à 0 si elle n'existe pas.
+                *echecs.entry(decrire_erreur(&e)).or_insert(0) += 1;
+            }
+            // Le canal de capture se remplit pendant la rafale : on le vide pour rien perdre
+            // d'important ensuite (les blocs en trop seraient de toute façon sautés).
+            while trames.try_recv().is_ok() {}
+            if !pause.is_zero() {
+                std::thread::sleep(pause);
+            }
+        }
+        let rates: u32 = echecs.values().sum();
+        println!(
+            "rafale de {nombre} écritures, pause {} ms : {} réussies, {rates} échouées",
+            pause.as_millis(),
+            nombre - rates
+        );
+        for (message, fois) in &echecs {
+            println!("   {fois} × {message}");
+        }
+        durees_ms.sort_by(f64::total_cmp);
+        println!(
+            "durée d'un appliquer : min {:.2} ms, médiane {:.2} ms, max {:.2} ms",
+            durees_ms[0],
+            durees_ms[durees_ms.len() / 2],
+            durees_ms[durees_ms.len() - 1]
+        );
+        let restants = temporaires_restants(dossier);
+        println!(
+            "fichiers .tmp restants : {}",
+            if restants.is_empty() {
+                "aucun".to_string()
+            } else {
+                restants.join(", ")
+            }
+        );
+        // Après : Equalizer APO suit-il toujours ? (le dernier fichier écrit a bien été relu)
+        let ecart = apo_suit_le_fichier(moteur, trames)?;
+        println!(
+            "après la rafale : changement de {ecart:.1} dB capté, Equalizer APO suit toujours"
+        );
+        Ok(())
+    }
 
     /// Paliers et pause du fondu, lus à partir de l'argument `i` s'ils sont donnés :
     /// 0 palier (aucun fondu, comme l'appli aujourd'hui) et 20 ms par défaut.
