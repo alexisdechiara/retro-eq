@@ -14,3 +14,7 @@ BRIEF : « Signaler les conflits de touches. »
 - Tests : `controleur/tests/debut.rs` (trois tests « touches mortes »), `raccourcis.rs` (`seules_les_touches_de_reponse_comptent_dans_l_ordre_f6_a_f10`), `textes/debut.rs`.
 - Captures : `--demo` avec `RETRO_EQ_DEMO_TEST=touches-mortes`, écrans `duels` et `mini` (nouvelle option `--ecran mini` de `scripts/capture.sh`).
 - À vérifier sur le PC : qu'une touche réellement prise par une autre appli (par ex. F9 par OBS) est bien refusée par `global-hotkey` au moment où le test la réserve, et que l'annonce et la ligne de la mini-fenêtre apparaissent dès le premier duel.
+
+### 2026-11-28 : essais à l'écran pilotés à distance (personne n'a écouté ni regardé sur place)
+
+Mesuré : au premier duel d'un test « Duels en jeu » lancé sur le PC d'Alexis, rien n'a été annoncé. Il n'y avait ni message d'erreur en bas de la fenêtre, ni ligne « Raccourcis sans effet » sous les touches, et la mini-fenêtre montrait sa barre d'avancement normale (`17-test-duel1-mini-sans-conflit.jpg`, dans le scratchpad de la session, hors dépôt). L'autotest disait « Raccourcis libres ». Pas vérifié : aucun conflit n'a été provoqué (aucune autre appli lancée pour prendre une touche), et aucune touche n'a pu être envoyée pour vérifier que F6 à F10 répondaient.
