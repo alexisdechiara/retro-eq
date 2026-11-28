@@ -3,13 +3,21 @@
 //! Elle écoute la sortie par défaut en loopback pendant que le vrai moteur `EqualizerApo`
 //! change la courbe, et mesure ce qui arrive vraiment au son :
 //!
-//! - `wav <fichier> <sinus|bruit>` : fabrique un son d'essai de 60 s (niveau modéré) ;
+//! - `wav <fichier> <sinus|bruit|multi>` : fabrique un son d'essai de 60 s (niveau modéré) ;
 //! - `delai <dossier config>` : bascule le préampli entre 0 et −12 dB et mesure le délai
 //!   entre l'écriture du fichier et le changement de niveau capté ;
 //! - `fondu <dossier config> <paliers> <pause ms>` : même chose avec le fondu par paliers,
 //!   et affiche le niveau capté toutes les 20 ms autour de chaque bascule ;
+//! - `clic <dossier config> [paliers] [pause ms]` : avec le sinus de 1 kHz, cherche une
+//!   cassure de la forme d'onde quand le préampli passe de 0 à −12 dB et retour ;
+//! - `clic-filtre <dossier config> <cloche|plateau|duel> [paliers] [pause ms]` : la même
+//!   recherche quand ce sont des filtres qui changent, comme à la bascule A/B d'un duel :
+//!   `cloche` (+6 dB à 1 kHz, Q 1,41 : le niveau du sinus change), `plateau` (plateau bas
+//!   +6 dB à 100 Hz, Q 0,71 : le niveau à 1 kHz ne bouge presque pas), `duel` (une référence
+//!   à quelques filtres contre sa variante de +3 dB sur la zone Médiums, volumes égalisés) ;
 //! - `reponse <dossier config>` : compare le spectre capté à plat et avec un plateau bas de
-//!   +6 dB à 100 Hz, Q 0,71, et le confronte à la courbe calculée par `retro-dsp`.
+//!   +6 dB à 100 Hz, Q 0,71 (ou haut à 8 kHz avec `SONDE_HAUT`), et le confronte à la courbe
+//!   calculée par `retro-dsp`.
 //!
 //! Un son doit jouer sur la sortie par défaut pendant la mesure (le `.wav` fabriqué plus
 //! haut, en boucle). À la fin, le moteur est retiré (`retirer`), même en cas d'erreur.
@@ -33,7 +41,7 @@ fn main() {
 mod windows {
     use retro_audio::windows_impl::CaptureLoopback;
     use retro_audio::{Capture, Trame};
-    use retro_dsp::{Courbe, Filtre, TypeFiltre};
+    use retro_dsp::{Courbe, Filtre, Spectre, TypeFiltre};
     use retro_engine::{EqualizerApo, Moteur};
     use std::error::Error;
     use std::f64::consts::PI;
@@ -60,16 +68,106 @@ mod windows {
             }
             Some("reponse") => avec_moteur(arg(&args, 1)?, None, mesurer_reponse),
             Some("clic") => {
-                let paliers: u32 = args.get(2).map_or(Ok(0), |a| a.parse())?;
-                let pause: u64 = args.get(3).map_or(Ok(20), |a| a.parse())?;
-                avec_moteur(
-                    arg(&args, 1)?,
-                    Some((paliers, Duration::from_millis(pause))),
-                    mesurer_clics,
-                )
+                let fondu = fondu_optionnel(&args, 2)?;
+                avec_moteur(arg(&args, 1)?, Some(fondu), |moteur, trames| {
+                    mesurer_clics(moteur, trames, &preampli(0.0), &preampli(-12.0))
+                })
             }
-            _ => Err("usage : wav <fichier> <sinus|bruit> | delai <dossier> | fondu <dossier> <paliers> <pause ms> | reponse <dossier>".into()),
+            Some("clic-filtre") => {
+                let (depart, arrivee) = paire_de_filtres(arg(&args, 2)?)?;
+                let fondu = fondu_optionnel(&args, 3)?;
+                avec_moteur(arg(&args, 1)?, Some(fondu), |moteur, trames| {
+                    mesurer_clics(moteur, trames, &depart, &arrivee)
+                })
+            }
+            _ => Err(USAGE.into()),
         }
+    }
+
+    const USAGE: &str = "usage : wav <fichier> <sinus|bruit|multi> | delai <dossier> \
+        | fondu <dossier> <paliers> <pause ms> | clic <dossier> [paliers] [pause ms] \
+        | clic-filtre <dossier> <cloche|plateau|duel> [paliers] [pause ms] | reponse <dossier>";
+
+    /// Paliers et pause du fondu, lus à partir de l'argument `i` s'ils sont donnés :
+    /// 0 palier (aucun fondu, comme l'appli aujourd'hui) et 20 ms par défaut.
+    fn fondu_optionnel(args: &[String], i: usize) -> Issue<(u32, Duration)> {
+        let paliers: u32 = args.get(i).map_or(Ok(0), |a| a.parse())?;
+        let pause: u64 = args.get(i + 1).map_or(Ok(20), |a| a.parse())?;
+        Ok((paliers, Duration::from_millis(pause)))
+    }
+
+    fn cloche(frequence_hz: f64, gain_db: f64, q: f64) -> Filtre {
+        Filtre {
+            type_filtre: TypeFiltre::Cloche,
+            frequence_hz,
+            gain_db,
+            q,
+        }
+    }
+
+    /// Les deux courbes entre lesquelles `clic-filtre` bascule.
+    ///
+    /// Pour `cloche` et `plateau`, la courbe « plate » garde le même filtre à 0 dB plutôt que
+    /// de n'en avoir aucun : à 0 dB il ne change rien au son, mais les deux courbes ont alors
+    /// la même disposition de filtres, seule condition pour que le fondu du moteur puisse
+    /// interpoler les gains (sinon il écrit directement la courbe d'arrivée).
+    ///
+    /// `duel` imite une vraie paire A/B : la variante est la référence plus un filtre de zone
+    /// (comme `retro_core::zone::variante`), donc elle a un filtre de plus. Le fondu n'a alors
+    /// rien à interpoler : c'est exactement ce qui se passerait dans l'appli.
+    fn paire_de_filtres(cas: &str) -> Issue<(Courbe, Courbe)> {
+        let avec = |filtre: Filtre| Courbe {
+            preampli_db: 0.0,
+            filtres: vec![filtre],
+        };
+        match cas {
+            "cloche" => Ok((
+                avec(cloche(1000.0, 0.0, 1.41)),
+                avec(cloche(1000.0, 6.0, 1.41)),
+            )),
+            "plateau" => {
+                let plateau = |gain_db| Filtre {
+                    type_filtre: TypeFiltre::PlateauBas,
+                    frequence_hz: 100.0,
+                    gain_db,
+                    q: 0.71,
+                };
+                Ok((avec(plateau(0.0)), avec(plateau(6.0))))
+            }
+            "duel" => {
+                // Une référence comme en donnerait l'égaliseur à 10 bandes (cloches Q 1,41).
+                let reference = Courbe {
+                    preampli_db: 0.0,
+                    filtres: vec![
+                        cloche(62.0, 2.0, 1.41),
+                        cloche(250.0, -2.0, 1.41),
+                        cloche(4000.0, 2.5, 1.41),
+                    ],
+                };
+                // La variante « Médiums + » : le filtre de zone de `retro_core::zone`, une
+                // cloche au centre géométrique de 500–2000 Hz (1000 Hz), Q = centre / largeur.
+                let mut variante = reference.clone();
+                variante
+                    .filtres
+                    .push(cloche(1000.0, 3.0, 1000.0 / (2000.0 - 500.0)));
+                // Les volumes sont égalisés comme dans un duel sans capture (bruit rose).
+                Ok(retro_dsp::egaliser_volumes(
+                    &reference,
+                    &variante,
+                    &Spectre::rose(64),
+                ))
+            }
+            _ => Err("cas inconnu : cloche, plateau ou duel".into()),
+        }
+    }
+
+    /// Même nombre de filtres, mêmes types, fréquences et Q : la condition pour que le fondu
+    /// de `EqualizerApo` interpole (voir `paliers` dans `src/equalizer_apo.rs`).
+    fn meme_disposition(a: &Courbe, b: &Courbe) -> bool {
+        a.filtres.len() == b.filtres.len()
+            && a.filtres.iter().zip(&b.filtres).all(|(x, y)| {
+                x.type_filtre == y.type_filtre && x.frequence_hz == y.frequence_hz && x.q == y.q
+            })
     }
 
     fn arg(args: &[String], i: usize) -> Issue<&str> {
@@ -79,10 +177,14 @@ mod windows {
     }
 
     /// Lance la mesure, puis retire toujours le moteur, pour rendre `config.txt`.
+    ///
+    /// `mesure` est une fonction ou une fermeture (closure) appelée une fois : `impl FnOnce`
+    /// accepte les deux, ce qui permet de lui passer des courbes choisies sur la ligne de
+    /// commande.
     fn avec_moteur(
         dossier: &str,
         fondu: Option<(u32, Duration)>,
-        mesure: fn(&mut EqualizerApo, &Receiver<Trame>) -> Issue<()>,
+        mesure: impl FnOnce(&mut EqualizerApo, &Receiver<Trame>) -> Issue<()>,
     ) -> Issue<()> {
         let mut moteur = EqualizerApo::nouveau(PathBuf::from(dossier));
         if let Some((paliers, pause)) = fondu {
@@ -196,49 +298,107 @@ mod windows {
             .fold(0.0, f64::max)
     }
 
-    /// Avec le sinus de 1 kHz en lecture : bascule le préampli 0 / −12 dB et compare le plus
-    /// grand saut capté juste après chaque bascule au saut ordinaire.
-    fn mesurer_clics(moteur: &mut EqualizerApo, trames: &Receiver<Trame>) -> Issue<()> {
-        moteur.appliquer(&preampli(0.0))?;
-        std::thread::sleep(Duration::from_millis(500));
-        let lire_sauts = |pendant: Duration| -> Vec<f64> {
-            let fin = Instant::now() + pendant;
-            let mut sauts = Vec::new();
-            while Instant::now() < fin {
-                if let Ok(t) = trames.recv_timeout(Duration::from_millis(50)) {
-                    sauts.push(saut_max(&t.echantillons));
-                }
+    /// Durée d'une fenêtre d'observation : assez pour couvrir le délai d'Equalizer APO
+    /// (≈ 40 ms) et un fondu de quelques paliers, avec de la marge.
+    const FENETRE: Duration = Duration::from_millis(400);
+
+    /// Le pire saut capté pendant `pendant` (0 si aucun bloc n'est arrivé).
+    fn pire_saut(trames: &Receiver<Trame>, pendant: Duration) -> f64 {
+        let fin = Instant::now() + pendant;
+        let mut pire: f64 = 0.0;
+        while Instant::now() < fin {
+            if let Ok(t) = trames.recv_timeout(Duration::from_millis(50)) {
+                pire = pire.max(saut_max(&t.echantillons));
             }
-            sauts
-        };
-        while trames.try_recv().is_ok() {}
-        let ordinaire = mediane(lire_sauts(Duration::from_secs(2)).into_iter());
-        println!("saut ordinaire à plat : {ordinaire:.5}");
-        // Pour chaque bascule, une fenêtre témoin de même durée sans bascule, au même niveau :
-        // on compare le pire saut des deux. Sans clic, les deux se valent.
-        let pire_de = |sauts: Vec<f64>| sauts.into_iter().fold(0.0, f64::max);
-        let (mut avec, mut temoin) = (Vec::new(), Vec::new());
-        for i in 0..10 {
-            let cible = if i % 2 == 0 { -12.0 } else { 0.0 };
-            while trames.try_recv().is_ok() {}
-            moteur.appliquer(&preampli(cible))?;
-            let bascule = pire_de(lire_sauts(Duration::from_millis(400)));
-            let calme = pire_de(lire_sauts(Duration::from_millis(400))).max(1e-9);
-            println!(
-                "bascule {} → {cible:+.0} dB : pire saut {:.1} × celui de la fenêtre témoin",
-                i + 1,
-                bascule / calme
-            );
-            avec.push(bascule / calme);
-            temoin.push(calme / ordinaire);
         }
-        avec.sort_by(f64::total_cmp);
+        pire
+    }
+
+    /// Le pire saut « ordinaire » d'une courbe, en régime établi : on l'applique, on laisse
+    /// Equalizer APO la charger, puis on prend le pire saut de trois fenêtres de même durée
+    /// que celles des bascules (le plus grand des trois, pour ne pas être trop sévère).
+    fn saut_etabli(
+        moteur: &mut EqualizerApo,
+        trames: &Receiver<Trame>,
+        courbe: &Courbe,
+    ) -> Issue<f64> {
+        moteur.appliquer(courbe)?;
+        std::thread::sleep(Duration::from_millis(500));
+        while trames.try_recv().is_ok() {}
+        Ok((0..3)
+            .map(|_| pire_saut(trames, FENETRE))
+            .fold(0.0, f64::max))
+    }
+
+    /// Avec le sinus de 1 kHz en lecture : bascule 10 fois entre `depart` et `arrivee`, et
+    /// compare le pire saut capté juste après chaque bascule au saut ordinaire.
+    ///
+    /// Le saut ordinaire dépend du niveau du sinus : à −12 dB il est 4 fois plus petit qu'à
+    /// 0 dB. On le mesure donc en régime établi pour **chacune** des deux courbes, et on
+    /// compare chaque bascule au plus grand des deux. Une transition sans cassure ne dépasse
+    /// jamais le plus fort des deux régimes : le rapport reste ≈ 1 dans les deux sens.
+    fn mesurer_clics(
+        moteur: &mut EqualizerApo,
+        trames: &Receiver<Trame>,
+        depart: &Courbe,
+        arrivee: &Courbe,
+    ) -> Issue<()> {
+        let fondu = if meme_disposition(depart, arrivee) {
+            "possible (même disposition de filtres)"
+        } else {
+            "sans effet ici (dispositions de filtres différentes : écriture directe)"
+        };
+        println!("fondu du moteur : {fondu}");
+        // Le texte exact qu'Equalizer APO lira, pour qu'on sache ce qui a été mesuré.
+        for (nom, courbe) in [("départ", depart), ("arrivée", arrivee)] {
+            println!("courbe de {nom} :");
+            for ligne in retro_engine::texte_config(courbe).lines().skip(1) {
+                println!("   {ligne}");
+            }
+        }
+        let saut_depart = saut_etabli(moteur, trames, depart)?;
+        let saut_arrivee = saut_etabli(moteur, trames, arrivee)?;
         println!(
-            "rapport bascule / témoin : médiane {:.1} ×, pire {:.1} × (≈ 1 : pas de cassure ; nettement > 2 : clic)",
-            avec[avec.len() / 2],
-            avec[avec.len() - 1]
+            "saut ordinaire en régime établi : départ {saut_depart:.5}, arrivée {saut_arrivee:.5}"
         );
-        moteur.appliquer(&preampli(0.0))?;
+        let reference = saut_depart.max(saut_arrivee).max(1e-9);
+        if reference < 1e-6 {
+            return Err("rien ne joue sur la sortie par défaut : lance le sinus".into());
+        }
+        // On repart de `depart` : la 1re bascule va vers `arrivee`.
+        moteur.appliquer(depart)?;
+        std::thread::sleep(Duration::from_millis(500));
+        let (mut aller, mut retour) = (Vec::new(), Vec::new());
+        for i in 0..10 {
+            let (cible, sens) = if i % 2 == 0 {
+                (arrivee, "départ → arrivée")
+            } else {
+                (depart, "arrivée → départ")
+            };
+            while trames.try_recv().is_ok() {}
+            moteur.appliquer(cible)?;
+            let rapport = pire_saut(trames, FENETRE) / reference;
+            println!(
+                "bascule {} ({sens}) : pire saut {rapport:.2} × le régime établi",
+                i + 1
+            );
+            if i % 2 == 0 {
+                aller.push(rapport);
+            } else {
+                retour.push(rapport);
+            }
+            // Laisse le son se poser avant la bascule suivante.
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        for (sens, rapports) in [("départ → arrivée", aller), ("arrivée → départ", retour)]
+        {
+            let pire = rapports.iter().copied().fold(0.0, f64::max);
+            println!(
+                "{sens} : médiane {:.2} ×, pire {pire:.2} × (≈ 1 : pas de cassure ; nettement > 2 : clic)",
+                mediane(rapports.into_iter())
+            );
+        }
+        moteur.appliquer(depart)?;
         Ok(())
     }
 
