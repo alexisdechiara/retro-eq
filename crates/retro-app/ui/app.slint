@@ -135,13 +135,13 @@ component BoutonFenetre {
     accessible-role: button;
     accessible-label: nom;
     accessible-action-default => { root.active(); }
-    Rectangle { background: danger ? (zone.has-hover ? Theme.fermer.brighter(0.2) : Theme.fermer) : zone.has-hover ? Theme.doux : transparent; }
+    Rectangle { background: zone.has-hover ? (danger ? Theme.fermer : Theme.doux) : transparent; }
     Signe {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         code: signe;
         taille: 12px;
-        couleur: danger ? white : Theme.discret;
+        couleur: danger && zone.has-hover ? white : Theme.discret;
     }
     zone := TouchArea { clicked => { root.active(); } }
 }

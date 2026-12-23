@@ -26,7 +26,7 @@ Le test se fait **en conditions réelles** : l'égaliseur bascule automatiquemen
 
 ## Operating Context
 
-- Windows, casque branché via son dongle. Retro EQ remplace Peace et les autres interfaces : leurs fichiers (`.peace`, `.txt` Equalizer APO, AutoEQ ParametricEQ, Wavelet) se gèrent dans Réglages › Importer et exporter.
+- Windows, casque branché via son dongle. Retro EQ remplace Peace et les autres interfaces : leurs fichiers (`.peace`, `.txt` Equalizer APO, AutoEQ ParametricEQ, Wavelet) se gèrent dans Réglages › Fichiers.
 - L'égaliseur d'INZONE Hub doit être à plat pendant les tests (sinon il s'ajoute au nôtre) : vérifié par l'autotest.
 - Usage pendant des jeux (FPS notamment), des vidéos YouTube / streaming et des appels Discord.
 - Le test dure plusieurs minutes à une heure et peut se faire en plusieurs sessions.
@@ -43,7 +43,7 @@ MVP confirmé :
 - Point de départ : presets de base calculés pour le casque, import depuis AutoEQ (recherche du casque dans la base, gardée en local) ou d'un fichier Peace / Equalizer APO.
 - Résultat proposé comme nouvelle version du profil : elle s'active d'un clic et l'ancienne reste restaurable ; export possible en Peace, Equalizer APO, AutoEQ, Wavelet.
 - Premier lancement avec autotest, puis **duel d'essai** (différence énorme, vérifie de bout en bout que le son change) ; page Diagnostic, page Réglages ; échelle de confiance unique (Indice / Probable / Sûr selon le risque de hasard).
-- **Français et anglais dès la v1** (langue de Windows par défaut, choix au premier lancement et dans Réglages › Apparence). Textes traduits avec le système de traduction intégré de Slint ; le français, plus long, sert de cas le plus exigeant pour les mises en page.
+- **Français et anglais dès la v1** (langue de Windows par défaut, choix au premier lancement et dans Réglages › Général). Textes traduits avec le système de traduction intégré de Slint ; le français, plus long, sert de cas le plus exigeant pour les mises en page.
 - Fiabilité : reprise après plantage ou PC éteint (référence remise au démarrage, réponses gardées, duel interrompu rejoué), détection d'une nouvelle sortie audio (dongle sur un autre port), fermeture de la fenêtre sans couper l'égaliseur (réduction dans la barre des tâches par défaut), désinstallation qui rend le son d'origine.
 - Chaque passage note l'appli au premier plan : l'Empreinte montre les préférences par activité (jeu, vidéo, Discord), base des profils par appli.
 - Versions de chaque profil (chaque test en crée une, comparables à l'aveugle, restaurables).
@@ -56,7 +56,7 @@ Hors MVP (prévu plus tard) : connexions de services (Spotify, Deezer, YouTube M
 ## Brand Commitments
 
 - Nom : **Retro EQ** (ex-EQ Duel). Logo : rond avec barres d'égaliseur asymétriques et fentes de coucher de soleil, « EQ » en Anton.
-- Direction visuelle retenue : **Station Pilleur**, sombre et rétro-futuriste années 80, avec des **représentations d'appareils audio** (platines cassette A/B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, touches de clavier en relief). Navigation : barre de titre à onglets par défaut, rail latéral en option (Réglages › Apparence). Les choix précis relèvent de DESIGN.md.
+- Direction visuelle retenue : **Station Pilleur**, sombre et rétro-futuriste années 80, avec des **représentations d'appareils audio** (platines cassette A/B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, touches de clavier en simple contour, voir ADR-0016). Navigation : barre de titre à onglets par défaut, rail latéral en option (Réglages › Général). Les choix précis relèvent de DESIGN.md.
 - Préférence de travail : lors d'une modification importante d'un écran de maquette, conserver l'ancienne version dans une section « Archives ».
 
 ## Evidence on Hand

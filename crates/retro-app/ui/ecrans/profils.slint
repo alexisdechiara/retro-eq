@@ -1,51 +1,40 @@
 import { Theme } from "../theme.slint";
 import { Appli, Ecran, Profils, LigneProfil, LigneRangee, AutoEq, Clavier } from "../etat.slint";
 import { PanneauAutoEq } from "autoeq.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, EcranCourbe, Confiance, ChampTexte, Touche } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, Depliant, EcranCourbe, Confiance, ChampTexte, Touche } from "../composants.slint";
 
-// Une cassette : un profil. Cliquable et activable au clavier.
+// Un profil : son nom, sa courbe, d'où il vient. Cliquable et activable au clavier.
 component Cassette inherits Rectangle {
     in property <LigneProfil> p;
     in property <bool> choisie;
     in property <int> rang;                      // place dans la liste, à partir de 1 : le raccourci du même rang l'active
     callback choisit();
-    min-height: 250px;
-    background: choisie ? Theme.selection : Theme.surface;
+    background: choisie ? Theme.selection : survol.has-hover ? Theme.doux : Theme.surface;
     border-radius: 18px;
-    border-width: choisie ? 3px : 1.5px;
-    border-color: choisie ? Theme.ambre : Theme.trait;
+    border-width: choisie ? 1.5px : 0px;
+    border-color: Theme.ambre;
     accessible-role: button;
     accessible-label: p.actif ? @tr("{}, profil actif", p.nom) : p.nom;
     accessible-action-default => { root.choisit(); }
     VerticalLayout {
-        padding: 14px;
-        spacing: 8px;
-        Rectangle {
-            background: Theme.texte;
-            border-radius: 8px;
-            clip: true;
+        padding: 20px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text { horizontal-stretch: 1; min-width: 0px; text: p.nom; font-family: Theme.courant; font-weight: 700; font-size: 18px; color: Theme.texte; overflow: elide; vertical-alignment: center; }
             VerticalLayout {
-                Rectangle { height: 22px; background: Theme.a; }
-                VerticalLayout {
-                    padding: 10px;
-                    padding-top: 6px;
-                    spacing: 6px;
-                    Text { text: p.nom.to-uppercase(); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.fond; wrap: word-wrap; }
-                    Chiffres { text: @tr("{n} version" | "{n} versions" % p.versions) + " · " + p.date; font-size: 13px; color: Theme.fond; }
-                }
+                alignment: center;
+                horizontal-stretch: 0;
+                min-height: 28px;
+                if p.actif: Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
+                if !p.actif && rang <= 4: Touche { texte: Clavier.profils + rang; }
             }
         }
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            if p.actif: Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
-            if choisie: Pastille { texte: @tr("Ouvert"); couleur: Theme.doux; taille: 14px; }
-            if !p.actif && rang <= 4: Touche { texte: Clavier.profils + rang; }
-        }
-        Paragraphe { text: p.resume; font-size: 14px; }
-        EcranCourbe { height: 54px; mini: true; courbe: p.courbe; }
+        // Sans bord ni fond : la courbe est ce qui distingue un profil d'un autre.
+        EcranCourbe { height: 54px; mini: true; courbe: p.courbe; background: transparent; }
+        Paragraphe { text: p.resume + " · " + @tr("{n} version" | "{n} versions" % p.versions) + " · " + p.date; font-size: 14px; }
     }
-    TouchArea { mouse-cursor: pointer; clicked => { portee.focus(); root.choisit(); } }
+    survol := TouchArea { mouse-cursor: pointer; clicked => { portee.focus(); root.choisit(); } }
     // `focus-on-click: false` : voir le commentaire de `Bouton` (composants.slint).
     portee := FocusScope {
         // L'anneau de focus ne s'affiche qu'en navigation au clavier (Tab), pas après un clic
@@ -69,11 +58,7 @@ component Detail inherits Carte {
         Profils.renommer(p.id, root.nouveau-nom);
         root.renomme = false;
     }
-    HorizontalLayout {
-        spacing: 12px;
-        TitreSection { contenu: @tr("Versions de « {} »", p.nom); vertical-alignment: center; }
-        if p.actif: VerticalLayout { alignment: center; horizontal-stretch: 0; HorizontalLayout { alignment: end; Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; } } }
-    }
+    TitreSection { contenu: @tr("Versions de « {} »", p.nom); }
     Paragraphe { text: @tr("Chaque test ajoute une version, et tu peux revenir à n’importe laquelle."); font-size: 15px; }
     if Profils.versions.length == 0: Paragraphe { text: @tr("Ce profil n’a pas encore de version."); }
     for v in Profils.versions: VerticalLayout {
@@ -95,8 +80,8 @@ component Detail inherits Carte {
                     if v.active: Pastille { texte: @tr("✓ Actuelle"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
                     // Ticket 27 : la même comparaison à l'aveugle que « profil contre profil »,
                     // entre la version active et celle-ci.
-                    if !v.active: Bouton { texte: @tr("Comparer à l’aveugle"); active => { Profils.comparer-version(Profils.choisi, v.numero); } }
-                    if !v.active: Bouton { texte: @tr("Activer cette version"); active => { Profils.activer-version(Profils.choisi, v.numero); } }
+                    if !v.active: Bouton { texte: @tr("Comparer à l’aveugle"); genre: GenreBouton.discret; active => { Profils.comparer-version(Profils.choisi, v.numero); } }
+                    if !v.active: Bouton { texte: @tr("Activer cette version"); genre: GenreBouton.discret; active => { Profils.activer-version(Profils.choisi, v.numero); } }
                 }
             }
         }
@@ -106,8 +91,8 @@ component Detail inherits Carte {
         spacing: 10px;
         if !p.actif: Bouton { texte: @tr("Activer"); genre: GenreBouton.principal; active => { Profils.activer(p.id); } }
         Bouton { texte: @tr("Tester ce profil"); active => { Profils.tester(p.id); } }
-        Bouton { texte: @tr("Dupliquer"); active => { Profils.dupliquer(p.id); } }
-        if !root.renomme: Bouton { texte: @tr("Renommer"); active => { root.nouveau-nom = p.nom; root.renomme = true; } }
+        Bouton { texte: @tr("Dupliquer"); genre: GenreBouton.discret; active => { Profils.dupliquer(p.id); } }
+        if !root.renomme: Bouton { texte: @tr("Renommer"); genre: GenreBouton.discret; active => { root.nouveau-nom = p.nom; root.renomme = true; } }
         // Pousse « Archiver » à droite, loin des autres : c’est le seul qui sort le profil de la liste.
         Paragraphe {
             horizontal-stretch: 1;
@@ -118,7 +103,7 @@ component Detail inherits Carte {
             color: Theme.discret;
             text: p.actif ? @tr("Pour l’archiver, active d’abord un autre profil.") : @tr("Archiver le sort de la liste et libère son raccourci.");
         }
-        if !p.actif: Bouton { texte: @tr("Archiver"); active => { Profils.archiver(p.id); } }
+        if !p.actif: Bouton { texte: @tr("Archiver"); genre: GenreBouton.discret; active => { Profils.archiver(p.id); } }
     }
     if root.renomme: HorizontalLayout {
         spacing: 10px;
@@ -132,8 +117,8 @@ component Detail inherits Carte {
         Bouton { texte: @tr("Garder ce nom"); genre: GenreBouton.principal; actif: root.nouveau-nom != ""; active => { root.valider-nom(); } }
         Bouton { texte: @tr("Annuler"); active => { root.renomme = false; } }
     }
-    Etiquette { contenu: @tr("Exporter"); }
-    HorizontalLayout {
+    export := Depliant { texte: @tr("Exporter"); }
+    if export.ouvert: HorizontalLayout {
         spacing: 10px;
         alignment: start;
         Bouton { texte: "Peace"; active => { Profils.exporter(p.id, "peace"); } }
@@ -238,14 +223,16 @@ export component EcranProfils inherits VerticalLayout {
         spacing: 24px;
         VerticalLayout {
             spacing: 10px;
+            horizontal-stretch: 1;
             Titre { contenu: @tr("Mes profils"); }
-            Paragraphe { font-size: 18px; text: @tr("Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions."); }
+            Paragraphe { text: @tr("Choisis un profil pour voir ses versions."); }
         }
         VerticalLayout {
             alignment: start;
             horizontal-stretch: 0;
             HorizontalLayout {
                 spacing: 10px;
+                alignment: end;
                 Bouton { texte: @tr("Chercher mon casque (AutoEQ)"); prefixe: "⌕"; genre: AutoEq.ouvert ? GenreBouton.choisi : GenreBouton.secondaire; active => { AutoEq.ouvrir(); } }
                 Bouton { texte: @tr("Importer un fichier…"); prefixe: "⇧"; active => { Profils.importer(); } }
             }

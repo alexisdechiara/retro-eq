@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, GenreBouton, Touche, Interrupteur, Separateur, Pastille } from "../composants.slint";
-import { Appli, Ecran, Reglages, LigneJeu, LigneRaccourci } from "../etat.slint";
+import { Appli, Ecran, MiseAJour, Reglages, LigneJeu, LigneRaccourci } from "../etat.slint";
 
 // Une ligne de réglage : titre et aide à gauche, le contrôle à droite.
 component Rangee inherits HorizontalLayout {
@@ -26,24 +26,24 @@ component Rangee inherits HorizontalLayout {
 component CarteJeu inherits Rectangle {
     in property <LigneJeu> jeu;
     callback prend();
-    property <[string]> actions: [@tr("Je préfère A"), @tr("Pareil"), @tr("Je préfère B"), @tr("Plus tard"), @tr("Annuler")];
     // Les trois cartes ont la même largeur, quel que soit leur texte.
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
     border-radius: 14px;
     background: Theme.fond;
-    border-width: jeu.choisi ? 2px : 1px;
-    border-color: jeu.choisi ? Theme.ambre : Theme.trait;
+    border-width: jeu.choisi ? 1.5px : 0px;
+    border-color: Theme.ambre;
     VerticalLayout {
         padding: 18px;
         spacing: 12px;
         Text { text: jeu.titre; font-family: Theme.courant; font-weight: 700; font-size: 18px; color: Theme.texte; }
-        for touche[i] in jeu.touches: HorizontalLayout {
-            min-height: 34px;
-            spacing: 8px;
-            Text { text: root.actions[i]; font-family: Theme.courant; font-size: 15px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-            VerticalLayout { alignment: center; horizontal-stretch: 0; Touche { texte: touche; } }
+        // Les cinq touches à la suite ; le tableau dessous dit à quoi sert chacune.
+        for rangee in 2: HorizontalLayout {
+            alignment: start;
+            for touche[i] in jeu.touches: HorizontalLayout {
+                if (i < 3) == (rangee == 0): HorizontalLayout { padding-right: 5px; Touche { texte: touche; } }
+            }
         }
         Text { text: jeu.note; font-family: Theme.courant; font-size: 14px; color: Theme.discret; wrap: word-wrap; vertical-stretch: 1; }
         HorizontalLayout {
@@ -130,12 +130,27 @@ export component EcranReglages inherits VerticalLayout {
     VerticalLayout {
         spacing: 8px;
         Titre { contenu: @tr("Réglages"); }
-        Paragraphe { text: @tr("Tout ce qui ne change pas d’un test à l’autre. Les changements sont enregistrés tout de suite."); }
+        Paragraphe { text: @tr("Les changements sont enregistrés tout de suite."); }
     }
 
-    Carte {
-        TitreSection { contenu: @tr("Général"); }
-        Separateur { }
+    // Une partie à la fois, au lieu d'une page de trois écrans de haut.
+    Choix {
+        options: [@tr("Général"), @tr("Tests"), @tr("Raccourcis"), @tr("Fichiers"), @tr("Aide")];
+        choisi: Reglages.rubrique;
+        choisit(i) => {
+            // Une saisie de touche en cours ne doit pas continuer hors de vue.
+            if (Reglages.saisie >= 0) { Reglages.annuler-saisie(); }
+            root.confirme-origine = false;
+            Reglages.rubrique = i;
+        }
+    }
+    // La pastille de l'onglet Réglages mène ici : la suite est à un clic, quelle que soit la partie.
+    if MiseAJour.disponible: HorizontalLayout {
+        alignment: start;
+        Bouton { texte: @tr("Mise à jour disponible : voir ce qui change"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.a-propos); } }
+    }
+
+    if Reglages.rubrique == 0: Carte {
         Interrupteur {
             texte: @tr("Réduire dans la barre des tâches en fermant la fenêtre");
             aide: @tr("Dans les deux cas, ton son reste égalisé : Equalizer APO garde ta courbe, même quand Retro EQ est fermé. En arrière-plan, les raccourcis marchent aussi.");
@@ -161,9 +176,31 @@ export component EcranReglages inherits VerticalLayout {
         }
     }
 
-    Carte {
-        TitreSection { contenu: @tr("Tests"); }
+    if Reglages.rubrique == 0: Carte {
+        TitreSection { contenu: @tr("Apparence"); }
         Separateur { }
+        Rangee {
+            titre: @tr("Langue");
+            aide: @tr("Le français est la langue de référence.");
+            Choix {
+                options: ["Français", "English"];
+                choisi: Reglages.langue == "en" ? 1 : 0;
+                choisit(i) => { Reglages.choisir-langue(i == 1 ? "en" : "fr"); }
+            }
+        }
+        Separateur { }
+        Rangee {
+            titre: @tr("Navigation");
+            aide: @tr("Onglets dans la barre de titre, ou colonne à gauche.");
+            Choix {
+                options: [@tr("Barre du haut"), @tr("Rail latéral")];
+                choisi: Reglages.rail ? 1 : 0;
+                choisit(i) => { Reglages.regler-rail(i == 1); }
+            }
+        }
+    }
+
+    if Reglages.rubrique == 1: Carte {
         VerticalLayout {
             spacing: 10px;
             Text { text: @tr("Bascule entre A et B"); font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; }
@@ -197,7 +234,7 @@ export component EcranReglages inherits VerticalLayout {
         }
     }
 
-    Carte {
+    if Reglages.rubrique == 2: Carte {
         TitreSection { contenu: @tr("Touches pour répondre"); }
         Paragraphe { text: @tr("Choisis le jeu qui ne gêne ni tes jeux, ni tes applis. Les autres raccourcis ne changent pas."); }
         HorizontalLayout {
@@ -206,7 +243,7 @@ export component EcranReglages inherits VerticalLayout {
         }
     }
 
-    Carte {
+    if Reglages.rubrique == 2: Carte {
         HorizontalLayout {
             VerticalLayout { alignment: center; TitreSection { contenu: @tr("Raccourcis"); } }
             Rectangle { horizontal-stretch: 1; }
@@ -225,31 +262,7 @@ export component EcranReglages inherits VerticalLayout {
         Paragraphe { text: @tr("Une touche déjà utilisée par Retro EQ ou par Windows est refusée, avec la raison."); font-size: 14px; }
     }
 
-    Carte {
-        TitreSection { contenu: @tr("Apparence"); }
-        Separateur { }
-        Rangee {
-            titre: @tr("Langue");
-            aide: @tr("Le français est la langue de référence.");
-            Choix {
-                options: ["Français", "English"];
-                choisi: Reglages.langue == "en" ? 1 : 0;
-                choisit(i) => { Reglages.choisir-langue(i == 1 ? "en" : "fr"); }
-            }
-        }
-        Separateur { }
-        Rangee {
-            titre: @tr("Navigation");
-            aide: @tr("Onglets dans la barre de titre, ou colonne à gauche.");
-            Choix {
-                options: [@tr("Barre du haut"), @tr("Rail latéral")];
-                choisi: Reglages.rail ? 1 : 0;
-                choisit(i) => { Reglages.regler-rail(i == 1); }
-            }
-        }
-    }
-
-    Carte {
+    if Reglages.rubrique == 3: Carte {
         TitreSection { contenu: @tr("Importer et exporter"); }
         Separateur { }
         Paragraphe { text: @tr("Retro EQ lit les fichiers Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt) et Wavelet (GraphicEQ, reproduit de façon approchée). Les fichiers importés deviennent des profils."); }
@@ -269,8 +282,7 @@ export component EcranReglages inherits VerticalLayout {
         }
     }
 
-    Carte {
-        TitreSection { contenu: @tr("Aide"); }
+    if Reglages.rubrique == 4: Carte {
         Paragraphe { text: @tr("Si le son te semble bizarre, l’autotest vérifie le moteur, les améliorations audio de Windows et les raccourcis."); }
         HorizontalLayout {
             alignment: start;
@@ -281,7 +293,7 @@ export component EcranReglages inherits VerticalLayout {
     }
 
     // Section prudente, séparée du reste.
-    Carte {
+    if Reglages.rubrique == 4: Carte {
         alerte: true;
         TitreSection { contenu: @tr("Rendre le son d’origine"); }
         Paragraphe {

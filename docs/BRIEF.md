@@ -56,7 +56,7 @@ Mon matériel : Sony INZONE H9 II via son dongle USB, PC Windows. Je suis dével
   | Bouton principal | crème `#F2E8D5`, texte `#1B1E22` |
 
 - **Polices :** Antonio pour les titres (majuscules), Libre Franklin pour le texte, DM Mono pour les chiffres et les écrans LCD, Anton pour « EQ » dans le logo. Toutes sont sous licence OFL, à embarquer dans l'appli.
-- **Univers :** sombre, rétro-futuriste années 80, avec des représentations d'appareils audio : platines cassette A et B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, écrans LCD verts, touches de clavier en relief.
+- **Univers :** sombre, rétro-futuriste années 80, avec des représentations d'appareils audio : platines cassette A et B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, écrans LCD verts, touches de clavier en simple contour, voir ADR-0016.
 - **Couleurs à usage réservé :** l'ambre sert à la sélection et à l'action, A et B gardent toujours leurs couleurs.
 - **Accessibilité :** texte lisible (contraste AA), tout utilisable au clavier, focus visible.
 

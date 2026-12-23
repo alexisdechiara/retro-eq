@@ -48,9 +48,6 @@ msgstr "Trial {} of {}. Your answers are kept: you pick up where you left off."
 msgid "Essai {} sur {}. Ton profil est remis ; tes réponses sont gardées."
 msgstr "Trial {} of {}. Your profile is back; your answers are kept."
 
-msgid "Essais"
-msgstr "Trials"
-
 msgid "Et maintenant ?"
 msgstr "What now?"
 
@@ -111,12 +108,6 @@ msgstr "A low score doesn’t mean nothing changes, only that this test doesn’
 msgid "Vérifier à l’aveugle"
 msgstr "Check it blind"
 
-msgid "X = A"
-msgstr "X = A"
-
-msgid "X = B"
-msgstr "X = B"
-
 msgid "X est A ou B, tiré au hasard à chaque essai. À toi de dire lequel."
 msgstr "X is A or B, drawn at random for each trial. Tell which one it is."
 
@@ -152,9 +143,6 @@ msgstr "To hear"
 
 msgid "Écoute A, B et X pour pouvoir répondre."
 msgstr "Listen to A, B and X to be able to answer."
-
-msgid "Écouter X"
-msgstr "Listen to X"
 
 msgid "Écouter {}"
 msgstr "Listen to {}"
@@ -310,18 +298,6 @@ msgstr "VERSION B"
 msgid "LECTURE"
 msgstr "PLAYING"
 
-msgid "PAUSE"
-msgstr "PAUSED"
-
-msgid "Passages"
-msgstr "Passes"
-
-msgid "{}/3 · en cours"
-msgstr "{}/3 · playing"
-
-msgid "{}/3"
-msgstr "{}/3"
-
 msgid "Retro EQ"
 msgstr "Retro EQ"
 
@@ -370,9 +346,6 @@ msgstr "Overview"
 msgid "Le moteur audio est introuvable : rien n’est égalisé pour l’instant."
 msgstr "The audio engine can’t be found: nothing is being equalised for now."
 
-msgid "Ton égaliseur est actif. Envie de l’affiner encore ?"
-msgstr "Your equalizer is on. Want to refine it further?"
-
 msgid "Ton égaliseur est coupé : le son passe sans correction."
 msgstr "Your equalizer is off: the sound passes through uncorrected."
 
@@ -409,9 +382,6 @@ msgstr "Active profile"
 msgid "✓ Actif"
 msgstr "✓ Active"
 
-msgid "Coupé"
-msgstr "Off"
-
 msgid "Aucun profil actif pour l’instant. Fais un test ou choisis un profil."
 msgstr "No active profile yet. Take a test or pick a profile."
 
@@ -429,15 +399,6 @@ msgstr "Audio output"
 
 msgid "Aucune sortie détectée"
 msgstr "No output detected"
-
-msgid "✓ Moteur actif"
-msgstr "✓ Engine active"
-
-msgid "Moteur inactif"
-msgstr "Engine inactive"
-
-msgid "! Moteur absent"
-msgstr "! Engine missing"
 
 msgid "Diagnostic"
 msgstr "Diagnostic"
@@ -565,15 +526,6 @@ msgstr "All duels are judged. Your result is ready."
 msgid "Voir le résultat"
 msgstr "See the result"
 
-msgid "Répondre de n’importe où"
-msgstr "Answer from anywhere"
-
-msgid "A"
-msgstr "A"
-
-msgid "B"
-msgstr "B"
-
 msgid "Annuler"
 msgstr "Undo"
 
@@ -658,12 +610,6 @@ msgstr "Restart this duel"
 msgid "Arrêter le test…"
 msgstr "Stop the test…"
 
-msgid "La question arrivera dans la mini-fenêtre, même par-dessus un jeu."
-msgstr "The question will appear in the mini window, even over a game."
-
-msgid "Journal"
-msgstr "Log"
-
 msgid "Pendant le test, chaque duel jugé n’affiche que ta réponse. La zone testée, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."
 msgstr "During the test, each judged duel only shows your answer. The zone tested, the control duels and who played the reference are only revealed once the test is finished."
 
@@ -706,14 +652,8 @@ msgstr "Duration"
 msgid "Démarrer le test"
 msgstr "Start the test"
 
-msgid "{} branché"
-msgstr "{} connected"
-
 msgid "Aucune sortie audio détectée"
 msgstr "No audio output detected"
-
-msgid "Moteur audio détecté"
-msgstr "Audio engine detected"
 
 msgid "Moteur audio introuvable"
 msgstr "Audio engine not found"
@@ -748,9 +688,6 @@ msgstr "Test length"
 msgid "Plus de duels, une courbe plus fiable."
 msgstr "More duels, a more reliable curve."
 
-msgid "Un premier résultat en une vingtaine de minutes."
-msgstr "A first result in about twenty minutes."
-
 msgid "Réduction de bruit du casque"
 msgstr "Headset noise cancelling"
 
@@ -762,12 +699,6 @@ msgstr "On"
 
 msgid "Coupée"
 msgstr "Off"
-
-msgid "Rapide · 12 duels"
-msgstr "Quick · 12 duels"
-
-msgid "Précis · 30 duels"
-msgstr "Thorough · 30 duels"
 
 msgid "Zone à tester"
 msgstr "Zone to test"
@@ -809,9 +740,6 @@ msgid "{n} version"
 msgid_plural "{n} versions"
 msgstr[0] "{n} version"
 msgstr[1] "{n} versions"
-
-msgid "Ouvert"
-msgstr "Open"
 
 msgid "Versions de « {} »"
 msgstr "Versions of “{}”"
@@ -860,9 +788,6 @@ msgstr "A preset is a starting point: it creates a profile of your own, which yo
 
 msgid "Aucun preset disponible."
 msgstr "No preset available."
-
-msgid "Tout ce qui ne change pas d’un test à l’autre. Les changements sont enregistrés tout de suite."
-msgstr "Everything that stays the same from one test to the next. Changes are saved straight away."
 
 msgid "Général"
 msgstr "General"
@@ -1015,23 +940,14 @@ msgstr "✓ Profile activated"
 msgid "Revenir à la référence"
 msgstr "Back to the reference"
 
-msgid "Exporter pour un autre logiciel"
-msgstr "Export for other software"
-
 msgid "{} (bientôt disponible)"
 msgstr "{} (coming soon)"
 
 msgid "FACE A"
 msgstr "SIDE A"
 
-msgid "Dans le lecteur"
-msgstr "In the player"
-
 msgid "Bientôt"
 msgstr "Soon"
-
-msgid "Choisis une cassette, glisse-la dans le lecteur. Chaque test cherche ta courbe d’une façon différente."
-msgstr "Pick a cassette and slide it into the player. Each test looks for your curve in a different way."
 
 msgid "{} duels · {}"
 msgstr "{} duels · {}"
@@ -1039,20 +955,8 @@ msgstr "{} duels · {}"
 msgid "Aucun test n’est disponible pour le moment."
 msgstr "No test is available right now."
 
-msgid "Face A et B tirées au hasard"
-msgstr "Sides A and B drawn at random"
-
-msgid "Duels"
-msgstr "Duels"
-
-msgid "Son"
-msgstr "Sound"
-
 msgid "Lancer"
 msgstr "Start"
-
-msgid "Ou lance-le de n’importe où :"
-msgstr "Or start it from anywhere:"
 
 msgid "Ce qui sort de ton casque en ce moment : le niveau du signal et le spectre du son, avec ta courbe d’égaliseur par-dessus."
 msgstr "What comes out of your headset right now: the signal level and the sound spectrum, with your equalizer curve on top."
@@ -1306,9 +1210,6 @@ msgstr "Back to the test"
 msgid "Test en cours"
 msgstr "Test running"
 
-msgid "ÉCOUTER"
-msgstr "LISTEN"
-
 msgid "Écoute les deux versions pour pouvoir répondre."
 msgstr "Listen to both versions before answering."
 
@@ -1384,9 +1285,6 @@ msgstr "{}: {}"
 msgid "Chaque test ajoute une version, et tu peux revenir à n’importe laquelle."
 msgstr "Every test adds a version, and you can go back to any of them."
 
-msgid "Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions."
-msgstr "Your settings, filed like cassettes. Pick one to see its versions."
-
 msgid "Pour l’archiver, active d’abord un autre profil."
 msgstr "To archive it, activate another profile first."
 
@@ -1450,12 +1348,6 @@ msgstr "Restore the originals"
 msgid "Une touche déjà utilisée par Retro EQ ou par Windows est refusée, avec la raison."
 msgstr "A key already used by Retro EQ or by Windows is refused, with the reason."
 
-msgid "Je préfère A"
-msgstr "I prefer A"
-
-msgid "Je préfère B"
-msgstr "I prefer B"
-
 msgid "Choisi"
 msgstr "Chosen"
 
@@ -1494,3 +1386,45 @@ msgstr "Can you trust it?"
 
 msgid "Et maintenant"
 msgstr "What’s next"
+
+msgid "Journal des réponses ({})"
+msgstr "Answer log ({})"
+
+msgid "Son : {}"
+msgstr "Sound: {}"
+
+msgid "Prêt : {} branché, moteur audio actif"
+msgstr "Ready: {} connected, audio engine active"
+
+msgid "Moins de duels, un premier résultat plus vite."
+msgstr "Fewer duels, a first result sooner."
+
+msgid "Que veulent dire Indice, Probable et Sûr ?"
+msgstr "What do Hint, Likely and Sure mean?"
+
+msgid "Mise à jour disponible : voir ce qui change"
+msgstr "Update available: see what changes"
+
+msgid "Les changements sont enregistrés tout de suite."
+msgstr "Changes are saved right away."
+
+msgid "Choisis un profil pour voir ses versions."
+msgstr "Pick a profile to see its versions."
+
+msgid "Refaire le duel d’essai"
+msgstr "Redo the practice duel"
+
+msgid "Fichiers"
+msgstr "Files"
+
+msgid "Lecture"
+msgstr "Playing"
+
+msgid "Écouter"
+msgstr "Listen"
+
+msgid "Rapide"
+msgstr "Quick"
+
+msgid "Précis"
+msgstr "Thorough"

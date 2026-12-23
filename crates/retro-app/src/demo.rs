@@ -409,6 +409,7 @@ fn remplir_touches(reglages: &Reglages, l: Langue) {
             })
             .collect(),
     ));
+    reglages.set_rubrique(2);
     reglages.set_saisie(4);
     reglages.set_saisie_message(t::consigne_saisie("F10", true, l).into());
     reglages.set_jeux(modele(

@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Appli, Ecran, Test, Egaliseur, Verification, Profils, LigneConnue } from "../etat.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Interrupteur, EcranCourbe } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Interrupteur, EcranCourbe } from "../composants.slint";
 
 // Une zone du son : son nom, une barre qui se remplit avec la confiance, et le mot qui le dit.
 component ZoneConnue inherits HorizontalLayout {
@@ -35,11 +35,11 @@ export component Accueil inherits VerticalLayout {
     VerticalLayout {
         spacing: 10px;
         Titre { contenu: @tr("Vue d’ensemble"); }
-        Paragraphe {
+        // Rien à dire quand tout va bien : l'interrupteur de la carte le montre déjà.
+        if Appli.etat-moteur == 0 || !Appli.moteur-autorise || !Appli.egaliseur-actif: Paragraphe {
             font-size: 18px;
             text: Appli.etat-moteur == 0 ? @tr("Le moteur audio est introuvable : rien n’est égalisé pour l’instant.")
                 : !Appli.moteur-autorise ? @tr("Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio.")
-                : Appli.egaliseur-actif ? @tr("Ton égaliseur est actif. Envie de l’affiner encore ?")
                 : @tr("Ton égaliseur est coupé : le son passe sans correction.");
         }
     }
@@ -103,19 +103,8 @@ export component Accueil inherits VerticalLayout {
             horizontal-stretch: 1;
             min-width: 500px;
             preferred-width: 500px;
-            HorizontalLayout {
-                spacing: 12px;
-                Etiquette { contenu: @tr("Profil actif"); vertical-alignment: center; }
-                Rectangle { }
-                Pastille {
-                    property <bool> entendu: Appli.egaliseur-actif && Appli.moteur-autorise && Appli.etat-moteur != 0;
-                    texte: self.entendu ? @tr("✓ Actif") : @tr("Coupé");
-                    couleur: self.entendu ? Theme.fond-ok : Theme.doux;
-                    encre: self.entendu ? Theme.ok : Theme.texte;
-                    taille: 15px;
-                }
-            }
-            if Appli.profil-actif != "": Titre { font-size: 34px; contenu: Appli.profil-actif; }
+            Etiquette { contenu: @tr("Profil actif"); }
+            if Appli.profil-actif != "": Titre { font-size: 30px; contenu: Appli.profil-actif; }
             if Appli.profil-actif == "": Paragraphe { text: @tr("Aucun profil actif pour l’instant. Fais un test ou choisis un profil."); }
             EcranCourbe { courbe: Egaliseur.courbe; min-height: 150px; vertical-stretch: 1; }
             Interrupteur {
@@ -128,7 +117,7 @@ export component Accueil inherits VerticalLayout {
                 spacing: 10px;
                 alignment: start;
                 Bouton { texte: @tr("Changer de profil"); active => { Appli.aller(Ecran.profils); } }
-                Bouton { texte: @tr("Égaliseur"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.egaliseur); } }
+                Bouton { texte: @tr("Égaliseur"); genre: GenreBouton.discret; active => { Appli.aller(Ecran.egaliseur); } }
             }
         }
         // Ce que les tests ont appris, zone par zone, et le test le plus utile ensuite.
@@ -169,43 +158,41 @@ export component Accueil inherits VerticalLayout {
                     genre: Appli.test-en-cours || !Appli.moteur-autorise ? GenreBouton.secondaire : GenreBouton.principal;
                     active => { Appli.aller(Ecran.tester); }
                 }
-                if Profils.deja-teste && Profils.prochaine-zone >= 0: Bouton { texte: @tr("Tous les tests"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.tester); } }
+                if Profils.deja-teste && Profils.prochaine-zone >= 0: Bouton { texte: @tr("Tous les tests"); genre: GenreBouton.discret; active => { Appli.aller(Ecran.tester); } }
             }
         }
     }
 
-    // État du moteur et de la sortie.
-    Carte {
-        remplissage: 20px;
-        HorizontalLayout {
-            spacing: 16px;
-            VerticalLayout {
-                spacing: 4px;
-                Etiquette { contenu: @tr("Sortie audio"); }
-                Text {
-                    text: Appli.sortie-audio != "" ? Appli.sortie-audio : @tr("Aucune sortie détectée");
-                    font-family: Theme.courant;
-                    font-weight: 600;
-                    font-size: 18px;
-                    color: Theme.texte;
-                    wrap: word-wrap;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                HorizontalLayout { alignment: end; Pastille {
-                    texte: Appli.etat-moteur == 2 ? @tr("✓ Moteur actif") : Appli.etat-moteur == 1 ? @tr("Moteur inactif") : @tr("! Moteur absent");
-                    couleur: Appli.etat-moteur == 2 ? Theme.fond-ok : Appli.etat-moteur == 0 ? Theme.fond-erreur : Theme.doux;
-                    encre: Appli.etat-moteur == 2 ? Theme.ok : Appli.etat-moteur == 0 ? Theme.erreur : Theme.texte;
-                    taille: 15px;
-                } }
-            }
-            if Appli.etat-moteur != 2: VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                Bouton { texte: @tr("Diagnostic"); active => { Appli.aller(Ecran.diagnostic); } }
+    // La sortie et le moteur : une ligne quand tout va bien, avec le diagnostic sinon.
+    HorizontalLayout {
+        spacing: 12px;
+        padding-left: 24px;
+        min-height: Theme.cible;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: Appli.etat-moteur == 2 ? Theme.ok : Appli.etat-moteur == 0 ? Theme.erreur : Theme.discret;
             }
         }
+        Text {
+            text: Appli.sortie-audio != "" ? Appli.sortie-audio : @tr("Aucune sortie détectée");
+            font-family: Theme.courant;
+            font-weight: 600;
+            font-size: 15px;
+            color: Theme.texte;
+            vertical-alignment: center;
+        }
+        Text {
+            text: Appli.etat-moteur == 2 ? @tr("Moteur audio actif") : Appli.etat-moteur == 1 ? @tr("Moteur audio inactif") : @tr("Moteur audio absent");
+            font-family: Theme.courant;
+            font-size: 15px;
+            color: Appli.etat-moteur == 0 ? Theme.erreur : Theme.discret;
+            vertical-alignment: center;
+        }
+        if Appli.etat-moteur != 2: Bouton { texte: @tr("Diagnostic"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.diagnostic); } }
     }
 }
