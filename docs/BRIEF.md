@@ -31,7 +31,7 @@ Mon matériel : Sony INZONE H9 II via son dongle USB, PC Windows. Je suis dével
 - **Pause automatique** pendant les appels Discord. Pause conseillée après 40 minutes d'écoute.
 - **Mini-fenêtre** par-dessus les jeux en plein écran fenêtré. En plein écran exclusif, aucune fenêtre ne peut s'afficher : un bip court confirme alors la réponse.
 - Chaque passage enregistre **l'appli au premier plan**, pour montrer les préférences par activité.
-- **Autotest** : casque détecté, moteur actif, égaliseur et son 360 d'INZONE Hub coupés, son spatial Windows coupé, améliorations audio Windows coupées, raccourcis libres.
+- **Autotest** : casque détecté, moteur actif, égaliseur et son 360 d'INZONE Hub coupés, son spatial Windows coupé, améliorations audio Windows permises (Equalizer APO en fait partie) mais « Égalisation du volume » coupée, raccourcis libres.
 - **Nouvelle sortie audio** (dongle branché sur un autre port) : proposer d'activer Retro EQ dessus.
 - **Fermer la fenêtre** ne coupe pas l'égaliseur. Par défaut, l'appli se réduit dans la barre des tâches.
 - **Désinstallation** : retirer le moteur de chaque sortie et rendre le son d'origine.

@@ -2,7 +2,7 @@
 
 Le script `retro-eq.iss` est écrit pour [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 ou plus (ADR-0009). `construire.ps1` le compile. L'intégration continue fait la même chose : à chaque push, le job Windows de `.github/workflows/ci.yml` produit l'artefact `retro-eq-installateur-x64` ; sur une étiquette `v*`, `.github/workflows/release.yml` en fait un brouillon de publication.
 
-> **Rien de tout ceci n'a été exécuté sur un vrai PC.** Le script a été écrit sur Linux, d'après la documentation d'Inno Setup. Voir « Jamais essayé » plus bas.
+> **Essayé sur le PC d'Alexis le 23/12/2026** : l'installation, avec Equalizer APO déjà présent (ticket 21). La désinstallation ne l'a pas encore été. Voir « Pas encore essayé » plus bas.
 
 ## Le construire à la main, sous Windows
 
@@ -17,7 +17,7 @@ Le résultat est `installateur\sortie\retro-eq-<version>-installateur-x64.exe`. 
 1. Demande les droits d'administrateur (installation pour tous les utilisateurs, dans `C:\Program Files\Retro EQ`). Ils servent aussi à lancer l'installateur d'Equalizer APO et, plus tard, à retirer le moteur de sa configuration.
 2. Refuse de s'installer hors Windows 10 22H2 ou plus récent, et hors 64 bits. Si Retro EQ est ouvert, demande de le fermer (mutex `RetroEQ.EnCours`, créé par l'appli).
 3. Langue française ou anglaise, selon la langue de Windows. Page de licence : le `LICENSE` du dépôt (GPLv3).
-4. Tâches proposées, toutes décochées : raccourci sur le Bureau, lancement au démarrage de Windows (raccourci dans le dossier Démarrage commun, l'appli s'ouvre alors avec sa fenêtre : l'appli n'a pas encore d'option « démarrer réduite »).
+4. Tâches proposées, toutes décochées : raccourci sur le Bureau, lancement au démarrage de Windows (raccourci dans le dossier Démarrage commun, l'appli s'ouvre alors près de l'horloge, sans fenêtre, grâce à l'option `--reduite`).
 5. **Page « Moteur audio : Equalizer APO »**, seulement si `HKLM\SOFTWARE\EqualizerAPO` / `InstallPath` n'existe pas (ou pointe vers un dossier absent). Elle explique en clair ce qu'est Equalizer APO, qu'il est gratuit et fait par d'autres, que son installateur demandera sur quelle sortie agir et un redémarrage. Une case, décochée, propose de télécharger et lancer son installateur officiel. Sans la case cochée, rien n'est téléchargé. Si Equalizer APO est déjà là, la page n'apparaît pas et on n'y touche pas.
 6. Au clic sur « Installer », si la case est cochée : téléchargement de `EqualizerAPO-x64-1.4.2.exe` depuis SourceForge (page de progression d'Inno), vérifié par son empreinte SHA-256 (un fichier différent est refusé). Un échec (réseau, empreinte) n'empêche pas l'installation de Retro EQ : on propose d'ouvrir la page officielle pour l'installer soi-même.
 7. Copie des fichiers, raccourcis, puis lancement de l'installateur d'Equalizer APO **dans sa propre fenêtre, visible** (jamais en silencieux, jamais avec `/S`). Si Equalizer APO est bien présent ensuite, la valeur `HKLM\SOFTWARE\Retro EQ` / `EqualizerApoInstalleParRetroEq` = 1 est écrite : « installé par nous ».
@@ -47,19 +47,15 @@ Les **profils restent dans `%APPDATA%\Retro EQ\profils`** (et les exports dans `
 
 En désinstallation silencieuse (`/SILENT`) : aucune question, le moteur est retiré, Equalizer APO et toutes les données sont gardés ; si Retro EQ est ouvert ou si le moteur ne se retire pas, la désinstallation est annulée.
 
-## Jamais essayé sur une vraie machine
+## Pas encore essayé sur une vraie machine
 
-- Compilation du script par Inno Setup : sera prouvée par le premier passage du job Windows de la CI (le script est écrit pour 6.3+ ; la CI installe la dernière version par Chocolatey, ce qui peut révéler un changement de syntaxe).
-- Présence de `ISCC.exe` sur `windows-latest` : inconnue ; `construire.ps1` le cherche et sinon l'installe avec Chocolatey.
-- La langue française d'Inno (`compiler:Languages\French.isl`) : supposée fournie avec Inno Setup.
-- `MinVersion=10.0.19045` : le numéro de build de Windows 10 22H2 est confirmé par la documentation d'Inno, mais pas l'écriture avec build pour Windows 10 ; la compilation le dira.
 - Le téléchargement par la page d'Inno depuis SourceForge (redirections vers un miroir) : l'adresse a été testée avec `curl`, pas avec Inno.
 - La page « Equalizer APO » : son aspect (retours à la ligne, hauteur de la case) n'a jamais été vu.
 - Le lancement de l'installateur d'Equalizer APO par un installateur élevé, et son code de sortie.
 - Le chemin du désinstalleur d'Equalizer APO (`<InstallPath>\Uninstall.exe`) : supposé d'après l'usage de NSIS, jamais vérifié. S'il est absent, un message renvoie vers Paramètres Windows.
 - Détection de Retro EQ ouvert par le mutex (`CheckForMutexes`), côté installateur et désinstalleur.
-- `retro-eq.exe --rendre-son-origine` sous Windows avec un vrai Equalizer APO : testé seulement avec le moteur simulé (Linux) ; sous Windows la CI vérifie seulement qu'il rend 0 sur une machine sans Equalizer APO.
+- `retro-eq.exe --rendre-son-origine` appelé par le désinstalleur : lancé seul, il a bien rendu la configuration d'origine sur le PC (ticket 21).
 - Désinstallation par un compte standard qui saisit les identifiants d'un autre administrateur : `%APPDATA%` est alors celui de l'administrateur, pas de l'utilisateur. Cas non géré.
-- Le raccourci du dossier Démarrage commun.
+- Le raccourci du dossier Démarrage commun, et l'ouverture sans fenêtre qu'il demande.
 - Mise à jour par-dessus une version déjà installée.
 - Aucune signature de code : Windows SmartScreen affichera un avertissement. Voir `docs/signature-signpath.md`.
