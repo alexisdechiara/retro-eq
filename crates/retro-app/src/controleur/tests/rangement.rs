@@ -25,7 +25,7 @@ fn archiver_sort_de_la_liste_libere_le_raccourci_et_s_annule() {
     assert_eq!(message.annuler.as_deref(), Some(copie.as_str()));
     assert_eq!(c.vue_profils().len(), 2);
     assert_eq!(c.vue_nouveau_test().profils.len(), 1);
-    // Ctrl+Alt+2 active maintenant le suivant.
+    // Ctrl+Maj+2 active maintenant le suivant.
     c.activer_profil_numero(2, T0 + 11);
     assert_eq!(c.id_actif(), troisieme);
 

@@ -563,7 +563,7 @@ fn creer_dupliquer_renommer_et_activer_un_profil() {
     let mut c = banc.ouvrir(T0 + 10);
     assert_eq!(c.vue_appli().profil_actif, "À plat");
 
-    // Ctrl+Alt+1 : le premier de la liste.
+    // Ctrl+Maj+1 : le premier de la liste.
     c.activer_profil_numero(1, T0);
     assert_eq!(c.vue_appli().profil_actif, "Mon profil");
     c.activer_profil_numero(9, T0);

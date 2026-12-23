@@ -18,7 +18,9 @@ La règle de l'ADR-0008 reste : les touches de réponse ne sont prises que penda
 
 ## AltGr et Ctrl+Alt
 
-Windows ne distingue pas AltGr de Ctrl+Alt ([Raymond Chen, 2004](https://devblogs.microsoft.com/oldnewthing/20040329-00/?p=40003)). Tant que Ctrl+Alt+0 est à nous, AltGr+0 n'écrit donc sans doute plus « @ » sur un clavier français ; de même pour ~ # { avec Ctrl+Alt+2 à 4. Les Réglages le signalent sous la ligne concernée. Le changement des touches d'origine est à trancher par Alexis, après l'essai sur le PC (ticket 37). Les lettres du jeu Ctrl+Alt (A, P, B, T, Z) n'écrivent rien avec AltGr sur ce clavier.
+Windows ne distingue pas AltGr de Ctrl+Alt ([Raymond Chen, 2004](https://devblogs.microsoft.com/oldnewthing/20040329-00/?p=40003)). Prendre Ctrl+Alt+0 empêche donc sans doute AltGr+0 d'écrire « @ » sur un clavier français ; de même pour ~ # { avec Ctrl+Alt+2 à 4.
+
+Décision (choix d'Alexis, 23/12/2026) : les touches d'origine deviennent **Ctrl+Maj+1 à 4** pour les profils et **Ctrl+Maj+0** pour couper l'égaliseur. Ctrl+Alt+Entrée ne change pas : AltGr+Entrée n'écrit rien. Qui choisit quand même Ctrl+Alt et un chiffre est prévenu sous la ligne concernée. Les lettres du jeu Ctrl+Alt (A, P, B, T, Z) n'écrivent rien avec AltGr sur ce clavier.
 
 ## Détails qui ne se devinent pas
 

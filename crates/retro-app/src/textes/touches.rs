@@ -62,7 +62,7 @@ pub fn noms_touches(liste: &[Combinaison], l: Langue) -> Vec<String> {
     liste.iter().map(|c| nom_touche(c, l)).collect()
 }
 
-/// Ce que montre une ligne du tableau : les quatre profils tiennent en « Ctrl+Alt+1 à 4 ».
+/// Ce que montre une ligne du tableau : les quatre profils tiennent en « Ctrl+Maj+1 à 4 ».
 pub fn nom_commande(touches: &Touches, commande: Commande, l: Langue) -> String {
     let nom = nom_touche(touches.de(commande), l);
     match (commande, l) {
@@ -250,13 +250,18 @@ mod tests {
         let t = Touches::default();
         assert_eq!(
             nom_commande(&t, Commande::Profils, Langue::Fr),
-            "Ctrl+Alt+1 à 4"
+            "Ctrl+Maj+1 à 4"
         );
     }
 
     #[test]
     fn la_note_altgr_nomme_les_caracteres_perdus() {
-        let t = Touches::default();
+        let mut t = Touches::default();
+        assert_eq!(note_altgr(&t, Commande::Egaliseur, Langue::Fr), "");
+        t.changer(Commande::Profils, lis("Ctrl+Alt+Digit1"))
+            .unwrap();
+        t.changer(Commande::Egaliseur, lis("Ctrl+Alt+Digit0"))
+            .unwrap();
         assert!(note_altgr(&t, Commande::Egaliseur, Langue::Fr).contains("taper @ avec"));
         assert!(note_altgr(&t, Commande::Profils, Langue::Fr).contains("~ # {"));
         assert_eq!(note_altgr(&t, Commande::Demarrer, Langue::Fr), "");

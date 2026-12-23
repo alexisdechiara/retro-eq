@@ -1,7 +1,7 @@
 //! Ranger les profils (ADR-0014) : les archives, puis la corbeille.
 //!
 //! `Controleur::profils` ne contient que les profils en service : tout ce qui parcourt cette
-//! liste (cassettes, Ctrl+Alt+1 à 4, « profil contre profil ») ignore donc les autres sans avoir
+//! liste (cassettes, Ctrl+Maj+1 à 4, « profil contre profil ») ignore donc les autres sans avoir
 //! à y penser. Les profils archivés ou jetés attendent dans `Controleur::ranges`.
 //!
 //! Archiver ne perd rien. Seule la corbeille efface, 30 jours plus tard ou à la demande, et

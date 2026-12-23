@@ -28,7 +28,7 @@ impl EtatMoteurVue {
 #[derive(Debug, Clone, PartialEq)]
 pub struct VueAppli {
     pub profil_actif: String,
-    /// Faux quand l'égaliseur est coupé (Ctrl+Alt+0).
+    /// Faux quand l'égaliseur est coupé (Ctrl+Maj+0).
     pub egaliseur_actif: bool,
     pub etat_moteur: EtatMoteurVue,
     /// L'utilisateur a accepté que l'appli écrive dans la configuration audio.

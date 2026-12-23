@@ -954,7 +954,7 @@ impl Controleur {
         });
     }
 
-    /// Coupe ou remet l'égaliseur (Ctrl+Alt+0). Le moteur reste en place, à plat.
+    /// Coupe ou remet l'égaliseur (Ctrl+Maj+0). Le moteur reste en place, à plat.
     pub fn basculer_egaliseur(&mut self) {
         // Tant que l'accord n'est pas donné, il n'y a rien à couper : on le dit.
         if !self.reglages.moteur_autorise && !self.options.moteur_absent {
@@ -1183,7 +1183,7 @@ impl Controleur {
         });
     }
 
-    /// Active le n-ième profil de la liste (Ctrl+Alt+1 à 4), à partir de 1.
+    /// Active le n-ième profil de la liste (Ctrl+Maj+1 à 4), à partir de 1.
     pub fn activer_profil_numero(&mut self, rang: usize, t: u64) {
         if let Some(id) = rang
             .checked_sub(1)

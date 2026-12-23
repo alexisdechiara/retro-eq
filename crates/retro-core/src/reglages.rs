@@ -184,7 +184,7 @@ pub struct ReglagesAppli {
     pub mini_fenetre: bool,
     /// Fermer la fenêtre la réduit dans la barre des tâches au lieu de quitter.
     pub fermer_reduit: bool,
-    /// Raccourci clavier global de chaque profil : identifiant du profil → touches (« Ctrl+Alt+1 »).
+    /// Raccourci clavier global de chaque profil : identifiant du profil → touches (« Ctrl+Maj+1 »).
     pub raccourcis_profils: BTreeMap<String, String>,
     /// Les touches des raccourcis globaux (ADR-0015).
     #[serde(deserialize_with = "lire_touches")]
@@ -192,7 +192,7 @@ pub struct ReglagesAppli {
     /// L'utilisateur a accepté que Retro EQ écrive dans la configuration du moteur audio
     /// (bouton « Continuer » du premier lancement). Tant que c'est faux, rien n'est écrit.
     pub moteur_autorise: bool,
-    /// L'égaliseur est coupé (Ctrl+Alt+0) : le moteur reste en place, à plat.
+    /// L'égaliseur est coupé (Ctrl+Maj+0) : le moteur reste en place, à plat.
     pub egaliseur_coupe: bool,
     /// Met le test en pause tout seul pendant un appel vocal.
     pub pause_appels: bool,

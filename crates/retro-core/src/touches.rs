@@ -76,6 +76,14 @@ impl Combinaison {
         }
     }
 
+    pub fn ctrl_maj(code: &str) -> Combinaison {
+        Combinaison {
+            ctrl: true,
+            maj: true,
+            ..Combinaison::seule(code)
+        }
+    }
+
     /// Le chiffre de la touche, pour la rangée du haut comme pour le pavé numérique.
     fn chiffre(&self) -> Option<u8> {
         let reste = self
@@ -85,7 +93,7 @@ impl Combinaison {
         reste.parse().ok()
     }
 
-    /// La même combinaison avec le chiffre `n` : de Ctrl+Alt+1 à Ctrl+Alt+3, par exemple.
+    /// La même combinaison avec le chiffre `n` : de Ctrl+Maj+1 à Ctrl+Maj+3, par exemple.
     pub fn avec_chiffre(&self, n: u8) -> Combinaison {
         let famille = if self.code.starts_with("Numpad") {
             "Numpad"
@@ -277,8 +285,9 @@ impl Default for Touches {
             plus_tard,
             annuler,
             demarrer: Combinaison::ctrl_alt("Enter"),
-            profils: Combinaison::ctrl_alt("Digit1"),
-            egaliseur: Combinaison::ctrl_alt("Digit0"),
+            // Pas Ctrl+Alt : AltGr et un chiffre n'écrirait plus @ ~ # { (ADR-0015).
+            profils: Combinaison::ctrl_maj("Digit1"),
+            egaliseur: Combinaison::ctrl_maj("Digit0"),
         }
     }
 }
@@ -421,11 +430,16 @@ mod tests {
     }
 
     #[test]
-    fn les_touches_d_origine_sont_celles_de_l_adr_0008() {
+    fn les_touches_d_origine_ne_mangent_aucun_caractere() {
         let t = Touches::default();
         assert_eq!(t.jeu(), Some(JeuDeTouches::TouchesF));
         assert_eq!(t.de(Commande::Annuler), &lis("F10"));
-        assert_eq!(t.toutes_de(Commande::Profils)[3], lis("Ctrl+Alt+Digit4"));
+        assert_eq!(t.toutes_de(Commande::Profils)[3], lis("Ctrl+Shift+Digit4"));
+        for commande in Commande::TOUTES {
+            for touche in t.toutes_de(commande) {
+                assert_eq!(touche.caractere_perdu(), None, "{touche}");
+            }
+        }
         assert_eq!(t.clone().verifiees(), t);
     }
 
@@ -446,7 +460,7 @@ mod tests {
             (Commande::A, "F7", Refus::Deja(Commande::Pareil)),
             (
                 Commande::A,
-                "Ctrl+Alt+Digit3",
+                "Ctrl+Shift+Digit3",
                 Refus::Deja(Commande::Profils),
             ),
             (Commande::A, "KeyA", Refus::TropCourante),
