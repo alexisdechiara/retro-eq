@@ -235,7 +235,7 @@ export component FenetrePrincipale inherits Window {
                     }
                 }
                 BoutonFenetre { signe: "—"; nom: @tr("Réduire"); active => { Appli.reduire(); } }
-                BoutonFenetre { signe: Appli.agrandie ? "❐" : "▢"; nom: @tr("Agrandir"); active => { Appli.agrandir(); } }
+                BoutonFenetre { signe: Appli.plein-cadre ? "❐" : "▢"; nom: @tr("Agrandir"); active => { Appli.agrandir(); } }
                 BoutonFenetre { signe: "✕"; nom: @tr("Fermer"); danger: true; active => { Appli.fermer(); } }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.trait; }

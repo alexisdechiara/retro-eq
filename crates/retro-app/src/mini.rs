@@ -83,27 +83,11 @@ impl Mini {
         if !self.prete {
             return;
         }
-        if let Some(hwnd) = self.poignee() {
+        if let Some(hwnd) = crate::fenetre::poignee(self.fenetre.window()) {
             // SAFETY: `hwnd` est la poignée d'une fenêtre vivante de ce fil (elle vient de
             // winit à l'instant) ; ShowWindow ne garde aucun pointeur.
             let _ = unsafe { ShowWindow(hwnd, if visible { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
         }
-    }
-
-    /// La poignée Win32 de la fenêtre, une fois que Slint l'a créée.
-    #[cfg(windows)]
-    fn poignee(&self) -> Option<windows::Win32::Foundation::HWND> {
-        use i_slint_backend_winit::WinitWindowAccessor;
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        self.fenetre
-            .window()
-            .with_winit_window(|w| match w.window_handle().ok()?.as_raw() {
-                RawWindowHandle::Win32(h) => Some(windows::Win32::Foundation::HWND(
-                    h.hwnd.get() as *mut core::ffi::c_void
-                )),
-                _ => None,
-            })
-            .flatten()
     }
 
     /// Crée la vraie fenêtre (Slint ne le fait qu'au premier affichage), lui donne ses
@@ -121,9 +105,12 @@ impl Mini {
         if self.fenetre.show().is_err() {
             return false;
         }
-        let Some(hwnd) = self.poignee() else {
+        let Some(hwnd) = crate::fenetre::poignee(self.fenetre.window()) else {
             return false;
         };
+        // Mêmes boutons de titre invisibles que la fenêtre principale : sans cela, un clic en
+        // haut à droite pourrait réduire ou fermer la mini-fenêtre.
+        crate::fenetre::corriger(hwnd);
         let taille = self.fenetre.window().size();
         let marge = 24;
         let mut zone = RECT::default();

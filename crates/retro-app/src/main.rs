@@ -271,6 +271,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     // `_veille` garde la fenêtre à taille fixe tant que l'appli tourne (voir `fenetre.rs`).
     let _veille = fenetre::brancher(&fenetre);
+    // Sans lui, un menu ouvert ou une fenêtre qu'on déplace arrêterait les bascules du test.
+    #[cfg(windows)]
+    let _relais = fenetre::Relais::nouveau();
     fenetre.show()?;
     // `run_event_loop_until_quit` et non `run` : la boucle continue quand la fenêtre est
     // cachée dans la barre des tâches. Elle s'arrête sur « Quitter ».
