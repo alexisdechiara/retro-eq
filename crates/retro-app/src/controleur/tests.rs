@@ -19,6 +19,9 @@ mod debut;
 mod mesures_versions_empreinte;
 mod rangement;
 
+// Les tests qui apportent leur propre son.
+mod sons;
+
 // Le test à l’aveugle (ABX).
 mod verification;
 

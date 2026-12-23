@@ -1,7 +1,8 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, EtatTest, Clavier } from "../etat.slint";
+import { Test, Appli, Ecran, EtatTest, Clavier, Sons } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Touche, Segments, Platine, Separateur, Signe } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
+import { CarteSonDuel, BandeEtapes } from "sons.slint";
 
 // Un grand bouton de réponse : A, Pareil, B. Utilisable à la souris comme au clavier.
 // Exporté : l'écran du duel d'essai (essai.slint) s'en sert aussi.
@@ -170,6 +171,8 @@ export component Duels inherits VerticalLayout {
 
     property <bool> en-pause: Test.etat == EtatTest.pause || Test.etat == EtatTest.pause-appel;
     property <bool> en-cours: Test.etat == EtatTest.ecoute || Test.etat == EtatTest.attente-reponse;
+    property <bool> parcours: Test.mode-en-cours == "parcours";
+    property <bool> son-fourni: Sons.duel-nom != "";
     property <bool> actif: Test.etat != EtatTest.termine && Test.etat != EtatTest.pret;
 
     EtapesTest { courante: Test.etat == EtatTest.termine ? 4 : 3; padding-bottom: 16px; }
@@ -196,8 +199,8 @@ export component Duels inherits VerticalLayout {
                 horizontal-stretch: 0;
                 HorizontalLayout {
                     spacing: 10px;
-                    if Test.source != "": Pastille { texte: @tr("Source : {}", Test.source); taille: 14px; }
-                    if Test.appli != "": Pastille { texte: @tr("Appli détectée : {}", Test.appli); taille: 14px; }
+                    if Test.source != "" && !son-fourni: Pastille { texte: @tr("Source : {}", Test.source); taille: 14px; }
+                    if Test.appli != "" && !son-fourni: Pastille { texte: @tr("Appli détectée : {}", Test.appli); taille: 14px; }
                 }
             }
         }
@@ -208,6 +211,13 @@ export component Duels inherits VerticalLayout {
         en-cours: Test.etat != EtatTest.termine;
         avancement: 1;
         epaisseur: 12px;
+    }
+
+    if son-fourni && actif: VerticalLayout {
+        padding-top: 18px;
+        spacing: 16px;
+        if parcours: BandeEtapes { }
+        CarteSonDuel { en-cours: root.en-cours; }
     }
 
     // Le centre : compte à rebours, question, pause ou fin selon l'état.
@@ -276,6 +286,7 @@ export component Duels inherits VerticalLayout {
             if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
             if en-pause: Bouton { texte: @tr("Reprendre"); prefixe: "▶"; active => { Test.reprendre(); } }
             Bouton { texte: @tr("Passer ce duel"); active => { Test.passer(); } }
+            if parcours && Sons.etape > 0 && en-cours: Bouton { texte: @tr("Passer cette étape"); active => { Sons.passer-etape(); } }
             Bouton { texte: @tr("Recommencer ce duel"); active => { Test.recommencer(); } }
             VerticalLayout {
                 alignment: center;

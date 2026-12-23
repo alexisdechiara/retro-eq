@@ -1,7 +1,8 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Clavier } from "../etat.slint";
+import { Test, Appli, Clavier, Sons } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Touche, Interrupteur, Platine, Separateur, Choix } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
+import { CarteMusique, CarteEchantillons, CarteParcours } from "sons.slint";
 
 // Une ligne du résumé : intitulé en petites capitales, valeur en gras.
 component LigneResume inherits VerticalLayout {
@@ -51,10 +52,20 @@ export component NouveauTest inherits VerticalLayout {
     spacing: 0px;
 
     property <bool> abx: Test.mode-choisi == "abx";
+    property <bool> musique: Test.mode-choisi == "musique";
+    // Ces tests apportent leur son : la bascule suit le son, pas le réglage général.
+    property <bool> son-fourni: musique || Test.mode-choisi == "echantillons" || Test.mode-choisi == "parcours";
     property <int> position-intervalle: Test.intervalle-s == 10 ? 0 : Test.intervalle-s == 20 ? 1 : Test.intervalle-s == 45 ? 2 : Test.intervalle-s == 120 ? 3 : -1;
 
     if !abx: EtapesTest { courante: 1; padding-bottom: 20px; }
     Titre { contenu: @tr("Nouveau test"); }
+
+    if son-fourni: VerticalLayout {
+        padding-top: 24px;
+        if musique: CarteMusique { }
+        if Test.mode-choisi == "echantillons": CarteEchantillons { }
+        if Test.mode-choisi == "parcours": CarteParcours { }
+    }
 
     HorizontalLayout {
         padding-top: 24px;
@@ -86,6 +97,7 @@ export component NouveauTest inherits VerticalLayout {
                     prefixe: "▶";
                     genre: GenreBouton.principal;
                     hauteur: 62px;
+                    actif: !musique || (Sons.fichier != "" && !Sons.chargement);
                     active => { Test.demarrer(); }
                 }
                 VerticalLayout {
@@ -134,9 +146,9 @@ export component NouveauTest inherits VerticalLayout {
                 }
             }
         }
-        if !abx: HorizontalLayout {
+        if !abx && (musique || !son-fourni): HorizontalLayout {
             spacing: 48px;
-            Reglage {
+            if !musique: Reglage {
                 intitule: @tr("Bascule toutes les");
                 aide: @tr("Un intervalle plus long laisse plus de temps pour comparer, mais allonge le test.");
                 Choix {

@@ -34,11 +34,13 @@ pub use vue::{DuelFini, EtatTest, VueTest};
 
 use crate::hasard::HasardGraine;
 use crate::journal::{Entree, RaisonPause};
-use crate::plan::{retirer_duel, Cote, DuelPrevu, Mode, Reponse, Sujet};
+use crate::plan::{
+    retirer_duel, sujet_du_troisieme, Cote, DuelPrevu, Mode, Reponse, Sujet, DUELS_PAR_ETAPE,
+};
 use crate::profil::Version;
 use crate::reglages::ReglagesTest;
 use crate::resultat::{calculer_resultat, ResultatTest};
-use crate::zone::{variante, ReglagesVariantes};
+use crate::zone::{variante, ReglagesVariantes, Zone};
 use retro_dsp::{egaliser_volumes, Courbe, Spectre, VolumeIntegre};
 
 /// Une mesure de volume prise moins de ce délai après le début d'un passage ne compte pas :
@@ -80,6 +82,8 @@ pub enum Evenement {
     Reprendre,
     /// Le duel en cours est noté « passé », sans réponse.
     PasserDuel,
+    /// Parcours complet : passe ce qui reste de l'étape (la zone) en cours.
+    PasserEtape,
     /// Le duel en cours recommence depuis son premier passage, avec un nouveau tirage.
     RecommencerDuel,
     /// Touche de réécoute enfoncée (`appuye: true`) ou relâchée, pendant l'attente de la
@@ -202,6 +206,8 @@ pub struct Deroulement {
     reglages: ReglagesTest,
     variantes: ReglagesVariantes,
     spectre: Spectre,
+    /// Les spectres des sons que l'appli joue elle-même (voir [`Deroulement::fixer_spectres`]).
+    spectres_fixes: Vec<Spectre>,
     /// L'issue de chaque duel clos : `Some(réponse)` ou `None` s'il a été passé. Sa
     /// longueur est l'indice du duel courant.
     issues: Vec<Option<Reponse>>,
@@ -254,6 +260,7 @@ impl Deroulement {
             reglages,
             variantes,
             spectre,
+            spectres_fixes: Vec::new(),
             issues: Vec::new(),
             applis: Vec::new(),
             phase: Phase::Pret,
@@ -275,6 +282,38 @@ impl Deroulement {
     /// comparables d'un passage à l'autre.
     pub fn maj_spectre(&mut self, spectre: Spectre) {
         self.spectre = spectre;
+    }
+
+    /// Quand l'appli joue elle-même le son du test, elle connaît son spectre d'avance : pas
+    /// besoin de l'avoir capté, ni de craindre celui du son précédent. Un spectre par zone
+    /// pour un parcours, un seul sinon. Remplace [`Deroulement::maj_spectre`].
+    pub fn fixer_spectres(&mut self, spectres: Vec<Spectre>) {
+        self.spectres_fixes = spectres;
+    }
+
+    fn spectre_du_duel(&self) -> &Spectre {
+        let rang = match self.mode {
+            Mode::Parcours => self.zone_ecoutee().index(),
+            _ => 0,
+        };
+        self.spectres_fixes.get(rang).unwrap_or(&self.spectre)
+    }
+
+    /// Parcours complet : la zone dont on joue le son. La vérification, qui juge toute la
+    /// courbe, se fait sur le son des médiums.
+    fn zone_ecoutee(&self) -> Zone {
+        self.etape().unwrap_or(Zone::Mediums)
+    }
+
+    /// L'étape (la zone) en cours d'un parcours ; `None` pendant la vérification.
+    fn etape(&self) -> Option<Zone> {
+        self.duel_courant()
+            .filter(|d| self.mode == Mode::Parcours && d.sujet != Sujet::Verification)
+            .and_then(|_| {
+                Zone::TOUTES
+                    .get(self.indice_courant() / DUELS_PAR_ETAPE)
+                    .copied()
+            })
     }
 
     /// Traite un événement arrivé à `maintenant_ms` et rend les effets à exécuter, dans
@@ -301,6 +340,7 @@ impl Deroulement {
                 }
             }
             Evenement::PasserDuel => self.passer_duel(t, &mut effets),
+            Evenement::PasserEtape => self.passer_etape(t, &mut effets),
             Evenement::RecommencerDuel => self.recommencer_duel(t, &mut effets),
             Evenement::Reecouter { cote, appuye } => self.reecouter(cote, appuye, t, &mut effets),
             Evenement::AppelEnCours(en_cours) => self.appel_en_cours(en_cours, t, &mut effets),
@@ -331,6 +371,22 @@ impl Deroulement {
 
     fn duel_courant(&self) -> Option<DuelPrevu> {
         self.plan.get(self.indice_courant()).copied()
+    }
+
+    /// Le sujet que le duel courant doit avoir. C'est celui du plan, sauf au troisième duel
+    /// d'une étape du parcours, que les réponses aux deux premiers décident.
+    fn sujet_a_jouer(&self) -> Option<Sujet> {
+        let duel = self.duel_courant()?;
+        let i = self.indice_courant();
+        let troisieme = i % DUELS_PAR_ETAPE == DUELS_PAR_ETAPE - 1;
+        if self.mode != Mode::Parcours || !troisieme || duel.sujet == Sujet::Verification {
+            return Some(duel.sujet);
+        }
+        let debut = i + 1 - DUELS_PAR_ETAPE;
+        let deux: Vec<_> = (debut..i)
+            .filter_map(|j| Some((*self.plan.get(j)?, *self.issues.get(j)?)))
+            .collect();
+        Some(sujet_du_troisieme(&deux))
     }
 
     /// Vrai pendant l'écoute ou l'attente de la réponse : un duel est « sur la table ».
@@ -394,7 +450,7 @@ impl Deroulement {
             Sujet::Controle => {
                 // Les deux côtés sont la même courbe, à l'octet près : on ne laisse pas un
                 // arrondi du calcul de volume créer une différence qui n'existe pas.
-                let (r, _) = egaliser_volumes(reference, reference, &self.spectre);
+                let (r, _) = egaliser_volumes(reference, reference, self.spectre_du_duel());
                 return (r.clone(), r);
             }
             Sujet::AutreProfil => match &self.mode {
@@ -404,7 +460,7 @@ impl Deroulement {
             },
             Sujet::Verification => self.resultat().nouvelle_courbe,
         };
-        egaliser_volumes(reference, &autre, &self.spectre)
+        egaliser_volumes(reference, &autre, self.spectre_du_duel())
     }
 
     /// La courbe à faire entendre pour `cote` dans ce duel.
@@ -535,10 +591,12 @@ impl Deroulement {
         let Some(duel) = self.duel_courant() else {
             return self.fin_de_plan(t, effets);
         };
-        if std::mem::take(&mut self.a_retirer) {
+        let sujet = self.sujet_a_jouer().unwrap_or(duel.sujet);
+        if std::mem::take(&mut self.a_retirer) || sujet != duel.sujet {
             // Le duel a été interrompu et la référence entendue : ce qu'on a pu deviner
             // ne doit plus servir. Même sujet, nouveau tirage, noté au journal.
-            let prevu = self.tirer(&duel);
+            // (Ou bien c'est le troisième duel d'une étape, dont le sujet vient d'être décidé.)
+            let prevu = self.tirer(&DuelPrevu { sujet, ..duel });
             if let Some(place) = self.plan.get_mut(self.issues.len()) {
                 *place = prevu;
             }
@@ -634,7 +692,7 @@ impl Deroulement {
     fn fin_de_plan(&mut self, t: u64, effets: &mut Vec<Effet>) {
         let mode_verifie = matches!(
             self.mode,
-            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. }
+            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. } | Mode::Parcours
         );
         if mode_verifie && !self.verification_ajoutee && self.resultat().a_des_changements() {
             let duel = DuelPrevu {
@@ -871,6 +929,30 @@ impl Deroulement {
         }
         self.fermer_passage(t);
         self.clore_duel(None, None, t, effets);
+    }
+
+    /// Passe tous les duels qui restent dans l'étape du parcours.
+    fn passer_etape(&mut self, t: u64, effets: &mut Vec<Effet>) {
+        let duel_de_parcours = self
+            .duel_courant()
+            .is_some_and(|d| d.sujet != Sujet::Verification);
+        if self.mode != Mode::Parcours || !self.en_duel() || !duel_de_parcours {
+            return;
+        }
+        let courant = self.indice_courant();
+        let dernier = courant - courant % DUELS_PAR_ETAPE + DUELS_PAR_ETAPE - 1;
+        for duel in courant..dernier {
+            effets.push(Effet::Journaliser(Entree::DuelPasse {
+                duel: duel as u32,
+                horodatage_ms: t,
+            }));
+            self.applis.push(self.appli_majoritaire());
+            self.issues.push(None);
+            self.ecarts.push(None);
+            self.applis_duel.clear();
+        }
+        // Le dernier se passe comme n'importe quel duel, et lance l'étape suivante.
+        self.passer_duel(t, effets);
     }
 
     fn recommencer_duel(&mut self, t: u64, effets: &mut Vec<Effet>) {

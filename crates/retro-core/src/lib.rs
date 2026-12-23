@@ -8,6 +8,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod abx;
+pub mod analyse_son;
 pub mod autoeq_base;
 pub mod confiance;
 pub mod connaissance;
@@ -25,6 +26,8 @@ pub mod presets;
 pub mod profil;
 pub mod reglages;
 pub mod resultat;
+pub mod son;
+pub mod synthese;
 pub mod touches;
 pub mod zone;
 
@@ -46,7 +49,7 @@ pub use hasard::{Hasard, HasardGraine, HasardReel};
 pub use journal::{Entree, Journal, LectureJournal, RaisonPause};
 pub use plan::{
     duel_verification, plan, plan_avec_historique, retirer_duel, Cote, Couple, DuelPrevu,
-    HistoriquePlan, Mode, Preference, Reponse, Sujet,
+    HistoriquePlan, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE,
 };
 pub use presets::{presets, Preset};
 pub use profil::{ErreurProfil, Origine, Place, Profil, Version, DUREE_CORBEILLE_MS};
@@ -55,5 +58,6 @@ pub use resultat::{
     calculer_resultat, courbe_avec_zones, BilanControles, BilanDuels, ComptesSens, PreferenceAppli,
     ResultatTest, ResultatZone,
 };
+pub use son::{Echantillon, SourceSon};
 pub use touches::{Combinaison, Commande, JeuDeTouches, Refus, Touches};
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};

@@ -226,6 +226,7 @@ pub fn note_altgr(touches: &Touches, commande: Commande, l: Langue) -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 

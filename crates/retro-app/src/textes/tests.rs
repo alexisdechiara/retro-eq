@@ -324,6 +324,11 @@ fn les_erreurs_n_affichent_pas_de_francais_en_anglais() {
         ErreurControleur::MoteurAbsent,
         ErreurControleur::MoteurNonAutorise,
         ErreurControleur::ModeIndisponible,
+        ErreurControleur::MusiqueManquante,
+        ErreurControleur::SonIllisible {
+            nom: "x".into(),
+            trop_long: true,
+        },
         ErreurControleur::AutreProfilManquant,
         ErreurControleur::FormatInconnu,
         ErreurControleur::AucunResultat,

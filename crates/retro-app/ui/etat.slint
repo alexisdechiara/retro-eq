@@ -127,6 +127,42 @@ export global Verification {
     callback appliquer();
 }
 
+// Les tests qui apportent leur propre son : une musique, un échantillon, le parcours complet.
+export struct LigneEchantillon { nom: string, zone: string, plage: string, a-ecouter: string }
+export global Sons {
+    in property <string> fichier: "";            // le morceau choisi, vide s'il n'y en a pas
+    in property <bool> chargement: false;
+    in property <string> duree: "";              // « 4:12 »
+    in property <[float]> barres;                // la forme d'onde, de 0 à 1
+    in property <float> boucle-debut: 0;         // le passage joué, de 0 à 1 dans le morceau
+    in property <float> boucle-fin: 1;
+    in property <string> boucle: "";             // « Boucle 1:14 → 2:10 · 56 s »
+    in property <float> position: 0;             // de 0 à 1 dans le morceau
+    in property <string> position-texte: "0:00";
+    in property <int> bascule: 2;                // 0 toutes les 10 s, 1 toutes les 20 s, 2 à chaque tour de boucle
+    in property <[LigneEchantillon]> echantillons; // les 14, deux par zone, des graves à l'air
+    in property <int> choisi: 0;                 // rang de l'échantillon choisi
+    in property <[int]> parcours;                // rang de l'échantillon de chaque étape
+    in property <int> ecoute: -1;                // rang de l'échantillon écouté avant le test, -1 aucun
+    in property <bool> ecoute-musique: false;
+    in property <bool> muet: false;              // un son devrait jouer, mais la sortie audio ne répond pas
+    callback choisir-fichier();
+    callback regler-boucle(float, float, int);   // début, fin, et ce qu'on déplace : 0 tout, 1 le début, 2 la fin
+    callback passage-riche();
+    callback regler-bascule(int);
+    callback ecouter-musique();                  // écouter la boucle, ou l'arrêter
+    callback ecouter(int);                       // écouter un échantillon, ou l'arrêter
+    callback choisir(int);
+    callback changer-etape(int);                 // l'autre son de cette zone, à partir de 0
+    // Pendant un test.
+    in property <string> duel-nom: "";           // vide : le test se fait sur ce qui joue sur le PC
+    in property <string> duel-a-ecouter: "";
+    in property <bool> duel-fichier: false;
+    in property <int> etape: 0;                  // du parcours, de 1 à 7 ; 0 pendant la vérification
+    callback changer-son();
+    callback passer-etape();
+}
+
 export global Resultat {
     in property <bool> disponible: false;
     in property <string> titre: "";

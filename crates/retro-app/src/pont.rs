@@ -18,11 +18,13 @@ use crate::controleur::{
 };
 use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
+use crate::lecture::Lecture;
 use crate::mini::Mini;
 use crate::niveaux::SuiviNiveau;
 use crate::raccourcis::{Action, Raccourcis};
 use crate::textes;
 use crate::*;
+use retro_audio::lecteur::Lecteur;
 use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
@@ -71,6 +73,8 @@ impl Systeme {
     }
 }
 
+mod sons;
+
 /// Les listes affichées. On garde les mêmes modèles d'un bout à l'autre et on ne change
 /// que les lignes qui diffèrent : remplacer tout un modèle recréerait ses éléments à
 /// l'écran, et un fader en train d'être glissé serait lâché.
@@ -88,6 +92,9 @@ struct Modeles {
     raccourcis: Rc<VecModel<LigneRaccourci>>,
     jeux: Rc<VecModel<LigneJeu>>,
     autoeq: Rc<VecModel<LigneAutoEq>>,
+    barres: Rc<VecModel<f32>>,
+    parcours: Rc<VecModel<i32>>,
+    echantillons: Rc<VecModel<LigneEchantillon>>,
 }
 
 fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>) {
@@ -149,6 +156,8 @@ type SourceEmpreinte = (String, Langue, Vec<(String, u64)>);
 pub struct Pont {
     pub controleur: Controleur,
     systeme: Systeme,
+    /// Les sons que l'appli joue elle-même (voir `lecture.rs` et `pont/sons.rs`).
+    lecture: Lecture,
     raccourcis: Raccourcis,
     /// La touche en train d'être choisie dans les Réglages.
     saisie: Option<touches::Saisie>,
@@ -189,15 +198,18 @@ impl Pont {
     pub fn nouveau(
         controleur: Controleur,
         systeme: Systeme,
+        lecteur: Lecteur,
         raccourcis: Raccourcis,
         mini: Option<Mini>,
         dossier_moteur: Option<PathBuf>,
     ) -> Pont {
         let modele = || Rc::new(VecModel::default());
         let barre = Barre::nouvelle(controleur.vue_appli().egaliseur_actif, controleur.langue());
+        let lecture = Lecture::nouvelle(lecteur);
         Pont {
             controleur,
             systeme,
+            lecture,
             raccourcis,
             saisie: None,
             barre,
@@ -216,6 +228,9 @@ impl Pont {
                 raccourcis: Rc::new(VecModel::default()),
                 jeux: Rc::new(VecModel::default()),
                 autoeq: Rc::new(VecModel::default()),
+                barres: Rc::new(VecModel::default()),
+                parcours: Rc::new(VecModel::default()),
+                echantillons: Rc::new(VecModel::default()),
             },
             mesure: Mesure::new(BANDES),
             // 30 images par seconde pendant 30 secondes.
@@ -561,6 +576,7 @@ impl Pont {
     }
 
     fn synchroniser_nouveau_test(&self, fenetre: &FenetrePrincipale) {
+        self.synchroniser_sons(fenetre);
         let vue = self.controleur.vue_nouveau_test();
         let test = fenetre.global::<Test>();
         test.set_reference(vue.reference.into());
@@ -594,6 +610,7 @@ impl Pont {
     fn synchroniser_test(&mut self, fenetre: &FenetrePrincipale, t: u64) {
         let vue = self.controleur.vue_duels(t);
         pousser_duels(&fenetre.global::<Test>(), &vue);
+        self.synchroniser_son_du_test(fenetre);
         fenetre
             .global::<Appli>()
             .set_test_en_cours(self.controleur.test_en_cours());
@@ -751,6 +768,7 @@ impl Pont {
         let t = self.maintenant();
         self.ecouter(fenetre);
         self.recevoir_mises_a_jour(fenetre);
+        self.suivre_sons(fenetre);
 
         // Les raccourcis globaux.
         let mut actions = self
@@ -921,6 +939,7 @@ impl Pont {
         };
         if self.choix.as_ref() != Some(&choix) {
             self.controleur.choisir_test(choix.clone());
+            self.preparer_sons_du_mode(&choix.mode);
             self.choix = Some(choix);
             self.synchroniser_nouveau_test(fenetre);
         }
@@ -971,6 +990,8 @@ impl Pont {
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
     /// - `couper` : coupe l'égaliseur, ou le remet ;
+    /// - `musique:<chemin>` : choisit un morceau et attend qu'il soit lu ; `etape` passe
+    ///   l'étape du parcours en cours ;
     /// - `activer`, `revenir` : l'écran Résultat ;
     /// - `importer:<chemin>`, `exporter:<format>` ;
     /// - `langue:fr|en` : change la langue comme le fait le choix des Réglages (les textes sont
@@ -1072,6 +1093,14 @@ impl Pont {
                         duels += 1;
                     }
                 }
+                "musique" => {
+                    self.controleur.choisir_musique(a.into());
+                    while self.controleur.vue_sons().chargement {
+                        self.suivre_sons(fenetre);
+                        std::thread::sleep(PERIODE);
+                    }
+                }
+                "etape" => self.controleur.passer_etape(t),
                 "activer" => self.controleur.activer_resultat(self.maintenant()),
                 "revenir" => self.controleur.revenir_reference(self.maintenant()),
                 "importer" => {
@@ -1330,6 +1359,10 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .set_bandes(m.bandes.clone().into());
         let test = fenetre.global::<Test>();
         test.set_journal(m.journal.clone().into());
+        let sons = fenetre.global::<Sons>();
+        sons.set_barres(m.barres.clone().into());
+        sons.set_parcours(m.parcours.clone().into());
+        sons.set_echantillons(m.echantillons.clone().into());
         let profils = fenetre.global::<Profils>();
         profils.set_liste(m.profils.clone().into());
         profils.set_versions(m.versions.clone().into());
@@ -1618,6 +1651,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         p.controleur.annuler_reponse(t);
     }));
 
+    sons::brancher(fenetre, &pont);
+
     let verification = fenetre.global::<Verification>();
     verification.on_ecouter(agir!(|p, f, quoi| {
         let t = p.maintenant();
@@ -1769,6 +1804,8 @@ fn stimulus(code: i32) -> Stimulus {
 /// un test en plein duel est mis en pause et la référence remise.
 fn fermer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
     if pont.peut_se_reduire() {
+        // Fenêtre cachée, on ne saurait plus d'où vient le son.
+        pont.controleur.arreter_ecoute();
         let _ = fenetre.hide();
     } else {
         pont.quitter();

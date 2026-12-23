@@ -456,6 +456,7 @@ fn touches_de_test_parmi(conflits: &[Touche]) -> Vec<Touche> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
