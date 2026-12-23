@@ -198,7 +198,9 @@ impl Deroulement {
                 }
                 Entree::DuelRetire { duel, prevu, .. } => {
                     let courant = d.indice_courant();
-                    let meme_sujet = d.duel_courant().is_some_and(|c| c.sujet == prevu.sujet);
+                    // Le parcours décide du troisième duel de chaque étape en cours de route.
+                    let meme_sujet = d.duel_courant().is_some_and(|c| c.sujet == prevu.sujet)
+                        || d.sujet_a_jouer() == Some(prevu.sujet);
                     match d.plan.get_mut(courant) {
                         Some(place) if *duel as usize == courant && meme_sujet => *place = *prevu,
                         _ => {
@@ -223,7 +225,7 @@ impl Deroulement {
                     });
                     d.verification_ajoutee = true;
                 }
-                Entree::Pause { .. } | Entree::Reprise { .. } => {}
+                Entree::Pause { .. } | Entree::Reprise { .. } | Entree::SonChoisi { .. } => {}
             }
         }
         Ok((d, entame))

@@ -34,7 +34,9 @@ pub use vue::{DuelFini, EtatTest, VueTest};
 
 use crate::hasard::HasardGraine;
 use crate::journal::{Entree, RaisonPause};
-use crate::plan::{retirer_duel, Cote, DuelPrevu, Mode, Reponse, Sujet};
+use crate::plan::{
+    retirer_duel, sujet_du_troisieme, Cote, DuelPrevu, Mode, Reponse, Sujet, DUELS_PAR_ETAPE,
+};
 use crate::profil::Version;
 use crate::reglages::ReglagesTest;
 use crate::resultat::{calculer_resultat, ResultatTest};
@@ -80,6 +82,8 @@ pub enum Evenement {
     Reprendre,
     /// Le duel en cours est noté « passé », sans réponse.
     PasserDuel,
+    /// Parcours complet : passe ce qui reste de l'étape (la zone) en cours.
+    PasserEtape,
     /// Le duel en cours recommence depuis son premier passage, avec un nouveau tirage.
     RecommencerDuel,
     /// Touche de réécoute enfoncée (`appuye: true`) ou relâchée, pendant l'attente de la
@@ -301,6 +305,7 @@ impl Deroulement {
                 }
             }
             Evenement::PasserDuel => self.passer_duel(t, &mut effets),
+            Evenement::PasserEtape => self.passer_etape(t, &mut effets),
             Evenement::RecommencerDuel => self.recommencer_duel(t, &mut effets),
             Evenement::Reecouter { cote, appuye } => self.reecouter(cote, appuye, t, &mut effets),
             Evenement::AppelEnCours(en_cours) => self.appel_en_cours(en_cours, t, &mut effets),
@@ -331,6 +336,22 @@ impl Deroulement {
 
     fn duel_courant(&self) -> Option<DuelPrevu> {
         self.plan.get(self.indice_courant()).copied()
+    }
+
+    /// Le sujet que le duel courant doit avoir. C'est celui du plan, sauf au troisième duel
+    /// d'une étape du parcours, que les réponses aux deux premiers décident.
+    fn sujet_a_jouer(&self) -> Option<Sujet> {
+        let duel = self.duel_courant()?;
+        let i = self.indice_courant();
+        let troisieme = i % DUELS_PAR_ETAPE == DUELS_PAR_ETAPE - 1;
+        if self.mode != Mode::Parcours || !troisieme || duel.sujet == Sujet::Verification {
+            return Some(duel.sujet);
+        }
+        let debut = i + 1 - DUELS_PAR_ETAPE;
+        let deux: Vec<_> = (debut..i)
+            .filter_map(|j| Some((*self.plan.get(j)?, *self.issues.get(j)?)))
+            .collect();
+        Some(sujet_du_troisieme(&deux))
     }
 
     /// Vrai pendant l'écoute ou l'attente de la réponse : un duel est « sur la table ».
@@ -535,10 +556,12 @@ impl Deroulement {
         let Some(duel) = self.duel_courant() else {
             return self.fin_de_plan(t, effets);
         };
-        if std::mem::take(&mut self.a_retirer) {
+        let sujet = self.sujet_a_jouer().unwrap_or(duel.sujet);
+        if std::mem::take(&mut self.a_retirer) || sujet != duel.sujet {
             // Le duel a été interrompu et la référence entendue : ce qu'on a pu deviner
             // ne doit plus servir. Même sujet, nouveau tirage, noté au journal.
-            let prevu = self.tirer(&duel);
+            // (Ou bien c'est le troisième duel d'une étape, dont le sujet vient d'être décidé.)
+            let prevu = self.tirer(&DuelPrevu { sujet, ..duel });
             if let Some(place) = self.plan.get_mut(self.issues.len()) {
                 *place = prevu;
             }
@@ -634,7 +657,7 @@ impl Deroulement {
     fn fin_de_plan(&mut self, t: u64, effets: &mut Vec<Effet>) {
         let mode_verifie = matches!(
             self.mode,
-            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. }
+            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. } | Mode::Parcours
         );
         if mode_verifie && !self.verification_ajoutee && self.resultat().a_des_changements() {
             let duel = DuelPrevu {
@@ -871,6 +894,30 @@ impl Deroulement {
         }
         self.fermer_passage(t);
         self.clore_duel(None, None, t, effets);
+    }
+
+    /// Passe tous les duels qui restent dans l'étape du parcours.
+    fn passer_etape(&mut self, t: u64, effets: &mut Vec<Effet>) {
+        let duel_de_parcours = self
+            .duel_courant()
+            .is_some_and(|d| d.sujet != Sujet::Verification);
+        if self.mode != Mode::Parcours || !self.en_duel() || !duel_de_parcours {
+            return;
+        }
+        let courant = self.indice_courant();
+        let dernier = courant - courant % DUELS_PAR_ETAPE + DUELS_PAR_ETAPE - 1;
+        for duel in courant..dernier {
+            effets.push(Effet::Journaliser(Entree::DuelPasse {
+                duel: duel as u32,
+                horodatage_ms: t,
+            }));
+            self.applis.push(self.appli_majoritaire());
+            self.issues.push(None);
+            self.ecarts.push(None);
+            self.applis_duel.clear();
+        }
+        // Le dernier se passe comme n'importe quel duel, et lance l'étape suivante.
+        self.passer_duel(t, effets);
     }
 
     fn recommencer_duel(&mut self, t: u64, effets: &mut Vec<Effet>) {

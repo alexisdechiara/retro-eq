@@ -2,6 +2,7 @@
 //! fait avancer une fausse horloge, garde les effets, et vérifie après **chaque**
 //! événement les règles qui doivent toujours tenir (voir `verifier_invariants`).
 
+mod parcours;
 mod proprietes;
 mod reprise;
 mod scenarios;

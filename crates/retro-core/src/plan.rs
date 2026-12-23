@@ -111,7 +111,13 @@ pub enum Mode {
     UneSeuleZone { zone: Zone, duels: u32 },
     /// Un autre profil contre la référence.
     ProfilContreProfil { autre: Courbe, duels: u32 },
+    /// Les 7 zones l'une après l'autre, des graves à l'air, trois duels chacune.
+    Parcours,
 }
+
+/// Duels de chaque étape du parcours complet : un vers le haut, un vers le bas, puis un
+/// troisième décidé par les deux premiers (voir [`sujet_du_troisieme`]).
+pub const DUELS_PAR_ETAPE: usize = 3;
 
 impl Mode {
     /// Nombre de duels du plan, contrôles compris. Il appartient au mode, pas au nombre de zones.
@@ -120,6 +126,7 @@ impl Mode {
             Mode::DuelsEnJeu { precis: false } => 12,
             Mode::DuelsEnJeu { precis: true } => 30,
             Mode::UneSeuleZone { duels, .. } | Mode::ProfilContreProfil { duels, .. } => *duels,
+            Mode::Parcours => (Zone::TOUTES.len() * DUELS_PAR_ETAPE) as u32,
         }
     }
 }
@@ -228,6 +235,47 @@ fn sujets_reels(
                 .collect()
         }
         Mode::ProfilContreProfil { .. } => vec![Sujet::AutreProfil; nombre],
+        // Le parcours a son propre plan, voir `sujets_du_parcours`.
+        Mode::Parcours => Vec::new(),
+    }
+}
+
+/// Les sujets du parcours complet : pour chaque zone, les deux sens dans un ordre tiré au
+/// hasard, puis un duel de contrôle, que le déroulement remplace s'il y a mieux à faire.
+fn sujets_du_parcours(hasard: &mut impl Hasard) -> Vec<Sujet> {
+    Zone::TOUTES
+        .into_iter()
+        .flat_map(|zone| {
+            let premier = if hasard.pile_ou_face() {
+                Sens::Plus
+            } else {
+                Sens::Moins
+            };
+            [
+                Sujet::Zone {
+                    zone,
+                    sens: premier,
+                },
+                Sujet::Zone {
+                    zone,
+                    sens: premier.oppose(),
+                },
+                Sujet::Controle,
+            ]
+        })
+        .collect()
+}
+
+/// Le troisième duel d'une étape du parcours. Il faut deux victoires pour retenir un
+/// changement (ADR-0005) : si un seul des deux sens a gagné, on le rejoue pour confirmer.
+/// Sinon il n'y a rien à confirmer, et l'étape finit par un duel de contrôle.
+pub fn sujet_du_troisieme(deux_premiers: &[(DuelPrevu, Option<Reponse>)]) -> Sujet {
+    let mut gagnants = deux_premiers.iter().filter(|(duel, reponse)| {
+        reponse.is_some_and(|r| duel.preference(r) == Preference::Variante)
+    });
+    match (gagnants.next(), gagnants.next()) {
+        (Some((duel, _)), None) => duel.sujet,
+        _ => Sujet::Controle,
     }
 }
 
@@ -322,12 +370,18 @@ pub fn plan_avec_historique(
     historique: &HistoriquePlan,
     hasard: &mut impl Hasard,
 ) -> Vec<DuelPrevu> {
+    let ordres = ordres_possibles();
+    if *mode == Mode::Parcours {
+        return sujets_du_parcours(hasard)
+            .into_iter()
+            .map(|sujet| duel(sujet, &ordres, hasard))
+            .collect();
+    }
     let total = mode.nombre_duels() as usize;
     let controles = nombre_controles(total);
     let reels = sujets_reels(mode, total - controles, historique, hasard);
     let reels = melanger_reels(mode, reels, hasard);
     let sujets = inserer_controles(reels, controles, hasard);
-    let ordres = ordres_possibles();
     sujets
         .into_iter()
         .map(|sujet| duel(sujet, &ordres, hasard))
@@ -392,6 +446,44 @@ mod tests {
             duels: 8,
         };
         assert_eq!(m.nombre_duels(), 8);
+    }
+
+    #[test]
+    fn le_parcours_va_des_graves_a_l_air_trois_duels_par_zone() {
+        let p = plan_de(&Mode::Parcours, 3, &[]);
+        assert_eq!(p.len(), 21);
+        for (etape, zone) in p.chunks(DUELS_PAR_ETAPE).zip(Zone::TOUTES) {
+            let sens: Vec<Sens> = etape
+                .iter()
+                .filter_map(|d| match d.sujet {
+                    Sujet::Zone { zone: z, sens } if z == zone => Some(sens),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(sens.len(), 2);
+            assert_ne!(sens[0], sens[1]);
+            assert!(etape[2].est_controle());
+        }
+    }
+
+    #[test]
+    fn le_troisieme_duel_confirme_le_seul_gagnant() {
+        let p = plan_de(&Mode::Parcours, 3, &[]);
+        let gagne = |d: DuelPrevu| match d.cote_variante() {
+            Cote::A => Some(Reponse::A),
+            Cote::B => Some(Reponse::B),
+        };
+        let perd = |d: DuelPrevu| match d.cote_reference() {
+            Cote::A => Some(Reponse::A),
+            Cote::B => Some(Reponse::B),
+        };
+        let (a, b) = (p[0], p[1]);
+        assert_eq!(sujet_du_troisieme(&[(a, gagne(a)), (b, perd(b))]), a.sujet);
+        assert_eq!(sujet_du_troisieme(&[(a, None), (b, gagne(b))]), b.sujet);
+        // Les deux, ou aucun : rien à confirmer.
+        for (x, y) in [(gagne(a), gagne(b)), (perd(a), Some(Reponse::Pareil))] {
+            assert_eq!(sujet_du_troisieme(&[(a, x), (b, y)]), Sujet::Controle);
+        }
     }
 
     #[test]

@@ -2,7 +2,8 @@
 
 use super::{Deroulement, Phase};
 use crate::journal::RaisonPause;
-use crate::plan::{Cote, Preference, Reponse, Sujet};
+use crate::plan::{Cote, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE};
+use crate::zone::Zone;
 
 /// L'état d'un test, vu de l'extérieur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +74,9 @@ pub struct VueTest {
     pub ms_avant_pause_sans_reponse: Option<u64>,
     /// Une réponse serait acceptée maintenant (les deux côtés ont été entendus).
     pub reponse_possible: bool,
+    /// Parcours complet : la zone de l'étape en cours. L'écran l'annonce, c'est voulu : le
+    /// sens du changement et le côté qui le joue restent secrets.
+    pub etape: Option<Zone>,
     /// Le duel en cours est le duel de vérification (référence contre nouvelle version).
     pub est_verification: bool,
     /// Une pause a déjà été conseillée pendant ce test.
@@ -169,6 +173,9 @@ impl Deroulement {
                 _ => None,
             },
             reponse_possible: self.reponse_possible(),
+            etape: duel
+                .filter(|d| self.mode == Mode::Parcours && d.sujet != Sujet::Verification)
+                .and_then(|_| Zone::TOUTES.get(courant / DUELS_PAR_ETAPE).copied()),
             est_verification: en_jeu && duel.is_some_and(|d| d.sujet == Sujet::Verification),
             pause_conseillee: self.pause_conseillee,
             historique,

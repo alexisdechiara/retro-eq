@@ -97,6 +97,12 @@ pub enum Entree {
     Reprise { horodatage_ms: u64 },
     /// Un duel de vérification (référence contre nouvelle version) est ajouté en fin de plan.
     DuelVerificationAjoute { duel: DuelPrevu, horodatage_ms: u64 },
+    /// Retro EQ joue lui-même ce son à partir d'ici (ADR-0011). Absent quand on écoute ce
+    /// qui joue sur le PC ; la dernière ligne compte.
+    SonChoisi {
+        source: crate::son::SourceSon,
+        horodatage_ms: u64,
+    },
     /// Le test est terminé, avec son résultat.
     TestTermine {
         resultat: ResultatTest,
@@ -122,6 +128,7 @@ impl Entree {
             | Entree::Pause { horodatage_ms, .. }
             | Entree::Reprise { horodatage_ms }
             | Entree::DuelVerificationAjoute { horodatage_ms, .. }
+            | Entree::SonChoisi { horodatage_ms, .. }
             | Entree::TestTermine { horodatage_ms, .. }
             | Entree::TestAbandonne { horodatage_ms } => *horodatage_ms,
         }
