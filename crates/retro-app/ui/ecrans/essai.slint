@@ -108,15 +108,6 @@ export component EcranEssai inherits VerticalLayout {
     if en-cours: VerticalLayout {
         padding-top: 26px;
         spacing: 14px;
-        HorizontalLayout {
-            spacing: 22px;
-            alignment: start;
-            Etiquette { contenu: @tr("Répondre de n’importe où"); vertical-alignment: center; horizontal-stretch: 0; }
-            Raccourci { touche: Clavier.a; action: @tr("A"); }
-            Raccourci { touche: Clavier.pareil; action: @tr("Pareil"); }
-            Raccourci { touche: Clavier.b; action: @tr("B"); }
-            Raccourci { touche: Clavier.plus-tard; action: @tr("Plus tard"); }
-        }
         if Test.touches-mortes != "": Paragraphe {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
             color: Theme.erreur;
@@ -128,12 +119,8 @@ export component EcranEssai inherits VerticalLayout {
             alignment: start;
             if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
             if en-pause: Bouton { texte: @tr("Reprendre"); prefixe: "▶"; active => { Test.reprendre(); } }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                Bouton { texte: @tr("Arrêter l’essai"); genre: GenreBouton.lien; active => { Test.arreter(); } }
-            }
+            Bouton { texte: @tr("Arrêter l’essai"); genre: GenreBouton.discret; active => { Test.arreter(); } }
+            Raccourci { touche: Clavier.plus-tard; action: @tr("Plus tard"); }
         }
-        Paragraphe { text: @tr("La question arrivera dans la mini-fenêtre, même par-dessus un jeu."); }
     }
 }

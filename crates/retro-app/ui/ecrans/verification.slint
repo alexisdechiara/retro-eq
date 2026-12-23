@@ -20,8 +20,8 @@ component CarteEcoute inherits Rectangle {
     height: 176px;
     border-radius: Theme.rayon-carte;
     background: touche.has-hover && actif ? Theme.doux : Theme.surface;
-    border-width: joue ? 3px : 1.5px;
-    border-color: joue || (touche.has-hover && actif) ? couleur : Theme.trait;
+    border-width: joue ? 2px : 0px;
+    border-color: couleur;
     accessible-role: button;
     accessible-label: joue ? @tr("{} joue", lettre) : @tr("Écouter {}", lettre);
     accessible-enabled: actif;
@@ -134,7 +134,7 @@ export component EcranVerification inherits VerticalLayout {
                 }
             }
         }
-        Segments { total: Test.total; faits: max(0, Test.duel - 1); en-cours: true; avancement: 1; epaisseur: 12px; }
+        Segments { total: Test.total; faits: max(0, Test.duel - 1); en-cours: true; avancement: 1; epaisseur: 6px; }
     }
 
     if en-cours && Test.etat == EtatTest.pause-appel: Bandeau {
@@ -170,15 +170,6 @@ export component EcranVerification inherits VerticalLayout {
 
     if en-cours: VerticalLayout {
         spacing: 14px;
-        HorizontalLayout {
-            spacing: 22px;
-            alignment: start;
-            Raccourci { touche: Clavier.a; action: @tr("X = A"); }
-            Raccourci { touche: Clavier.pareil; action: @tr("Écouter X"); }
-            Raccourci { touche: Clavier.b; action: @tr("X = B"); }
-            Raccourci { touche: Clavier.plus-tard; action: @tr("Pause"); }
-            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
-        }
         if Test.touches-mortes != "": Paragraphe {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
             color: Theme.erreur;
@@ -187,11 +178,10 @@ export component EcranVerification inherits VerticalLayout {
             spacing: 14px;
             alignment: start;
             if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 0;
-                Bouton { texte: @tr("Arrêter le test…"); genre: GenreBouton.lien; active => { Test.arreter(); } }
-            }
+            Bouton { texte: @tr("Arrêter le test…"); genre: GenreBouton.discret; active => { Test.arreter(); } }
+            // Les autres touches sont écrites sur les cartes et les réponses.
+            Raccourci { touche: Clavier.plus-tard; action: @tr("Pause"); }
+            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
         }
         Paragraphe { text: @tr("Laisse jouer le même son pendant tout le test : une musique, un jeu ou une vidéo. Ton score s’affiche seulement à la fin."); }
     }
