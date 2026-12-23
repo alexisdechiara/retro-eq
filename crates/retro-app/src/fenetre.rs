@@ -79,8 +79,8 @@ pub fn brancher(fenetre: &FenetrePrincipale) -> slint::Timer {
                     corrigee = poignee(fenetre.window()).is_some_and(corriger);
                 }
                 figer_la_taille(&fenetre);
-                // Windows agrandit aussi la fenêtre sans passer par nous (barre glissée en
-                // haut de l'écran) : le signe du bouton suit la fenêtre, pas nos demandes.
+                // Windows peut aussi agrandir la fenêtre sans passer par nous : le signe du
+                // bouton suit la fenêtre, pas nos demandes.
                 if !fenetre.window().is_minimized() {
                     fenetre
                         .global::<Appli>()

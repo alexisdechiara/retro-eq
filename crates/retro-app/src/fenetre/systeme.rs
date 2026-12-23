@@ -2,13 +2,14 @@
 //! fenêtre sans bordure : les clics que Windows intercepte, la taille une fois agrandie, et
 //! le temps qui s'arrête pendant un menu.
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SetTimer, HTCLIENT, MINMAXINFO, WM_GETMINMAXINFO, WM_NCHITTEST,
+    GetWindowRect, IsZoomed, KillTimer, SetTimer, SetWindowPos, HTCLIENT, MINMAXINFO,
+    SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_NCHITTEST,
 };
 
 /// Le numéro de notre procédure sur la fenêtre (il distingue plusieurs procédures ajoutées à
@@ -23,7 +24,7 @@ pub fn corriger(hwnd: HWND) -> bool {
     unsafe { SetWindowSubclass(hwnd, Some(procedure), ID_PROCEDURE, 0) }.as_bool()
 }
 
-/// Répond à deux messages de Windows, et laisse tous les autres à winit.
+/// Répond à trois messages de Windows, et laisse tous les autres à winit.
 ///
 /// `extern "system"` : la convention d'appel de Windows, parce que c'est lui qui appelle
 /// cette fonction, pas nous.
@@ -54,32 +55,70 @@ unsafe extern "system" fn procedure(
             }
             resultat
         }
+        // « Le déplacement est fini. »
+        WM_EXITSIZEMOVE => {
+            // SAFETY: message transmis tel quel à la procédure suivante.
+            let resultat = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+            garder_la_barre_a_l_ecran(hwnd);
+            resultat
+        }
         // SAFETY: message transmis tel quel à la procédure suivante.
         _ => unsafe { DefSubclassProc(hwnd, message, wparam, lparam) },
     }
 }
 
-fn agrandir_dans_la_zone_de_travail(hwnd: HWND, info: &mut MINMAXINFO) {
+/// L'écran où se trouve la fenêtre : sa surface entière et sa zone de travail (sans la barre
+/// des tâches).
+fn ecran(hwnd: HWND) -> Option<MONITORINFO> {
     let mut ecran = MONITORINFO {
         cbSize: size_of::<MONITORINFO>() as u32,
         ..Default::default()
     };
     // SAFETY: `ecran` est valide, sa taille est renseignée, et il vit pendant l'appel.
-    let lu = unsafe {
+    unsafe {
         GetMonitorInfoW(
             MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
             &mut ecran,
         )
-    };
-    if !lu.as_bool() {
-        return;
     }
+    .as_bool()
+    .then_some(ecran)
+}
+
+fn agrandir_dans_la_zone_de_travail(hwnd: HWND, info: &mut MINMAXINFO) {
+    let Some(ecran) = ecran(hwnd) else {
+        return;
+    };
     let (zone, tout) = (ecran.rcWork, ecran.rcMonitor);
     // La position se compte depuis le coin de l'écran où se trouve la fenêtre.
     info.ptMaxPosition.x = zone.left - tout.left;
     info.ptMaxPosition.y = zone.top - tout.top;
     info.ptMaxSize.x = zone.right - zone.left;
     info.ptMaxSize.y = zone.bottom - zone.top;
+}
+
+/// Lâchée trop haut, la fenêtre redescend au bord de l'écran : sa barre de titre et ses
+/// boutons resteraient sinon coupés (Windows ne le fait que pour une fenêtre étirable).
+fn garder_la_barre_a_l_ecran(hwnd: HWND) {
+    let mut r = RECT::default();
+    // SAFETY: `r` vit pendant l'appel ; `hwnd` est la fenêtre qui reçoit le message.
+    if unsafe { IsZoomed(hwnd).as_bool() || GetWindowRect(hwnd, &mut r).is_err() } {
+        return;
+    }
+    if let Some(ecran) = ecran(hwnd).filter(|e| r.top < e.rcWork.top) {
+        // SAFETY: déplacement simple d'une fenêtre de ce fil, sans changer taille ni ordre.
+        let _ = unsafe {
+            SetWindowPos(
+                hwnd,
+                None,
+                r.left,
+                ecran.rcWork.top,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        };
+    }
 }
 
 /// Garde les minuteurs de Slint en marche pendant que Windows occupe le fil de l'interface.
@@ -127,13 +166,11 @@ mod tests {
     use std::rc::Rc;
     use std::time::{Duration, Instant};
     use windows::core::w;
-    use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-        GetWindowRect, RegisterClassW, SendMessageW, ShowWindow, SystemParametersInfoW,
-        HTMAXBUTTON, HTMINBUTTON, MSG, SPI_GETWORKAREA, SW_MAXIMIZE, SW_SHOWNOACTIVATE,
-        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WINDOW_EX_STYLE, WM_NCCALCSIZE, WNDCLASSW, WS_CAPTION,
-        WS_MINIMIZEBOX, WS_SYSMENU,
+        RegisterClassW, SendMessageW, ShowWindow, SystemParametersInfoW, HTMAXBUTTON, HTMINBUTTON,
+        MSG, SPI_GETWORKAREA, SW_MAXIMIZE, SW_SHOWNOACTIVATE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        WINDOW_EX_STYLE, WM_NCCALCSIZE, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX, WS_SYSMENU,
     };
 
     /// Comme winit pour une fenêtre sans bordure : toute la surface est à l'appli.
@@ -235,6 +272,26 @@ mod tests {
             .unwrap();
         }
         assert_eq!(rect(hwnd), zone);
+        // SAFETY: fenêtre de ce fil.
+        unsafe { DestroyWindow(hwnd) }.unwrap();
+    }
+
+    #[test]
+    fn lachee_trop_haut_la_fenetre_redescend_au_bord_de_l_ecran() {
+        let hwnd = fenetre();
+        assert!(corriger(hwnd));
+        let haut = ecran(hwnd).unwrap().rcWork.top;
+        // Lâchée à `y`, où finit-elle ?
+        let lacher = |y: i32| {
+            // SAFETY: fenêtre de ce fil, message synchrone sans pointeur.
+            unsafe {
+                SetWindowPos(hwnd, None, 100, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER).unwrap();
+                SendMessageW(hwnd, WM_EXITSIZEMOVE, None, None);
+            }
+            (rect(hwnd).left, rect(hwnd).top)
+        };
+        assert_eq!(lacher(haut - 44), (100, haut));
+        assert_eq!(lacher(haut + 60), (100, haut + 60));
         // SAFETY: fenêtre de ce fil.
         unsafe { DestroyWindow(hwnd) }.unwrap();
     }

@@ -152,3 +152,7 @@ Ce commentaire complète les séries ci-dessus. Il couvre deux points qu'elles l
 ### 2026-12-23 : gel pendant le menu de l'icône, correction écrite, pas encore revue à l'écran
 
 Un minuteur de Windows (`Relais`, dans `fenetre/systeme.rs`) réveille ceux de Slint toutes les 50 ms, même quand un menu, un glisser de fenêtre ou une boîte de dialogue fait tourner sa propre boucle de messages. Un test Windows le vérifie avec une boucle de messages qui n'est pas celle de Slint. À rejouer sur le PC avec le vrai menu : le passage doit durer 10 s, menu ouvert ou non.
+
+### 2026-12-23 : gel corrigé, revu sur le PC (commit 3fc6ddc)
+
+Menu de l'icône ouvert 26 s pendant des passages de 10 s : trois bascules, espacées de 10,06 s, 10,01 s et 10,06 s dans le journal. Au passage, un clic gauche sur l'icône faisait clignoter le menu avant d'ouvrir la fenêtre : le menu ne s'ouvre plus qu'au clic droit (pas encore rejoué sur le PC).

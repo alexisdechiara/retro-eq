@@ -126,3 +126,20 @@ Styles relevés : fenêtre agrandie `0x17CA0000` (`WS_MAXIMIZE` oui, `WS_THICKFR
 - La mini-fenêtre reçoit la même correction : elle avait les mêmes boutons invisibles.
 
 **À rejouer sur le PC** : la recette de la barre de titre ci-dessus, puis × trois fois de suite après un agrandissement et une réduction ; un second écran si possible.
+
+### 2026-12-23 : revu à l'écran sur le PC (commit 3fc6ddc)
+
+Écran principal 3440 × 1440 à 150 %, compilation de développement, vrais clics simulés, dossiers temporaires.
+
+| Essai | Résultat |
+|---|---|
+| Agrandir et restaurer | Réussi : 1920 × 1200 → 3440 × 1368 → retour à la même place, signe juste. 16 clics décalés du centre : jamais réduite. |
+| Survol de ❐ pendant 4 s | Réussi : pas de menu Snap. |
+| Fenêtre agrandie | Réussi : rect (0,0)-(3440,1368), égal à la zone de travail ; barre des tâches intacte. |
+| × après agrandir, restaurer, réduire, rouvrir | Réussi quatre fois sur quatre : cachée, jamais réduite. |
+| Déplacer par la barre | Réussi, au pixel près. |
+| Tirer en haut de l'écran | N'agrandit pas (6 essais), et laisse 44 px de la barre hors de l'écran. La version du 28/11 fait pareil (3 essais), contrairement au relevé du 28/11 : écart inexpliqué. |
+
+Les défauts 1, 2, 3 et 5 sont corrigés. Suite au dernier essai, la fenêtre lâchée trop haut redescend au bord de l'écran (`WM_EXITSIZEMOVE`, avec un test Windows) ; pas encore rejoué sur le PC. Agrandir par ce geste attend le choix d'Alexis.
+
+Pas testé : second écran, ancrage à gauche et à droite.
