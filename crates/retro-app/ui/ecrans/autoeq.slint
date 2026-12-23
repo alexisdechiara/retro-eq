@@ -3,49 +3,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { AutoEq, LigneAutoEq } from "../etat.slint";
-import { TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Separateur } from "../composants.slint";
-
-// Un champ de saisie au thème : un TextInput dans une pastille creuse, avec l'anneau ambre au focus.
-component ChampTexte inherits Rectangle {
-    in-out property <string> texte;
-    in property <string> indication;
-    callback modifie(string);
-    callback valide();
-    min-height: Theme.cible;
-    background: Theme.creux;
-    border-radius: self.height / 2;
-    border-width: 1.5px;
-    border-color: saisie.has-focus ? Theme.ambre : Theme.trait;
-    init => { saisie.focus(); }
-    saisie := TextInput {
-        accessible-role: text-input;
-        accessible-label: root.indication;
-        x: 20px;
-        width: parent.width - 40px;
-        height: parent.height;
-        text <=> root.texte;
-        single-line: true;
-        font-family: Theme.courant;
-        font-size: 16px;
-        color: Theme.texte;
-        selection-background-color: Theme.ambre;
-        selection-foreground-color: Theme.sur-ambre;
-        vertical-alignment: center;
-        edited => { root.modifie(self.text); }
-        accepted => { root.valide(); }
-    }
-    if root.texte == "": Text {
-        x: 20px;
-        text: indication;
-        font-family: Theme.courant;
-        font-size: 16px;
-        color: Theme.discret;
-        vertical-alignment: center;
-        height: parent.height;
-    }
-    if saisie.has-focus: Rectangle { border-width: 3px; border-color: Theme.ambre; border-radius: self.height / 2; }
-    TouchArea { mouse-cursor: text; clicked => { saisie.focus(); } }
-}
+import { ChampTexte, TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Separateur } from "../composants.slint";
 
 // Un résultat : le casque, qui l'a mesuré et sur quel banc, et le bouton qui crée le profil.
 component LigneResultat inherits Rectangle {

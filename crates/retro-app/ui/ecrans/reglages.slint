@@ -25,6 +25,7 @@ component Rangee inherits HorizontalLayout {
 export component EcranReglages inherits VerticalLayout {
     alignment: start;
     spacing: 24px;
+    property <bool> confirme-origine: false;
     property <int> idx-intervalle: Reglages.intervalle-s == 10 ? 0 : Reglages.intervalle-s == 20 ? 1 : Reglages.intervalle-s == 45 ? 2 : Reglages.intervalle-s == 120 ? 3 : -1;
 
     VerticalLayout {
@@ -38,7 +39,7 @@ export component EcranReglages inherits VerticalLayout {
         Separateur { }
         Interrupteur {
             texte: @tr("Réduire dans la barre des tâches en fermant la fenêtre");
-            aide: @tr("Fermer la fenêtre ne coupe jamais l’égaliseur : le son reste égalisé tant que Retro EQ tourne en arrière-plan.");
+            aide: @tr("Dans les deux cas, ton son reste égalisé : Equalizer APO garde ta courbe, même quand Retro EQ est fermé. En arrière-plan, les raccourcis marchent aussi.");
             coche: Reglages.fermer-reduit;
             bascule(v) => { Reglages.regler-fermer-reduit(v); }
         }
@@ -112,7 +113,7 @@ export component EcranReglages inherits VerticalLayout {
                     spacing: 3px;
                     Text { text: ligne.action; font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
                     if ligne.conflit: Text {
-                        text: @tr("! Conflit : cette touche est déjà utilisée par une autre appli. Choisis-en une autre.");
+                        text: @tr("! Conflit : une autre appli garde cette touche. Ferme-la ou change son raccourci, puis relance Retro EQ.");
                         font-family: Theme.courant;
                         font-weight: 600;
                         font-size: 14px;
@@ -144,7 +145,7 @@ export component EcranReglages inherits VerticalLayout {
         Separateur { }
         Rangee {
             titre: @tr("Navigation");
-            aide: @tr("Onglets dans la barre de titre, ou colonne d’icônes à gauche.");
+            aide: @tr("Onglets dans la barre de titre, ou colonne à gauche.");
             Choix {
                 options: [@tr("Barre du haut"), @tr("Rail latéral")];
                 choisi: Reglages.rail ? 1 : 0;
@@ -192,9 +193,16 @@ export component EcranReglages inherits VerticalLayout {
             text: @tr("Retire Retro EQ du moteur audio et restaure la configuration d’origine de ton PC. Tes profils restent gardés. Retro EQ ne fera plus rien au son tant que tu ne le réactives pas.");
             color: Theme.texte;
         }
-        HorizontalLayout {
+        if !root.confirme-origine: HorizontalLayout {
             alignment: start;
-            Bouton { texte: @tr("Rendre le son d’origine"); active => { Reglages.rendre-son-origine(); } }
+            Bouton { texte: @tr("Rendre le son d’origine…"); actif: Appli.moteur-autorise; active => { root.confirme-origine = true; } }
+        }
+        if !Appli.moteur-autorise: Paragraphe { text: @tr("Retro EQ n’est pas activé en ce moment : le son de ton PC est celui d’origine."); color: Theme.texte; }
+        if root.confirme-origine: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Bouton { texte: @tr("Oui, rendre le son d’origine"); active => { root.confirme-origine = false; Reglages.rendre-son-origine(); } }
+            Bouton { texte: @tr("Annuler"); genre: GenreBouton.principal; active => { root.confirme-origine = false; } }
         }
     }
 }

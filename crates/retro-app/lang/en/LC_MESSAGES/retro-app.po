@@ -154,9 +154,6 @@ msgstr "Overview"
 msgid "Le moteur audio est introuvable : rien n’est égalisé pour l’instant."
 msgstr "The audio engine can’t be found: nothing is being equalised for now."
 
-msgid "Égaliseur pas encore activé : rien n’est écrit dans ta configuration audio tant que tu n’as pas terminé le premier lancement."
-msgstr "Equalizer not enabled yet: nothing is written to your audio configuration until you finish the first launch."
-
 msgid "Ton égaliseur est actif. Envie de l’affiner encore ?"
 msgstr "Your equalizer is on. Want to refine it further?"
 
@@ -723,9 +720,6 @@ msgstr "General"
 msgid "Réduire dans la barre des tâches en fermant la fenêtre"
 msgstr "Minimise to the taskbar when closing the window"
 
-msgid "Fermer la fenêtre ne coupe jamais l’égaliseur : le son reste égalisé tant que Retro EQ tourne en arrière-plan."
-msgstr "Closing the window never turns the equalizer off: the sound stays equalised as long as Retro EQ runs in the background."
-
 msgid "Le son est égalisé sur cette sortie."
 msgstr "The sound is equalised on this output."
 
@@ -768,9 +762,6 @@ msgstr "Shortcuts"
 msgid "Aucun raccourci n’est défini pour l’instant."
 msgstr "No shortcut is set yet."
 
-msgid "! Conflit : cette touche est déjà utilisée par une autre appli. Choisis-en une autre."
-msgstr "! Conflict: another app already uses this key. Pick a different one."
-
 msgid "Apparence"
 msgstr "Appearance"
 
@@ -782,9 +773,6 @@ msgstr "French is the reference language."
 
 msgid "Navigation"
 msgstr "Navigation"
-
-msgid "Onglets dans la barre de titre, ou colonne d’icônes à gauche."
-msgstr "Tabs in the title bar, or a column of icons on the left."
 
 msgid "Barre du haut"
 msgstr "Top bar"
@@ -1096,3 +1084,75 @@ msgstr "Check for updates at startup"
 
 msgid "Au plus une fois par jour, Retro EQ demande à GitHub si une version plus récente existe. Désactivé, il ne se connecte jamais à Internet de lui-même."
 msgstr "At most once a day, Retro EQ asks GitHub whether a newer version exists. When turned off, it never connects to the Internet on its own."
+
+# ui/ecrans/reglages.slint
+msgid "! Conflit : une autre appli garde cette touche. Ferme-la ou change son raccourci, puis relance Retro EQ."
+msgstr "! Conflict: another app holds this key. Close it or change its shortcut, then restart Retro EQ."
+
+# ui/ecrans/accueil.slint, ui/ecrans/egaliseur.slint
+msgid "Activer Retro EQ"
+msgstr "Enable Retro EQ"
+
+# ui/ecrans/reglages.slint
+msgid "Dans les deux cas, ton son reste égalisé : Equalizer APO garde ta courbe, même quand Retro EQ est fermé. En arrière-plan, les raccourcis marchent aussi."
+msgstr "Either way, your sound stays equalized: Equalizer APO keeps your curve, even when Retro EQ is closed. In the background, the shortcuts work too."
+
+# ui/ecrans/profils.slint
+msgid "Garder ce nom"
+msgstr "Keep this name"
+
+# ui/ecrans/egaliseur.slint
+msgid "L’égaliseur est coupé : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "The equalizer is off: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/egaliseur.slint
+msgid "Moteur audio absent : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "Audio engine missing: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/profils.slint
+msgid "Nouveau nom du profil"
+msgstr "New profile name"
+
+# ui/ecrans/reglages.slint
+msgid "Onglets dans la barre de titre, ou colonne à gauche."
+msgstr "Tabs in the title bar, or a column on the left."
+
+# ui/ecrans/reglages.slint
+msgid "Oui, rendre le son d’origine"
+msgstr "Yes, restore the original sound"
+
+# ui/ecrans/egaliseur.slint
+msgid "Remettre l’égaliseur"
+msgstr "Turn the equalizer back on"
+
+# ui/ecrans/reglages.slint
+msgid "Rendre le son d’origine…"
+msgstr "Restore the original sound…"
+
+# ui/ecrans/profils.slint
+msgid "Renommer"
+msgstr "Rename"
+
+# ui/ecrans/accueil.slint
+msgid "Retro EQ n’est pas activé"
+msgstr "Retro EQ is not enabled"
+
+# ui/ecrans/egaliseur.slint
+msgid "Retro EQ n’est pas activé : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "Retro EQ is not enabled: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/reglages.slint
+msgid "Retro EQ n’est pas activé en ce moment : le son de ton PC est celui d’origine."
+msgstr "Retro EQ is not enabled right now: your PC has its original sound."
+
+# ui/app.slint
+msgid "Rétablir la taille"
+msgstr "Restore size"
+
+# ui/ecrans/accueil.slint
+msgid "Le son de ton PC est celui d’origine. Tes profils sont gardés : active Retro EQ pour les réentendre et lancer un test."
+msgstr "Your PC has its original sound. Your profiles are kept: enable Retro EQ to hear them again and start a test."
+
+# ui/ecrans/accueil.slint
+msgid "Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio."
+msgstr "Equalizer not enabled: Retro EQ writes nothing to your audio configuration."

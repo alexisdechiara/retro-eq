@@ -234,6 +234,53 @@ export component Carte inherits Rectangle {
     }
 }
 
+// Un champ de saisie au thème : un TextInput dans une pastille creuse, avec l'anneau ambre au focus.
+export component ChampTexte inherits Rectangle {
+    in-out property <string> texte;
+    in property <string> indication;
+    callback modifie(string);
+    callback valide();
+    min-height: Theme.cible;
+    background: Theme.creux;
+    border-radius: self.height / 2;
+    border-width: 1.5px;
+    border-color: saisie.has-focus ? Theme.ambre : Theme.trait;
+    init => { saisie.focus(); }
+    callback annule();                          // Échap
+    saisie := TextInput {
+        accessible-role: text-input;
+        accessible-label: root.indication;
+        x: 20px;
+        width: parent.width - 40px;
+        height: parent.height;
+        text <=> root.texte;
+        single-line: true;
+        font-family: Theme.courant;
+        font-size: 16px;
+        color: Theme.texte;
+        selection-background-color: Theme.ambre;
+        selection-foreground-color: Theme.sur-ambre;
+        vertical-alignment: center;
+        edited => { root.modifie(self.text); }
+        accepted => { root.valide(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.annule(); return accept; }
+            return reject;
+        }
+    }
+    if root.texte == "": Text {
+        x: 20px;
+        text: indication;
+        font-family: Theme.courant;
+        font-size: 16px;
+        color: Theme.discret;
+        vertical-alignment: center;
+        height: parent.height;
+    }
+    if saisie.has-focus: Rectangle { border-width: 3px; border-color: Theme.ambre; border-radius: self.height / 2; }
+    TouchArea { mouse-cursor: text; clicked => { saisie.focus(); } }
+}
+
 export component Pastille inherits Rectangle {
     in property <string> texte;
     in property <color> couleur: Theme.doux;

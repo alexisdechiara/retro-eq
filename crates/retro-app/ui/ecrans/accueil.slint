@@ -12,7 +12,7 @@ export component Accueil inherits VerticalLayout {
         Paragraphe {
             font-size: 18px;
             text: Appli.etat-moteur == 0 ? @tr("Le moteur audio est introuvable : rien n’est égalisé pour l’instant.")
-                : !Appli.moteur-autorise ? @tr("Égaliseur pas encore activé : rien n’est écrit dans ta configuration audio tant que tu n’as pas terminé le premier lancement.")
+                : !Appli.moteur-autorise ? @tr("Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio.")
                 : Appli.egaliseur-actif ? @tr("Ton égaliseur est actif. Envie de l’affiner encore ?")
                 : @tr("Ton égaliseur est coupé : le son passe sans correction.");
         }
@@ -32,6 +32,18 @@ export component Accueil inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             Bouton { texte: @tr("Ouvrir le diagnostic"); genre: GenreBouton.principal; active => { Appli.aller(Ecran.diagnostic); } }
+        }
+    }
+
+    // Moteur présent mais pas d'accord : premier lancement quitté en route, ou « Rendre le son
+    // d'origine ». Sans ce bouton, plus rien ne menait à l'écran qui donne l'accord.
+    if Appli.etat-moteur != 0 && !Appli.moteur-autorise: Carte {
+        choisie: true;
+        TitreSection { contenu: @tr("Retro EQ n’est pas activé"); }
+        Paragraphe { text: @tr("Le son de ton PC est celui d’origine. Tes profils sont gardés : active Retro EQ pour les réentendre et lancer un test."); }
+        HorizontalLayout {
+            alignment: start;
+            Bouton { texte: @tr("Activer Retro EQ"); genre: GenreBouton.principal; active => { Appli.aller(Ecran.demarrage); } }
         }
     }
 
@@ -56,7 +68,7 @@ export component Accueil inherits VerticalLayout {
             Bouton {
                 texte: @tr("Lancer un test");
                 prefixe: Appli.test-en-cours ? "" : "▶";
-                genre: Appli.test-en-cours ? GenreBouton.secondaire : GenreBouton.principal;
+                genre: Appli.test-en-cours || !Appli.moteur-autorise ? GenreBouton.secondaire : GenreBouton.principal;
                 active => { Appli.aller(Ecran.tester); }
             }
             Bouton { texte: @tr("Mes profils"); active => { Appli.aller(Ecran.profils); } }
@@ -73,9 +85,10 @@ export component Accueil inherits VerticalLayout {
                 Etiquette { contenu: @tr("Profil actif"); vertical-alignment: center; }
                 Rectangle { }
                 Pastille {
-                    texte: Appli.egaliseur-actif ? @tr("✓ Actif") : @tr("Coupé");
-                    couleur: Appli.egaliseur-actif ? Theme.fond-ok : Theme.doux;
-                    encre: Appli.egaliseur-actif ? Theme.ok : Theme.texte;
+                    property <bool> entendu: Appli.egaliseur-actif && Appli.moteur-autorise && Appli.etat-moteur != 0;
+                    texte: self.entendu ? @tr("✓ Actif") : @tr("Coupé");
+                    couleur: self.entendu ? Theme.fond-ok : Theme.doux;
+                    encre: self.entendu ? Theme.ok : Theme.texte;
                     taille: 15px;
                 }
             }
@@ -85,7 +98,7 @@ export component Accueil inherits VerticalLayout {
             Interrupteur {
                 texte: @tr("Égaliseur actif");
                 aide: @tr("Coupe-le pour réentendre ton son d’origine.");
-                coche: Appli.egaliseur-actif;
+                coche: Appli.egaliseur-actif && Appli.moteur-autorise;
                 bascule(v) => { Appli.basculer-egaliseur(); }
             }
             HorizontalLayout {

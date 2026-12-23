@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Appli, Egaliseur } from "../etat.slint";
+import { Appli, Ecran, Egaliseur } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Interrupteur, Fader, EcranCourbe, Lcd, Pastille, Separateur, Format } from "../composants.slint";
 
 export component EcranEgaliseur inherits VerticalLayout {
@@ -28,9 +28,37 @@ export component EcranEgaliseur inherits VerticalLayout {
             spacing: 8px;
             Interrupteur {
                 texte: @tr("Égaliseur actif");
-                coche: Appli.egaliseur-actif;
+                coche: Appli.egaliseur-actif && Appli.moteur-autorise;
                 bascule(v) => { Appli.basculer-egaliseur(); }
                 width: 300px;
+            }
+        }
+    }
+
+    // Les faders bougent aussi quand rien ne s'applique au son : on le dit, avec le remède.
+    if !Appli.egaliseur-actif || !Appli.moteur-autorise || Appli.etat-moteur == 0: Carte {
+        choisie: true;
+        remplissage: 18px;
+        HorizontalLayout {
+            spacing: 16px;
+            Paragraphe {
+                text: Appli.etat-moteur == 0 ? @tr("Moteur audio absent : tu peux régler ta courbe, mais tu ne l’entendras pas.")
+                    : !Appli.moteur-autorise ? @tr("Retro EQ n’est pas activé : tu peux régler ta courbe, mais tu ne l’entendras pas.")
+                    : @tr("L’égaliseur est coupé : tu peux régler ta courbe, mais tu ne l’entendras pas.");
+                color: Theme.texte;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                HorizontalLayout { alignment: end; Bouton {
+                    texte: Appli.etat-moteur == 0 ? @tr("Ouvrir le diagnostic") : !Appli.moteur-autorise ? @tr("Activer Retro EQ") : @tr("Remettre l’égaliseur");
+                    active => {
+                        if (Appli.etat-moteur == 0) { Appli.aller(Ecran.diagnostic); }
+                        else if (!Appli.moteur-autorise) { Appli.aller(Ecran.demarrage); }
+                        else { Appli.basculer-egaliseur(); }
+                    }
+                } }
             }
         }
     }

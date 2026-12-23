@@ -235,7 +235,7 @@ export component FenetrePrincipale inherits Window {
                     }
                 }
                 BoutonFenetre { signe: "—"; nom: @tr("Réduire"); active => { Appli.reduire(); } }
-                BoutonFenetre { signe: Appli.plein-cadre ? "❐" : "▢"; nom: @tr("Agrandir"); active => { Appli.agrandir(); } }
+                BoutonFenetre { signe: Appli.plein-cadre ? "❐" : "▢"; nom: Appli.plein-cadre ? @tr("Rétablir la taille") : @tr("Agrandir"); active => { Appli.agrandir(); } }
                 BoutonFenetre { signe: "✕"; nom: @tr("Fermer"); danger: true; active => { Appli.fermer(); } }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.trait; }
@@ -282,13 +282,19 @@ export component FenetrePrincipale inherits Window {
     if Appli.annonce != "": Rectangle {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 24px;
-        width: min(parent.width - 48px, message.preferred-width + 48px);
-        height: 48px;
+        // Les messages longs (import, chemin d'un export, erreur) passent à la ligne au lieu
+        // d'être coupés : 900 px au plus, et la hauteur suit le texte.
+        width: min(min(parent.width - 48px, 900px), mesure.preferred-width + 49px);
+        height: max(48px, message.preferred-height + 24px);
         border-radius: 24px;
+        accessible-role: text;
+        accessible-label: Appli.annonce;
         background: Appli.annonce-erreur ? Theme.fond-erreur : Theme.selection;
         border-width: 1.5px;
         border-color: Appli.annonce-erreur ? Theme.erreur : Theme.trait;
-        message := Text { text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; }
+        // Invisible : sa largeur est celle du texte sur une seule ligne.
+        mesure := Text { visible: false; text: Appli.annonce; font-weight: 600; font-size: 15px; }
+        message := Text { x: 24px; width: parent.width - 48px; text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
     }
 }
 

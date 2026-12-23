@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::{
     Appli, AutoEq, Ecran, FenetrePrincipale, LigneAutoEq, LigneMode, LigneProfil, LigneVersion,
-    Profils, Test,
+    Profils, Reglages, Test,
 };
 
 slint::slint! {
@@ -366,6 +366,65 @@ fn un_clic_sur_une_cassette_de_profil_la_choisit() {
     Appli::get(&f).set_ecran(Ecran::Profils);
     clique(&f, "Deux");
     assert_eq!(*choisis.borrow(), vec!["p2".to_string()]);
+}
+
+#[test]
+fn renommer_un_profil_se_fait_sur_place() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 2400.));
+    let noms = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let n = noms.clone();
+    let profils = Profils::get(&f);
+    profils.on_renommer(move |id, nom| n.borrow_mut().push((id.to_string(), nom.to_string())));
+    profils.set_liste(ModelRc::new(VecModel::from(vec![LigneProfil {
+        id: "p1".into(),
+        nom: "Un".into(),
+        ..Default::default()
+    }])));
+    profils.set_choisi("p1".into());
+    Appli::get(&f).set_ecran(Ecran::Profils);
+
+    // Échap abandonne sans rien renommer.
+    clique(&f, "Renommer");
+    touche(&f, &SharedString::from(slint::platform::Key::Escape));
+    assert!(noms.borrow().is_empty());
+
+    // Le champ s'ouvre avec le nom actuel et le curseur dedans : on complète, Entrée valide.
+    clique(&f, "Renommer");
+    touche(&f, "2");
+    touche(&f, &SharedString::from(slint::platform::Key::Return));
+    let noms = noms.borrow();
+    assert_eq!(noms.len(), 1);
+    assert_eq!(noms[0].0, "p1");
+    assert!(
+        noms[0].1.contains("Un") && noms[0].1.contains('2'),
+        "{noms:?}"
+    );
+}
+
+#[test]
+fn rendre_le_son_d_origine_demande_confirmation() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 3000.));
+    let rendus = Rc::new(Cell::new(0));
+    let r = rendus.clone();
+    Reglages::get(&f).on_rendre_son_origine(move || r.set(r.get() + 1));
+    Appli::get(&f).set_moteur_autorise(true);
+    Appli::get(&f).set_ecran(Ecran::Reglages);
+    clique(&f, "Rendre le son d’origine…");
+    assert_eq!(rendus.get(), 0);
+    clique(&f, "Oui, rendre le son d’origine");
+    assert_eq!(rendus.get(), 1);
+}
+
+#[test]
+fn sans_accord_l_accueil_mene_a_l_ecran_qui_le_donne() {
+    let f = fenetre_principale();
+    Appli::get(&f).set_etat_moteur(1);
+    Appli::get(&f).set_moteur_autorise(false);
+    Appli::get(&f).set_ecran(Ecran::Accueil);
+    clique(&f, "Activer Retro EQ");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Demarrage);
 }
 
 #[test]
