@@ -411,10 +411,55 @@ fn rendre_le_son_d_origine_demande_confirmation() {
     Reglages::get(&f).on_rendre_son_origine(move || r.set(r.get() + 1));
     Appli::get(&f).set_moteur_autorise(true);
     Appli::get(&f).set_ecran(Ecran::Reglages);
+    clique(&f, "Aide");
     clique(&f, "Rendre le son d’origine…");
     assert_eq!(rendus.get(), 0);
     clique(&f, "Oui, rendre le son d’origine");
     assert_eq!(rendus.get(), 1);
+}
+
+#[test]
+fn les_reglages_montrent_une_partie_a_la_fois() {
+    let f = fenetre_principale();
+    let annulees = Rc::new(Cell::new(0));
+    let a = annulees.clone();
+    Reglages::get(&f).on_annuler_saisie(move || a.set(a.get() + 1));
+    Appli::get(&f).set_ecran(Ecran::Reglages);
+    assert!(!montre(&f, "Diagnostic"));
+    clique(&f, "Aide");
+    assert!(montre(&f, "Diagnostic"));
+    assert_eq!(annulees.get(), 0);
+    // Changer de partie abandonne la saisie d'une touche : elle ne continue pas hors de vue.
+    clique(&f, "Raccourcis");
+    Reglages::get(&f).set_saisie(1);
+    clique(&f, "Général");
+    assert_eq!(annulees.get(), 1);
+    clique(&f, "Aide");
+    clique(&f, "Diagnostic");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Diagnostic);
+}
+
+#[test]
+fn le_diagnostic_permet_de_refaire_le_duel_d_essai() {
+    let f = fenetre_principale();
+    Appli::get(&f).set_ecran(Ecran::Diagnostic);
+    clique(&f, "Refaire le duel d’essai");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Essai);
+}
+
+#[test]
+fn exporter_se_deplie_dans_le_resultat() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 2000.));
+    let formats = Rc::new(RefCell::new(Vec::new()));
+    let v = formats.clone();
+    Resultat::get(&f).on_exporter(move |x| v.borrow_mut().push(x.to_string()));
+    Resultat::get(&f).set_disponible(true);
+    Appli::get(&f).set_ecran(Ecran::Resultat);
+    assert!(!montre(&f, "Peace"));
+    clique(&f, "Exporter");
+    clique(&f, "Peace");
+    assert_eq!(*formats.borrow(), ["peace"]);
 }
 
 #[test]
