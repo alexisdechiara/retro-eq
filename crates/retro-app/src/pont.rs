@@ -313,6 +313,7 @@ impl Pont {
         fenetre.global::<Visualiseur>().set_courbe(chemin);
         egaliseur.set_filtres_supplementaires(vue.filtres_supplementaires as i32);
         egaliseur.set_modifie(vue.modifie);
+        egaliseur.set_prochaine_version(vue.prochaine_version as i32);
         egaliseur.set_profil(vue.profil.into());
 
         let profils = fenetre.global::<Profils>();
@@ -482,6 +483,9 @@ impl Pont {
             eprintln!("langue : {erreur}");
         }
         fenetre.global::<Test>().set_modes(modeles_de_modes(langue));
+        fenetre
+            .global::<Egaliseur>()
+            .set_noms_bandes(textes_modele(textes::noms_bandes(langue)));
         fenetre
             .global::<Profils>()
             .set_presets(textes_modele(self.controleur.presets()));
@@ -1261,6 +1265,12 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
     egaliseur.on_enregistrer(agir!(|p, f| {
         let t = p.maintenant();
         p.controleur.enregistrer_egaliseur(t);
+    }));
+    egaliseur.on_verifier(agir!(|p, f| {
+        let t = p.maintenant();
+        if p.controleur.verifier_egaliseur(t) {
+            f.global::<Appli>().set_ecran(Ecran::Duels);
+        }
     }));
 
     let profils = fenetre.global::<Profils>();

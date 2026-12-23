@@ -462,6 +462,30 @@ fn activer_une_ancienne_version_garde_les_changements_en_cours() {
 }
 
 #[test]
+fn verifier_en_duel_enregistre_puis_compare_a_la_version_d_avant() {
+    let banc = Banc::nouveau();
+    let (mut c, _) = avec_brouillon(&banc);
+    assert_eq!(c.vue_egaliseur().prochaine_version, 2);
+    assert!(c.verifier_egaliseur(T0 + 2));
+    assert!(c.test_en_cours());
+    assert!(!c.vue_egaliseur().modifie);
+    let profil = banc.depot().charger_profil("mon-profil").unwrap();
+    assert_eq!((profil.versions().len(), profil.numero_actif()), (2, 2));
+    assert_eq!(c.vue_egaliseur().prochaine_version, 3);
+}
+
+#[test]
+fn verifier_en_duel_sans_test_possible_n_enregistre_rien() {
+    let banc = Banc::nouveau();
+    let mut c = banc.ouvrir(T0); // pas d'accord pour écrire dans la configuration audio
+    c.regler_bande(5, 3.0);
+    assert!(!c.verifier_egaliseur(T0 + 2));
+    assert!(c.prendre_annonce().unwrap().erreur);
+    assert!(c.vue_egaliseur().modifie, "le réglage reste en cours");
+    assert_eq!(c.vue_versions("mon-profil").len(), 1);
+}
+
+#[test]
 fn quitter_garde_les_changements_en_cours() {
     let banc = Banc::nouveau();
     let (mut c, _) = avec_brouillon(&banc);

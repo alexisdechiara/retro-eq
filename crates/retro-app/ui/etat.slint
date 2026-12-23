@@ -146,6 +146,10 @@ export global Egaliseur {
     in property <int> filtres-supplementaires: 0;
     in property <bool> modifie: false;
     in property <string> profil: "";
+    in property <[string]> noms-bandes;          // « Présence · 2 kHz », dans l’ordre des faders
+    in property <int> prochaine-version: 1;      // le numéro que prendra « Enregistrer »
+    in-out property <int> bande: 6;              // la bande sélectionnée, celle que règlent − et +
+    callback verifier();                         // enregistre, puis compare à l’aveugle à la version d’avant
     callback regler(int, float);
     callback regler-preampli(float);
     callback basculer-preampli-auto();

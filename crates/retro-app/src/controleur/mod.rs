@@ -1035,6 +1035,38 @@ impl Controleur {
         });
     }
 
+    /// « Vérifier en duel » depuis l'Égaliseur : enregistre le réglage en cours comme une
+    /// nouvelle version, puis la compare à l'aveugle à celle qu'elle remplace. Rend vrai si
+    /// le test est parti. Si aucun test n'est possible, rien n'est enregistré : le réglage
+    /// reste en cours et l'annonce dit pourquoi.
+    pub fn verifier_egaliseur(&mut self, t: u64) -> bool {
+        let pret = if self.test_en_cours() {
+            Err(ErreurControleur::TestEnCours)
+        } else if self.options.moteur_absent {
+            Err(ErreurControleur::MoteurAbsent)
+        } else if !self.reglages.moteur_autorise {
+            Err(ErreurControleur::MoteurNonAutorise)
+        } else {
+            self.profil_actif()
+                .map(|p| (p.id().to_string(), p.numero_actif()))
+        };
+        let (id, avant) = match pret {
+            Ok(depart) => depart,
+            Err(erreur) => {
+                self.signaler(erreur);
+                return false;
+            }
+        };
+        if self.brouillon.is_some() {
+            self.enregistrer_egaliseur(t);
+        }
+        // Rien de nouveau (enregistrement raté, ou rien n'avait changé) : pas de duel.
+        if self.profil(&id).map(Profil::numero_actif).ok() == Some(avant) {
+            return false;
+        }
+        self.comparer_version(avant, t)
+    }
+
     /// Avant de quitter le profil ou l'appli : les changements pas encore enregistrés
     /// deviennent une version, comme si l'utilisateur avait cliqué « Enregistrer ». « Rien
     /// n'est jamais supprimé » vaut aussi pour eux. Rend la phrase qui le dit, ou `None` s'il
@@ -2013,6 +2045,11 @@ impl Controleur {
             filtres_supplementaires: brouillon.faders.supplementaires.len(),
             courbe,
             modifie: self.brouillon.is_some(),
+            prochaine_version: self
+                .profil_actif()
+                .ok()
+                .and_then(|p| p.versions().last())
+                .map_or(1, |v| v.numero + 1),
             profil: self
                 .profil_actif()
                 .map(|p| p.nom().to_string())

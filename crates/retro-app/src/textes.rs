@@ -19,6 +19,7 @@ use retro_core::formats::{ErreurFormat, RaisonIgnoree};
 use retro_core::{
     BilanControles, BilanDuels, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot, ErreurProfil,
     ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet, Zone,
+    BANDES_HZ,
 };
 use retro_engine::ErreurMoteur;
 
@@ -130,6 +131,21 @@ pub fn nom_zone(zone: Zone, l: Langue) -> &'static str {
             Zone::Air => "Air",
         },
     }
+}
+
+/// Les dix bandes de l'égaliseur : « Présence · 2 kHz », la zone où tombe chaque fréquence.
+pub fn noms_bandes(l: Langue) -> Vec<String> {
+    BANDES_HZ
+        .iter()
+        .map(|&hz| {
+            let zone = Zone::TOUTES
+                .into_iter()
+                .find(|z| (z.bornes_hz().0..z.bornes_hz().1).contains(&hz))
+                .unwrap_or(Zone::Air);
+            let (nombre, unite) = frequence(hz, l);
+            format!("{} · {nombre} {unite}", nom_zone(zone, l))
+        })
+        .collect()
 }
 
 /// Les noms des 7 zones, pour le choix « Zone à tester ».

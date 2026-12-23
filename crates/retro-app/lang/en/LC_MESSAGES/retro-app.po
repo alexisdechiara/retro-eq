@@ -463,32 +463,11 @@ msgstr "During the test, each judged duel only shows your answer. The zone teste
 msgid "Aucun duel jugé pour l’instant. Les réponses apparaîtront ici, une par une."
 msgstr "No duel judged yet. Answers will appear here, one by one."
 
-msgid "Ta courbe, bande par bande. Chaque changement s’entend tout de suite ; les duels restent le meilleur moyen de savoir si tu préfères."
-msgstr "Your curve, band by band. Every change is heard straight away; duels remain the best way to find out what you prefer."
-
-msgid "Profil"
-msgstr "Profile"
-
 msgid "Aucun profil"
 msgstr "No profile"
 
-msgid "graphique · 10 bandes"
-msgstr "graphic · 10 bands"
-
-msgid "Préampli"
-msgstr "Preamp"
-
-msgid "automatique"
-msgstr "automatic"
-
-msgid "manuel"
-msgstr "manual"
-
 msgid "Courbe de réponse de l’égaliseur"
 msgstr "Equalizer response curve"
-
-msgid "Glisse un fader, ou choisis-le au clavier : flèches haut et bas pour un demi-dB, 0 ou Début pour le remettre à zéro. Double-clic : remet la bande à 0."
-msgstr "Drag a fader, or pick it with the keyboard: up and down arrows for half a dB, 0 or Home to reset it to zero. Double-click: resets the band to 0."
 
 msgid "Ce profil contient {} filtres en plus des 10 bandes : ils sont conservés."
 msgstr "This profile contains {} filters on top of the 10 bands: they are kept."
@@ -496,38 +475,11 @@ msgstr "This profile contains {} filters on top of the 10 bands: they are kept."
 msgid "Préampli automatique"
 msgstr "Automatic preamp"
 
-msgid "Le préampli est réglé au plus petit niveau qui évite la saturation avec ta courbe."
-msgstr "The preamp is set to the lowest level that avoids clipping with your curve."
-
-msgid "Préampli (automatique)"
-msgstr "Preamp (automatic)"
-
-msgid "Préampli (manuel)"
-msgstr "Preamp (manual)"
-
 msgid "Baisser le préampli d’un demi-dB"
 msgstr "Lower the preamp by half a dB"
 
 msgid "Monter le préampli d’un demi-dB"
 msgstr "Raise the preamp by half a dB"
-
-msgid "Le réglage manuel est désactivé : en mode automatique, le préampli est le plus petit qui évite la saturation."
-msgstr "Manual adjustment is disabled: in automatic mode, the preamp is the lowest one that avoids clipping."
-
-msgid "Actions"
-msgstr "Actions"
-
-msgid "Remettre à plat"
-msgstr "Reset to flat"
-
-msgid "Enregistrer une nouvelle version"
-msgstr "Save a new version"
-
-msgid "Tu as modifié la courbe. Enregistrer crée une nouvelle version du profil : rien n’est écrasé, tu peux toujours revenir à la précédente."
-msgstr "You’ve changed the curve. Saving creates a new version of the profile: nothing is overwritten, you can always go back to the previous one."
-
-msgid "Aucune modification en cours. Quand tu changes un fader, tu peux enregistrer une nouvelle version ; rien n’est écrasé."
-msgstr "No changes in progress. When you move a fader, you can save a new version; nothing is overwritten."
 
 msgid "Nouveau test"
 msgstr "New test"
@@ -925,11 +877,8 @@ msgstr "What comes out of your headset right now: the signal level and the sound
 msgid "Niveau du signal"
 msgstr "Signal level"
 
-
-
 msgid "Crête"
 msgstr "Peak"
-
 
 msgid "À tes oreilles"
 msgstr "At your ears"
@@ -1189,3 +1138,48 @@ msgstr "Listen to version A"
 
 msgid "Écouter la version B"
 msgstr "Listen to version B"
+
+msgid "Baisser cette bande d’un demi-dB"
+msgstr "Lower this band by half a dB"
+
+msgid "Bande sélectionnée"
+msgstr "Selected band"
+
+msgid "Courbe modifiée"
+msgstr "Curve changed"
+
+msgid "Enregistrer"
+msgstr "Save"
+
+msgid "Enregistrer crée la version {}. Rien n’est écrasé."
+msgstr "Saving creates version {}. Nothing is overwritten."
+
+msgid "Monter cette bande d’un demi-dB"
+msgstr "Raise this band by half a dB"
+
+msgid "Préampli manuel"
+msgstr "Manual preamp"
+
+msgid "Remettre à 0"
+msgstr "Reset to 0"
+
+msgid "Régler le préampli"
+msgstr "Adjust the preamp"
+
+msgid "Régler…"
+msgstr "Adjust…"
+
+msgid "Terminé"
+msgstr "Done"
+
+msgid "Tout remettre à plat"
+msgstr "Flatten everything"
+
+msgid "Tu entends déjà le changement. Enregistrer crée la version {}."
+msgstr "You can already hear the change. Saving creates version {}."
+
+msgid "Vérifier en duel"
+msgstr "Check with duels"
+
+msgid "{} · pas de saturation"
+msgstr "{} · no clipping"

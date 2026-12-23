@@ -15,7 +15,7 @@ import { NouveauTest } from "ecrans/nouveau_test.slint";
 import { Duels } from "ecrans/duels.slint";
 import { EcranResultat } from "ecrans/resultat.slint";
 import { EcranProfils } from "ecrans/profils.slint";
-import { EcranEgaliseur } from "ecrans/egaliseur.slint";
+import { EcranEgaliseur, BarreEnregistrer } from "ecrans/egaliseur.slint";
 import { EcranVisualiseur } from "ecrans/visualiseur.slint";
 import { EcranReglages } from "ecrans/reglages.slint";
 import { EcranDiagnostic } from "ecrans/diagnostic.slint";
@@ -191,6 +191,8 @@ export component FenetrePrincipale inherits Window {
     // Agrandie, la fenêtre dépasse la largeur utile : on garde 1344 px de contenu, centrés.
     property <length> marge-laterale: max(0px, (root.width - (Appli.rail ? 200px : 0px) - 1344px) / 2);
 
+    property <bool> barre-visible: Appli.ecran == Ecran.egaliseur && Egaliseur.modifie;
+
     VerticalLayout {
         // Le liseré aux cinq couleurs, signature de la Station Pilleur.
         HorizontalLayout {
@@ -254,8 +256,9 @@ export component FenetrePrincipale inherits Window {
                     VerticalLayout {
                     horizontal-stretch: 1;
                     max-width: 1344px;
-                    padding-top: 40px;
-                    padding-bottom: 72px;
+                    // L’égaliseur tient en un écran (maquette A1) : il a des marges plus courtes.
+                    padding-top: Appli.ecran == Ecran.egaliseur ? 20px : 40px;
+                    padding-bottom: Appli.ecran == Ecran.egaliseur ? 16px : 72px;
                     padding-left: Theme.marge;
                     padding-right: Theme.marge;
                     alignment: start;
@@ -277,11 +280,18 @@ export component FenetrePrincipale inherits Window {
                 }
             }
         }
+        // Hors de la zone qui défile : enregistrer reste sous la main, quelle que soit la taille.
+        if root.barre-visible: BarreEnregistrer {
+            marge: root.marge-laterale + Theme.marge + (Appli.rail ? 200px : 0px);
+            marge-droite: root.marge-laterale + Theme.marge;
+        }
     }
     // Annonce courte en bas de la fenêtre : confirmation ou erreur.
     if Appli.annonce != "": Rectangle {
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 24px;
+        // Avec la barre « Courbe modifiée » : dans le vide au milieu de la barre si le message y
+        // tient, sinon au-dessus, pour ne cacher ni ses boutons ni ceux de l’égaliseur.
+        y: parent.height - self.height - (!root.barre-visible ? 24px : self.width <= 340px ? 16px : 96px);
         // Les messages longs (import, chemin d'un export, erreur) passent à la ligne au lieu
         // d'être coupés : 900 px au plus, et la hauteur suit le texte.
         width: min(min(parent.width - 48px, 900px), mesure.preferred-width + 49px);

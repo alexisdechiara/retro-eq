@@ -47,6 +47,8 @@ pub struct VueEgaliseur {
     pub courbe: Courbe,
     pub filtres_supplementaires: usize,
     pub modifie: bool,
+    /// Le numéro que prendra la version créée par « Enregistrer ».
+    pub prochaine_version: u32,
     pub profil: String,
 }
 

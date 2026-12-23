@@ -5,12 +5,12 @@
 use i_slint_backend_testing::ElementHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, ModelRc, SharedString, VecModel};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::{
-    Appli, AutoEq, Ecran, FenetrePrincipale, LigneAutoEq, LigneMode, LigneProfil, LigneVersion,
-    Profils, Reglages, Test,
+    Appli, AutoEq, Ecran, Egaliseur, FenetrePrincipale, LigneAutoEq, LigneMode, LigneProfil,
+    LigneVersion, Profils, Reglages, Test,
 };
 
 slint::slint! {
@@ -263,7 +263,7 @@ fn un_clic_sur_la_reduction_de_bruit_la_choisit_au_premier_clic() {
     let f = fenetre_principale();
     // Fenêtre haute : la carte « Réglages du test » est sous le pli.
     f.window().set_size(slint::LogicalSize::new(1280., 2400.));
-    let choisis = Rc::new(std::cell::RefCell::new(Vec::<bool>::new()));
+    let choisis = Rc::new(RefCell::new(Vec::<bool>::new()));
     let c = choisis.clone();
     Test::get(&f).on_choisir_reduction_bruit(move |v| c.borrow_mut().push(v));
     Appli::get(&f).set_ecran(Ecran::NouveauTest);
@@ -356,7 +356,7 @@ fn un_clic_sur_une_cassette_de_profil_la_choisit() {
         versions: 1,
         ..Default::default()
     };
-    let choisis = Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let choisis = Rc::new(RefCell::new(Vec::<String>::new()));
     let c = choisis.clone();
     Profils::get(&f).on_choisir(move |id| c.borrow_mut().push(id.to_string()));
     Profils::get(&f).set_liste(ModelRc::new(VecModel::from(vec![
@@ -372,7 +372,7 @@ fn un_clic_sur_une_cassette_de_profil_la_choisit() {
 fn renommer_un_profil_se_fait_sur_place() {
     let f = fenetre_principale();
     f.window().set_size(slint::LogicalSize::new(1280., 2400.));
-    let noms = Rc::new(std::cell::RefCell::new(Vec::<(String, String)>::new()));
+    let noms = Rc::new(RefCell::new(Vec::<(String, String)>::new()));
     let n = noms.clone();
     let profils = Profils::get(&f);
     profils.on_renommer(move |id, nom| n.borrow_mut().push((id.to_string(), nom.to_string())));
@@ -432,7 +432,7 @@ fn comparer_a_l_aveugle_une_version_part_au_premier_clic() {
     let f = fenetre_principale();
     // Fenêtre haute : la liste des versions est sous les cassettes.
     f.window().set_size(slint::LogicalSize::new(1280., 2400.));
-    let demandes = Rc::new(std::cell::RefCell::new(Vec::<(String, i32)>::new()));
+    let demandes = Rc::new(RefCell::new(Vec::<(String, i32)>::new()));
     let d = demandes.clone();
     let profils = Profils::get(&f);
     profils.on_comparer_version(move |id, numero| d.borrow_mut().push((id.to_string(), numero)));
@@ -462,7 +462,7 @@ fn comparer_a_l_aveugle_une_version_part_au_premier_clic() {
 #[test]
 fn un_clic_sur_une_reponse_de_duel_repond_au_premier_clic() {
     let f = fenetre_principale();
-    let reponses = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let reponses = Rc::new(RefCell::new(Vec::<i32>::new()));
     let r = reponses.clone();
     Test::get(&f).on_repondre(move |v| r.borrow_mut().push(v));
     Test::get(&f).set_etat(crate::EtatTest::AttenteReponse);
@@ -491,7 +491,7 @@ fn un_clic_sur_un_resultat_autoeq_le_choisit_au_premier_clic() {
         source: "Rtings".into(),
         ..Default::default()
     };
-    let choisis = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let choisis = Rc::new(RefCell::new(Vec::<i32>::new()));
     let c = choisis.clone();
     let autoeq = AutoEq::get(&f);
     autoeq.on_choisir(move |i| c.borrow_mut().push(i));
@@ -526,7 +526,7 @@ fn en_duel(f: &FenetrePrincipale, etat: crate::EtatTest) {
 fn pendant_l_ecoute_un_clic_sur_une_cassette_la_fait_jouer() {
     let f = fenetre_principale();
     en_duel(&f, crate::EtatTest::Ecoute);
-    let ecoutes = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let ecoutes = Rc::new(RefCell::new(Vec::<i32>::new()));
     let e = ecoutes.clone();
     Test::get(&f).on_ecouter(move |cote| e.borrow_mut().push(cote));
     clique(&f, "Écouter la version B");
@@ -543,7 +543,7 @@ fn pendant_l_ecoute_un_clic_sur_une_cassette_la_fait_jouer() {
 fn on_repond_a_la_souris_sans_attendre_la_question() {
     let f = fenetre_principale();
     en_duel(&f, crate::EtatTest::Ecoute);
-    let reponses = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let reponses = Rc::new(RefCell::new(Vec::<i32>::new()));
     let r = reponses.clone();
     Test::get(&f).on_repondre(move |choix| r.borrow_mut().push(choix));
     // Un seul côté entendu : les boutons sont là, mais inactifs.
@@ -575,4 +575,43 @@ fn la_grande_carte_de_tester_ramene_au_test_quitte() {
     clique(&f, "Revenir au test");
     assert_eq!(Appli::get(&f).get_ecran(), Ecran::Duels);
     assert_eq!(reprises.get(), 1);
+}
+
+#[test]
+fn un_clic_sur_un_fader_choisit_sa_bande_et_plus_moins_la_reglent() {
+    let f = fenetre_principale();
+    let e = Egaliseur::get(&f);
+    Appli::get(&f).set_ecran(Ecran::Egaliseur);
+    let regles = Rc::new(RefCell::new(Vec::new()));
+    let r = regles.clone();
+    e.on_regler(move |bande, gain| r.borrow_mut().push((bande, gain)));
+    clique(&f, "125");
+    assert_eq!(e.get_bande(), 2);
+    regles.borrow_mut().clear();
+    clique(&f, "Monter cette bande d’un demi-dB");
+    clique(&f, "Baisser cette bande d’un demi-dB");
+    assert_eq!(*regles.borrow(), vec![(2, 0.5), (2, -0.5)]);
+}
+
+#[test]
+fn la_barre_du_bas_n_existe_que_pour_une_courbe_modifiee() {
+    let f = fenetre_principale();
+    let e = Egaliseur::get(&f);
+    Appli::get(&f).set_ecran(Ecran::Egaliseur);
+    assert!(!montre(&f, "Vérifier en duel"));
+    e.set_modifie(true);
+    let faits = Rc::new(RefCell::new(Vec::new()));
+    let (a, b, c) = (faits.clone(), faits.clone(), faits.clone());
+    e.on_annuler(move || a.borrow_mut().push("annuler"));
+    e.on_verifier(move || b.borrow_mut().push("verifier"));
+    e.on_enregistrer(move || c.borrow_mut().push("enregistrer"));
+    clique(&f, "Annuler");
+    clique(&f, "Vérifier en duel");
+    clique(&f, "Enregistrer");
+    assert_eq!(*faits.borrow(), vec!["annuler", "verifier", "enregistrer"]);
+    Appli::get(&f).set_ecran(Ecran::Tester);
+    assert!(
+        !montre(&f, "Vérifier en duel"),
+        "la barre reste sur son écran"
+    );
 }

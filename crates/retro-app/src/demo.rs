@@ -2,12 +2,13 @@
 //! pour travailler un écran ou le capturer sans moteur ni test en cours. Les phrases viennent
 //! de `textes`, comme dans l'appli : la démo existe dans les deux langues.
 
+use crate::courbes::chemin_svg;
 use crate::pont::modeles_de_modes;
 use crate::textes;
 use crate::*;
 use retro_core::{
-    BilanControles, ComptesSens, Confiance, Cote, DuelClos, DuelFini, GoutsAppli, Langue, Origine,
-    Preference, Reponse, ResultatZone, Sens, Sujet, TendanceAppli, Zone,
+    courbe_10_bandes, BilanControles, ComptesSens, Confiance, Cote, DuelClos, DuelFini, GoutsAppli,
+    Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet, TendanceAppli, Zone,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -280,11 +281,15 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
     remplir_empreinte(fenetre, l);
 
     let egaliseur = fenetre.global::<Egaliseur>();
-    egaliseur.set_gains(modele(vec![
-        3.0, 2.0, -1.5, -2.0, 0.0, 1.0, 3.5, 2.0, -1.0, 1.5,
-    ]));
+    let gains = [3.0, 2.0, -1.5, -2.0, 0.0, 1.0, 3.5, 2.0, -1.0, 1.5];
+    egaliseur.set_gains(modele(gains.map(|g| g as f32).to_vec()));
     egaliseur.set_preampli_db(-3.5);
-    egaliseur.set_courbe(COURBE_A.into());
+    egaliseur.set_courbe(chemin_svg(&courbe_10_bandes(gains)).into());
+    egaliseur.set_modifie(true);
+    egaliseur.set_prochaine_version(4);
+    egaliseur.set_noms_bandes(modele(
+        textes::noms_bandes(l).into_iter().map(Into::into).collect(),
+    ));
     egaliseur.set_profil("Mon profil 24/11".into());
     egaliseur.set_filtres_supplementaires(2);
 
