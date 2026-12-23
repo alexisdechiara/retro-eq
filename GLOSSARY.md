@@ -60,6 +60,20 @@ _À éviter_ : preset (pour ce qui est gardé dans Retro EQ), configuration, ré
 Un état figé d'un profil. Chaque test en crée une nouvelle ; aucune n'est supprimée.
 _À éviter_ : révision, sauvegarde, archive
 
+**Archives** :
+Les profils sortis de la liste mais gardés sans limite de temps, avec leurs versions et leurs tests.
+_À éviter_ : historique, profils masqués
+
+**Corbeille** :
+Les profils archivés que l'utilisateur ne veut plus ; ils sont effacés au bout de 30 jours.
+_À éviter_ : suppression, poubelle
+
+### Répondre
+
+**Jeu de touches** :
+Les cinq touches qui servent à répondre pendant un test, choisies ensemble.
+_À éviter_ : profil de touches, mapping, keymap
+
 ### Faire sonner
 
 **Sortie audio** :
