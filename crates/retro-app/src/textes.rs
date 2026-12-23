@@ -2042,50 +2042,103 @@ pub fn controle_raccourcis(
     }
 }
 
-/// Les contrôles que l'appli ne sait pas faire elle-même : elle dit où regarder, sans
-/// afficher une coche verte qu'elle ne peut pas garantir.
-///
-/// `sortie` : le nom de la sortie audio. Le premier contrôle parle du logiciel du casque ;
-/// on ne nomme INZONE Hub que si c'est bien un casque INZONE.
-pub fn controles_a_verifier_soi_meme(sortie: Option<&str>, l: Langue) -> Vec<TexteControle> {
-    let inzone = sortie.is_some_and(|s| s.to_lowercase().contains("inzone"));
-    let son = choisir(l, "Ouvrir les réglages du son", "Open the sound settings");
-    vec![
-        if inzone {
-            controle(
-                choisir(
-                    l,
-                    "Égaliseur et son 360 d’INZONE Hub",
-                    "INZONE Hub equalizer and 360 sound",
-                ),
-                choisir(
-                    l,
-                    "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
-                    "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
-                ),
-                "",
-            )
-        } else {
-            controle(
-                choisir(l, "Logiciel de ton casque", "Your headset’s software"),
-                choisir(
-                    l,
-                    "Si ton casque a son propre logiciel, mets son égaliseur à plat et coupe son effet surround : Retro EQ ne peut pas les lire.",
-                    "If your headset has its own software, set its equalizer to flat and turn off its surround effect: Retro EQ can’t read them.",
-                ),
-                "",
-            )
-        },
+/// Le logiciel du casque : l'appli ne sait pas le lire, elle dit où regarder. On ne nomme
+/// INZONE Hub que si `sortie`, le nom de la sortie audio, est bien un casque INZONE.
+pub fn controle_logiciel_casque(sortie: Option<&str>, l: Langue) -> TexteControle {
+    if sortie.is_some_and(|s| s.to_lowercase().contains("inzone")) {
         controle(
+            choisir(
+                l,
+                "Égaliseur et son 360 d’INZONE Hub",
+                "INZONE Hub equalizer and 360 sound",
+            ),
+            choisir(
+                l,
+                "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
+                "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
+            ),
+            "",
+        )
+    } else {
+        controle(
+            choisir(l, "Logiciel de ton casque", "Your headset’s software"),
+            choisir(
+                l,
+                "Si ton casque a son propre logiciel, mets son égaliseur à plat et coupe son effet surround : Retro EQ ne peut pas les lire.",
+                "If your headset has its own software, set its equalizer to flat and turn off its surround effect: Retro EQ can’t read them.",
+            ),
+            "",
+        )
+    }
+}
+
+fn ouvrir_reglages_son(l: Langue) -> &'static str {
+    choisir(l, "Ouvrir les réglages du son", "Open the sound settings")
+}
+
+/// `actif` : ce que Windows en dit, `None` si l'appli n'a pas pu le lire.
+pub fn controle_son_spatial(actif: Option<bool>, l: Langue) -> TexteControle {
+    let (titre, detail) = match actif {
+        Some(false) => (
+            choisir(l, "Son spatial de Windows désactivé", "Windows spatial sound is off"),
+            choisir(
+                l,
+                "Rien ne se mélange à tes réglages de ce côté.",
+                "Nothing gets mixed into your settings there.",
+            ),
+        ),
+        Some(true) => (
+            choisir(l, "Son spatial de Windows activé", "Windows spatial sound is on"),
+            choisir(
+                l,
+                "Il modifie le son et fausse les duels. Dans Paramètres › Système › Son › ta sortie, mets Son spatial sur « Désactivé ».",
+                "It changes the sound and skews the duels. In Settings › System › Sound › your output, set Spatial sound to “Off”.",
+            ),
+        ),
+        None => (
             choisir(l, "Son spatial de Windows", "Windows spatial sound"),
             choisir(
                 l,
                 "À vérifier toi-même : Paramètres › Système › Son › ta sortie › Son spatial sur « Désactivé ».",
                 "Check this yourself: Settings › System › Sound › your output › Spatial sound set to “Off”.",
             ),
-            son,
         ),
-        controle(
+    };
+    controle(titre, detail, ouvrir_reglages_son(l))
+}
+
+/// `actives` : ce que Windows en dit, `None` si l'appli n'a pas pu le lire.
+///
+/// Pour Windows, Equalizer APO est lui-même une « amélioration audio » : les couper toutes
+/// peut couper l'égaliseur. On demande donc de les laisser, et de n'éviter que l'égalisation
+/// du volume.
+pub fn controle_ameliorations(actives: Option<bool>, l: Langue) -> TexteControle {
+    let (titre, detail) = match actives {
+        Some(true) => (
+            choisir(
+                l,
+                "Améliorations audio de Windows permises",
+                "Windows audio enhancements are allowed",
+            ),
+            choisir(
+                l,
+                "C’est ce qu’il faut : Equalizer APO en fait partie. Si ta sortie propose « Égalisation du volume », laisse-la décochée.",
+                "That’s what you want: Equalizer APO is one of them. If your output offers “Loudness Equalization”, leave it unchecked.",
+            ),
+        ),
+        Some(false) => (
+            choisir(
+                l,
+                "Améliorations audio de Windows désactivées",
+                "Windows audio enhancements are off",
+            ),
+            choisir(
+                l,
+                "Equalizer APO en fait partie : il est peut-être coupé avec elles. Dans Paramètres › Système › Son › ta sortie, remets Améliorations audio sur « Effets par défaut de l’appareil ».",
+                "Equalizer APO is one of them, so it may be off too. In Settings › System › Sound › your output, set Audio enhancements back to “Device Default Effects”.",
+            ),
+        ),
+        None => (
             choisir(
                 l,
                 "Améliorations audio de Windows",
@@ -2093,12 +2146,12 @@ pub fn controles_a_verifier_soi_meme(sortie: Option<&str>, l: Langue) -> Vec<Tex
             ),
             choisir(
                 l,
-                "À vérifier toi-même : Paramètres › Système › Son › ta sortie › Améliorations audio sur « Désactivé ».",
-                "Check this yourself: Settings › System › Sound › your output › Audio enhancements set to “Off”.",
+                "À vérifier toi-même : Paramètres › Système › Son › ta sortie. Laisse Améliorations audio activées, car Equalizer APO en fait partie, mais « Égalisation du volume » décochée.",
+                "Check this yourself: Settings › System › Sound › your output. Leave Audio enhancements on, as Equalizer APO is one of them, but “Loudness Equalization” unchecked.",
             ),
-            son,
         ),
-    ]
+    };
+    controle(titre, detail, ouvrir_reglages_son(l))
 }
 
 pub fn bilan_autotest(bons: usize, a_verifier: usize, erreurs: usize, l: Langue) -> String {

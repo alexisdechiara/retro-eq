@@ -230,3 +230,35 @@ fn prendre_un_jeu_change_les_cinq_reponses_et_se_defait() {
     assert_eq!(clavier.get_annuler(), "F10");
     assert!(reglages.get_touches_origine());
 }
+
+/// La capture n'est annoncée active qu'une fois du son reçu : `demarrer` rend la main avant
+/// que Windows ait répondu.
+#[test]
+fn la_capture_est_active_a_la_premiere_trame_seulement() {
+    let banc = Banc::nouveau();
+    let (envoi, trames) = std::sync::mpsc::channel();
+    banc.pont.borrow_mut().trames = Some(trames);
+    let active = || banc.fenetre.global::<Visualiseur>().get_capture_active();
+    banc.pont.borrow_mut().ecouter(&banc.fenetre);
+    assert!(!active());
+    let trame = Trame {
+        echantillons: vec![0.1; 960],
+        frequence_echantillonnage: 48_000,
+    };
+    envoi.send(trame).unwrap();
+    banc.pont.borrow_mut().ecouter(&banc.fenetre);
+    assert!(active());
+    drop(envoi);
+    banc.pont.borrow_mut().ecouter(&banc.fenetre);
+    assert!(!active());
+}
+
+/// Une seconde Retro EQ lancée à la main ramène la fenêtre de la première.
+#[test]
+fn une_seconde_instance_ramene_la_fenetre() {
+    let banc = Banc::nouveau();
+    assert!(!banc.fenetre.window().is_visible());
+    crate::instance::demander_la_fenetre(&banc.dossier.path().join("donnees"));
+    banc.une_seconde();
+    assert!(banc.fenetre.window().is_visible());
+}

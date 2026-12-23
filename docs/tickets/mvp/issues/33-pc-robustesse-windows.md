@@ -156,3 +156,11 @@ Un minuteur de Windows (`Relais`, dans `fenetre/systeme.rs`) réveille ceux de S
 ### 2026-12-23 : gel corrigé, revu sur le PC (commit 3fc6ddc)
 
 Menu de l'icône ouvert 26 s pendant des passages de 10 s : trois bascules, espacées de 10,06 s, 10,01 s et 10,06 s dans le journal. Au passage, un clic gauche sur l'icône faisait clignoter le menu avant d'ouvrir la fenêtre : le menu ne s'ouvre plus qu'au clic droit (pas encore rejoué sur le PC).
+
+### 2026-12-23 : l'interface n'attend plus l'audio de Windows
+
+- `CaptureLoopback::demarrer` rend la main tout de suite : l'ouverture se fait sur le fil de capture, et un refus ferme le canal. Quitter n'attend pas non plus une ouverture bloquée.
+- La recherche d'un appel Discord et la liste des sorties se font sur un fil à part (`retro-audio/src/fond.rs`) : au plus 50 ms d'attente par lecture (500 ms pour la toute première), puis la dernière réponse connue.
+- Une seconde instance lancée à la main ramène la première fenêtre, par un fichier `instance.montrer` relevé une fois par seconde.
+
+Essayé sous Linux seulement (système simulé). À essayer sur le PC : débrancher et rebrancher le dongle pendant que le visualiseur tourne ; relancer Retro EQ depuis le menu Démarrer, fenêtre cachée près de l'horloge puis derrière une autre fenêtre.

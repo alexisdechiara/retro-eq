@@ -341,7 +341,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
     ));
 
     let diagnostic = fenetre.global::<Diagnostic>();
-    diagnostic.set_bilan(textes::bilan_autotest(2, 3, 1, l).into());
+    diagnostic.set_bilan(textes::bilan_autotest(3, 2, 1, l).into());
     diagnostic.set_dossier_moteur("C:\\Program Files\\EqualizerAPO\\config".into());
     diagnostic.set_dossier_donnees("C:\\Users\\Alexis\\AppData\\Roaming\\Retro EQ".into());
     let controle = |texte: textes::TexteControle, etat: EtatControle, action: bool| LigneControle {
@@ -350,13 +350,6 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         etat,
         action: if action { texte.action } else { String::new() }.into(),
     };
-    let a_verifier = textes::controles_a_verifier_soi_meme(Some("INZONE H9 II – Game"), l);
-    let mut a_verifier = a_verifier.into_iter();
-    let (inzone, spatial, ameliorations) =
-        match (a_verifier.next(), a_verifier.next(), a_verifier.next()) {
-            (Some(a), Some(b), Some(c)) => (a, b, c),
-            _ => return,
-        };
     diagnostic.set_controles(modele(vec![
         controle(
             textes::controle_sortie(Some("INZONE H9 II – Game"), l),
@@ -368,9 +361,21 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
             EtatControle::Ok,
             false,
         ),
-        controle(inzone, EtatControle::Attention, false),
-        controle(spatial, EtatControle::Attention, true),
-        controle(ameliorations, EtatControle::Attention, true),
+        controle(
+            textes::controle_logiciel_casque(Some("INZONE H9 II – Game"), l),
+            EtatControle::Attention,
+            false,
+        ),
+        controle(
+            textes::controle_son_spatial(Some(true), l),
+            EtatControle::Attention,
+            true,
+        ),
+        controle(
+            textes::controle_ameliorations(Some(true), l),
+            EtatControle::Ok,
+            false,
+        ),
         controle(
             textes::controle_raccourcis(&Default::default(), &["F10".to_string()], true, l),
             EtatControle::Erreur,

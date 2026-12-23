@@ -69,7 +69,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreve
 ; utilisateurs », puisque l'installation se fait avec les droits d'administrateur.
 Name: "{autoprograms}\Retro EQ"; Filename: "{app}\retro-eq.exe"
 Name: "{autodesktop}\Retro EQ"; Filename: "{app}\retro-eq.exe"; Tasks: raccourcibureau
-Name: "{autostartup}\Retro EQ"; Filename: "{app}\retro-eq.exe"; Tasks: demarrage
+; Au démarrage de Windows, l'appli s'ouvre près de l'horloge, sans fenêtre (`--reduite`).
+Name: "{autostartup}\Retro EQ"; Filename: "{app}\retro-eq.exe"; Parameters: "--reduite"; Tasks: demarrage
 
 [Tasks]
 ; Cases à cocher de la page « Tâches supplémentaires ». Aucune n'est cochée au départ.

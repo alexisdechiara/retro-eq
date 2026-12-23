@@ -1,11 +1,12 @@
 //! L'autotest : ce que l'appli vérifie elle-même, et ce qu'elle demande de vérifier.
 //!
 //! Règle : une coche verte seulement pour ce que l'appli a réellement constaté. Les
-//! réglages qu'elle ne peut pas lire (INZONE Hub, son spatial, améliorations audio de
-//! Windows) sont montrés en « attention », avec l'endroit où regarder.
+//! réglages qu'elle ne peut pas lire (toujours pour INZONE Hub ; quand Windows ne répond pas,
+//! pour le son spatial et les améliorations audio) sont montrés en « attention », avec
+//! l'endroit où regarder.
 
 use crate::textes::{self, TexteControle};
-use retro_audio::InfoSortie;
+use retro_audio::{InfoSortie, Traitements};
 use retro_core::Langue;
 use retro_engine::SortieAudio;
 use std::path::{Path, PathBuf};
@@ -38,6 +39,8 @@ pub struct Controle {
 pub struct Contexte<'a> {
     /// Nom de la sortie audio par défaut, si le système en voit une.
     pub sortie: Option<&'a str>,
+    /// Ce que Windows dit de ses propres traitements sur cette sortie.
+    pub traitements: Traitements,
     /// 0 absent, 1 inactif, 2 actif.
     pub etat_moteur: i32,
     pub moteur_autorise: bool,
@@ -119,13 +122,32 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
         cible,
     ));
 
-    for (i, texte) in textes::controles_a_verifier_soi_meme(contexte.sortie, contexte.langue)
-        .into_iter()
-        .enumerate()
-    {
-        let cible = (i > 0).then_some(Cible::Lien(LIEN_REGLAGES_SON));
-        liste.push(ligne(texte, Etat::Attention, cible));
-    }
+    // Le logiciel du casque n'est jamais lisible.
+    liste.push(ligne(
+        textes::controle_logiciel_casque(contexte.sortie, contexte.langue),
+        Etat::Attention,
+        None,
+    ));
+
+    let Traitements {
+        son_spatial,
+        ameliorations,
+    } = contexte.traitements;
+    let mut traitement = |texte, bon: bool| {
+        liste.push(if bon {
+            ligne(texte, Etat::Ok, None)
+        } else {
+            ligne(texte, Etat::Attention, Some(Cible::Lien(LIEN_REGLAGES_SON)))
+        });
+    };
+    traitement(
+        textes::controle_son_spatial(son_spatial, contexte.langue),
+        son_spatial == Some(false),
+    );
+    traitement(
+        textes::controle_ameliorations(ameliorations, contexte.langue),
+        ameliorations == Some(true),
+    );
 
     let raccourcis_bons = contexte.raccourcis_disponibles && contexte.conflits.is_empty();
     liste.push(ligne(
@@ -181,6 +203,7 @@ mod tests {
     fn contexte<'a>(dossier: Option<&'a Path>, etat: i32, autorise: bool) -> Contexte<'a> {
         Contexte {
             sortie: Some("Casque"),
+            traitements: Traitements::default(),
             etat_moteur: etat,
             moteur_autorise: autorise,
             dossier_moteur: dossier,
@@ -203,6 +226,36 @@ mod tests {
         }
         assert_eq!(liste[5].etat, Etat::Ok);
         assert_eq!(bilan, "3 bons · 3 à vérifier toi-même");
+    }
+
+    #[test]
+    fn les_traitements_lus_dans_windows_sont_tranches() {
+        let etats = |son_spatial, ameliorations| {
+            let mut c = contexte(None, 2, true);
+            c.traitements = Traitements {
+                son_spatial: Some(son_spatial),
+                ameliorations: Some(ameliorations),
+            };
+            let liste = controles(&c).0;
+            (liste[3].clone(), liste[4].clone())
+        };
+        let (spatial, ameliorations) = etats(false, true);
+        assert_eq!((spatial.etat, ameliorations.etat), (Etat::Ok, Etat::Ok));
+        assert_eq!((spatial.cible, ameliorations.cible), (None, None));
+        let (spatial, ameliorations) = etats(true, false);
+        assert_eq!(spatial.etat, Etat::Attention);
+        assert_eq!(ameliorations.etat, Etat::Attention);
+        assert_eq!(ameliorations.cible, Some(Cible::Lien(LIEN_REGLAGES_SON)));
+    }
+
+    /// Windows range Equalizer APO parmi les améliorations audio : conseiller de les couper
+    /// pouvait couper l'égaliseur lui-même.
+    #[test]
+    fn l_autotest_ne_conseille_jamais_de_couper_les_ameliorations() {
+        for ameliorations in [None, Some(true), Some(false)] {
+            let fr = textes::controle_ameliorations(ameliorations, Langue::Fr).detail;
+            assert!(!fr.contains("sur « Désactivé »"), "{fr}");
+        }
     }
 
     #[test]

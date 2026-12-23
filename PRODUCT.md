@@ -31,7 +31,7 @@ Le test se fait **en conditions réelles** : l'égaliseur bascule automatiquemen
 - Usage pendant des jeux (FPS notamment), des vidéos YouTube / streaming et des appels Discord.
 - Le test dure plusieurs minutes à une heure et peut se faire en plusieurs sessions.
 - Pendant les tests, A et B sont mises au **même volume perçu** (compensation calculée et vérifiée sur ce qui joue, via la capture du visualiseur) ; au quotidien, préampli automatique (−7 dB pour le profil actuel).
-- Bascule A/B en fondu court, sans clic. Autres traitements à couper pendant les tests (vérifiés par l'autotest) : égaliseur et son 360 d'INZONE Hub, son spatial Windows (Windows Sonic, Dolby Atmos), améliorations audio Windows (égalisation du volume).
+- Bascule A/B en fondu court, sans clic. Autres traitements à couper pendant les tests (vérifiés par l'autotest) : égaliseur et son 360 d'INZONE Hub, son spatial Windows (Windows Sonic, Dolby Atmos), « Égalisation du volume » de Windows. Les autres améliorations audio de Windows restent permises : Equalizer APO en fait partie.
 - La réduction de bruit du casque change son son et ne peut pas être lue par l'appli : on la demande au début du test et le profil la retient.
 
 ## Capabilities and Constraints
