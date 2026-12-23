@@ -5,19 +5,24 @@
 
 use crate::{
     Bip, Capture, DetecteurAppel, ErreurAudio, InfoSortie, PleinEcran, PremierPlan, SortiesAudio,
-    Trame,
+    Traitements, Trame,
 };
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use wasapi::{
     AudioClient, DeviceEnumerator, Direction, SampleType, SessionState, StreamMode, WasapiError,
 };
-use windows::Win32::Foundation::CloseHandle;
+use windows::core::{w, HSTRING};
+use windows::Media::Audio::SpatialAudioDeviceConfiguration;
+use windows::Media::Devices::{AudioDeviceRole, MediaDevice};
+use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+use windows::Win32::Media::Audio::ENDPOINT_SYSFX_DISABLED;
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD};
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
@@ -97,6 +102,8 @@ const PROFONDEUR_CANAL: usize = 64;
 #[derive(Default)]
 pub struct CaptureLoopback {
     arret: Option<Arc<AtomicBool>>,
+    /// Vrai une fois la capture ouverte : à partir de là, le fil répond vite à `arret`.
+    ouverte: Arc<AtomicBool>,
     fil: Option<JoinHandle<()>>,
 }
 
@@ -110,45 +117,29 @@ impl Capture for CaptureLoopback {
     fn demarrer(&mut self) -> Result<Receiver<Trame>, ErreurAudio> {
         self.arreter();
         let (tx, rx) = mpsc::sync_channel(PROFONDEUR_CANAL);
-        let (pret_tx, pret_rx) = mpsc::sync_channel::<Result<(), ErreurAudio>>(1);
         let arret = Arc::new(AtomicBool::new(false));
-        let arret_fil = Arc::clone(&arret);
+        let ouverte = Arc::new(AtomicBool::new(false));
+        let (arret_fil, ouverte_fil) = (Arc::clone(&arret), Arc::clone(&ouverte));
+        // On n'attend pas que Windows ouvre la capture : il peut mettre des secondes à
+        // répondre, et l'appelant est le fil de l'interface. Un refus se voit au canal, qui se
+        // ferme sans avoir rien livré.
         let fil = thread::Builder::new()
             .name("capture-loopback".into())
             .spawn(move || {
                 // COM doit être préparé sur le fil qui s'en sert, donc ici et pas dans `demarrer`.
                 let _com = ComFil::new();
-                match ouvrir() {
-                    Ok(flux) => {
-                        let _ = pret_tx.send(Ok(()));
-                        // Toute erreur en cours de route (casque débranché, sortie par défaut
-                        // changée) termine le fil ; le canal se ferme et l'appli relance.
-                        let _ = boucle_capture(flux, &tx, &arret_fil);
-                    }
-                    Err(e) => {
-                        let _ = pret_tx.send(Err(e));
-                    }
+                if let Ok(flux) = ouvrir() {
+                    ouverte_fil.store(true, Ordering::Relaxed);
+                    // Toute erreur en cours de route (casque débranché, sortie par défaut
+                    // changée) termine le fil ; le canal se ferme et l'appli relance.
+                    let _ = boucle_capture(flux, &tx, &arret_fil);
                 }
             })
             .map_err(|e| ErreurAudio::Systeme(e.to_string()))?;
-        // On attend que le fil dise si l'ouverture a marché, pour rendre l'erreur ici.
-        match pret_rx.recv_timeout(Duration::from_secs(5)) {
-            Ok(Ok(())) => {
-                self.arret = Some(arret);
-                self.fil = Some(fil);
-                Ok(rx)
-            }
-            Ok(Err(e)) => {
-                let _ = fil.join();
-                Err(e)
-            }
-            Err(_) => {
-                arret.store(true, Ordering::Relaxed);
-                Err(ErreurAudio::Indisponible(
-                    "l'ouverture de la capture est trop longue".into(),
-                ))
-            }
-        }
+        self.arret = Some(arret);
+        self.ouverte = ouverte;
+        self.fil = Some(fil);
+        Ok(rx)
     }
 
     fn arreter(&mut self) {
@@ -156,7 +147,11 @@ impl Capture for CaptureLoopback {
             arret.store(true, Ordering::Relaxed);
         }
         if let Some(fil) = self.fil.take() {
-            let _ = fil.join();
+            // Bloqué dans l'ouverture, le fil ne lirait pas `arret` : l'attendre figerait
+            // l'appli. On le laisse, il s'arrêtera de lui-même si Windows finit par répondre.
+            if self.ouverte.load(Ordering::Relaxed) || fil.is_finished() {
+                let _ = fil.join();
+            }
         }
     }
 }
@@ -444,6 +439,61 @@ impl SortiesAudio for SortiesWindows {
     fn sorties(&self) -> Vec<InfoSortie> {
         let _com = ComFil::new();
         lister_sorties().unwrap_or_default()
+    }
+
+    fn traitements(&self) -> Traitements {
+        let _com = ComFil::new();
+        Traitements {
+            son_spatial: son_spatial().ok(),
+            ameliorations: self
+                .sortie_par_defaut()
+                .and_then(|s| ameliorations_actives(&s.id)),
+        }
+    }
+}
+
+/// Un format de son spatial (Windows Sonic, Dolby Atmos...) est-il actif sur la sortie par
+/// défaut ?
+// A VERIFIER SUR LE PC : jamais exécuté. La documentation de Microsoft ne dit pas ce que rend
+// Windows quand « Son spatial » est sur « Désactivé » (voir `format_spatial_actif`).
+fn son_spatial() -> windows::core::Result<bool> {
+    let sortie = MediaDevice::GetDefaultAudioRenderId(AudioDeviceRole::Default)?;
+    let reglage = SpatialAudioDeviceConfiguration::GetForDeviceId(&sortie)?;
+    Ok(crate::format_spatial_actif(
+        &reglage.ActiveSpatialAudioFormat()?.to_string_lossy(),
+    ))
+}
+
+/// Les « Améliorations audio » de cette sortie sont-elles permises ? Windows note le choix
+/// « Désactivé » dans le registre, avec les effets de la sortie ; sans valeur, elles sont
+/// permises. `None` si la réponse n'est pas lisible. Lecture seule.
+// A VERIFIER SUR LE PC : jamais exécuté.
+fn ameliorations_actives(id_sortie: &str) -> Option<bool> {
+    // L'identifiant est « {0.0.0.00000000}.{guid} » ; le registre n'utilise que le guid.
+    let guid = &id_sortie[id_sortie.rfind('{')?..];
+    let cle = HSTRING::from(format!(
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{guid}\FxProperties"
+    ));
+    let mut valeur = 0u32;
+    let mut taille = size_of::<u32>() as u32;
+    // SAFETY: `valeur` et `taille` vivent pendant l'appel, `taille` donne la place disponible,
+    // et RRF_RT_REG_DWORD refuse toute valeur d'un autre type.
+    let resultat = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            &cle,
+            // PKEY_AudioEndpoint_Disable_SysFx
+            w!("{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut valeur).cast()),
+            Some(&mut taille),
+        )
+    };
+    match resultat {
+        ERROR_SUCCESS => Some(valeur != ENDPOINT_SYSFX_DISABLED),
+        ERROR_FILE_NOT_FOUND => Some(true),
+        _ => None,
     }
 }
 

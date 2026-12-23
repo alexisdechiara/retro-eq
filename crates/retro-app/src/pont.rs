@@ -652,6 +652,7 @@ impl Pont {
         let conflits = textes::touches::noms_touches(&self.raccourcis.conflits(), langue);
         let (controles, bilan) = autotest::controles(&autotest::Contexte {
             sortie: sortie.as_ref().map(|s| s.nom.as_str()),
+            traitements: self.systeme.sorties.traitements(),
             etat_moteur: self.controleur.etat_moteur().code(),
             moteur_autorise: self.controleur.moteur_autorise(),
             dossier_moteur: self.dossier_moteur.as_deref(),
@@ -840,8 +841,9 @@ impl Pont {
         let visualiseur = fenetre.global::<Visualiseur>();
         if self.trames.is_none() && self.images % 150 == 1 {
             // Pas de capture (aucune sortie, ou elle a changé) : on réessaie toutes les 5 s.
+            // `demarrer` n'attend pas Windows : la capture ne compte comme active qu'à la
+            // première trame reçue.
             self.trames = self.systeme.capture.demarrer().ok();
-            visualiseur.set_capture_active(self.trames.is_some());
         }
         let Some(trames) = &self.trames else { return };
         let mut recu = false;
@@ -861,6 +863,9 @@ impl Pont {
         }
         if !recu {
             return;
+        }
+        if self.trames.is_some() {
+            visualiseur.set_capture_active(true);
         }
         let niveau = self.mesure.niveau_db();
         visualiseur.set_niveau_db(niveau);

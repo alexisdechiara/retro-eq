@@ -6,6 +6,7 @@
 
 use std::sync::mpsc::Receiver;
 
+pub mod fond;
 pub mod lecteur;
 pub mod mesure;
 pub mod simule;
@@ -54,10 +55,20 @@ pub struct InfoSortie {
     pub par_defaut: bool,
 }
 
+/// Les traitements de Windows sur la sortie par défaut. `None` : l'appli n'a pas pu lire.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Traitements {
+    /// Un son spatial (Windows Sonic, Dolby Atmos...) est actif.
+    pub son_spatial: Option<bool>,
+    /// Les « Améliorations audio » sont permises. Equalizer APO en est une pour Windows.
+    pub ameliorations: Option<bool>,
+}
+
 /// Écoute de ce que joue la sortie par défaut. `Send` pour pouvoir vivre dans l'état de l'appli
 /// pendant que le son est lu par un fil d'arrière-plan.
 pub trait Capture: Send {
-    /// Lance la capture et rend le canal des trames. Le fil d'arrière-plan s'arrête quand le
+    /// Lance la capture et rend le canal des trames, sans attendre que le système l'ouvre :
+    /// s'il refuse, le canal se ferme sans avoir rien livré. Le fil d'arrière-plan s'arrête quand le
     /// récepteur est lâché, quand `arreter` est appelé, ou sur erreur (le canal se ferme alors :
     /// à l'appli de relancer).
     fn demarrer(&mut self) -> Result<Receiver<Trame>, ErreurAudio>;
@@ -85,6 +96,10 @@ pub trait PleinEcran: Send {
 pub trait SortiesAudio: Send {
     fn sortie_par_defaut(&self) -> Option<InfoSortie>;
     fn sorties(&self) -> Vec<InfoSortie>;
+    /// Les traitements de Windows sur la sortie par défaut ; rien de lisible hors Windows.
+    fn traitements(&self) -> Traitements {
+        Traitements::default()
+    }
 }
 
 /// Petit son de confirmation, utile quand aucune fenêtre ne peut s'afficher.
@@ -109,9 +124,27 @@ pub fn appli_a_noter(
     nom(pid_fenetre)
 }
 
+/// Le format de son spatial rendu par Windows (un GUID écrit en texte) désigne-t-il un vrai
+/// format ? Un texte vide et le GUID nul veulent dire « aucun ».
+#[cfg_attr(not(windows), allow(dead_code))]
+fn format_spatial_actif(guid: &str) -> bool {
+    guid.chars().any(|c| c.is_ascii_hexdigit() && c != '0')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sans_format_spatial_windows_rend_un_texte_vide_ou_un_guid_nul() {
+        assert!(!format_spatial_actif(""));
+        assert!(!format_spatial_actif(
+            "{00000000-0000-0000-0000-000000000000}"
+        ));
+        assert!(format_spatial_actif(
+            "{B53D940C-B846-4831-9F76-D102B9B725A0}"
+        ));
+    }
 
     fn nom(pid: u32) -> Option<String> {
         Some(format!("appli-{pid}"))
