@@ -5,7 +5,7 @@ use crate::zone::Zone;
 use serde::{Deserialize, Serialize};
 
 /// Les 14 échantillons préparés : deux par zone. Le son lui-même est fabriqué ailleurs
-/// (`retro-dsp::synthese`), ici on ne dit que ce qu'il fait travailler.
+/// (`synthese`), ici on ne dit que ce qu'il fait travailler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Echantillon {
     NappeGrave,

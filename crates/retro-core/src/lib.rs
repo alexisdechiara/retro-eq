@@ -25,6 +25,7 @@ pub mod profil;
 pub mod reglages;
 pub mod resultat;
 pub mod son;
+pub mod synthese;
 pub mod zone;
 
 pub use abx::{
