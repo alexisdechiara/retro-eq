@@ -56,7 +56,7 @@ Hors MVP (prévu plus tard) : connexions de services (Spotify, Deezer, YouTube M
 ## Brand Commitments
 
 - Nom : **Retro EQ** (ex-EQ Duel). Logo : rond avec barres d'égaliseur asymétriques et fentes de coucher de soleil, « EQ » en Anton.
-- Direction visuelle retenue : **Station Pilleur**, sombre et rétro-futuriste années 80, avec des **représentations d'appareils audio** (platines cassette A/B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, touches de clavier en relief). Navigation : barre de titre à onglets par défaut, rail latéral en option (Réglages › Général). Les choix précis relèvent de DESIGN.md.
+- Direction visuelle retenue : **Station Pilleur**, sombre et rétro-futuriste années 80, avec des **représentations d'appareils audio** (platines cassette A/B, rack à faders, vumètre à aiguille, cassettes pour les tests et les profils, touches de clavier en simple contour, voir ADR-0016). Navigation : barre de titre à onglets par défaut, rail latéral en option (Réglages › Général). Les choix précis relèvent de DESIGN.md.
 - Préférence de travail : lors d'une modification importante d'un écran de maquette, conserver l'ancienne version dans une section « Archives ».
 
 ## Evidence on Hand
