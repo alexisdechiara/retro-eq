@@ -25,6 +25,7 @@ pub mod presets;
 pub mod profil;
 pub mod reglages;
 pub mod resultat;
+pub mod touches;
 pub mod zone;
 
 pub use abx::{
@@ -54,4 +55,5 @@ pub use resultat::{
     calculer_resultat, courbe_avec_zones, BilanControles, BilanDuels, ComptesSens, PreferenceAppli,
     ResultatTest, ResultatZone,
 };
+pub use touches::{Combinaison, Commande, JeuDeTouches, Refus, Touches};
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};
