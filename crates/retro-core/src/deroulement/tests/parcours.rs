@@ -161,3 +161,34 @@ fn repondre_au_hasard_modifie_rarement_le_profil() {
         println!("{part} avec {choix:?}");
     }
 }
+
+#[test]
+fn le_volume_est_egalise_sur_le_son_de_l_etape() {
+    let un_ton = |hz: f64| {
+        let mut s = Spectre::rose(96);
+        let proche = s
+            .frequences_hz
+            .iter()
+            .position(|&f| f >= hz)
+            .unwrap_or_default();
+        s.puissances = vec![0.0; 96];
+        s.puissances[proche] = 1.0;
+        s
+    };
+    let sons: Vec<Spectre> = Zone::TOUTES.iter().map(|z| un_ton(z.centre_hz())).collect();
+    let mut b = banc();
+    // Passer l'étape recalcule les courbes avec les spectres donnés.
+    b.d.fixer_spectres(sons.clone());
+    b.envoyer(E::PasserEtape);
+    let [courbe_a, courbe_b] = [Cote::A, Cote::B].map(|cote| {
+        b.t += 500;
+        b.envoyer(E::Reecouter { cote, appuye: true });
+        let (_, courbe) = b.appliquee.clone().unwrap();
+        courbe
+    });
+    let ecart = |s: &Spectre| {
+        retro_dsp::volume_percu_db(&courbe_a, s) - retro_dsp::volume_percu_db(&courbe_b, s)
+    };
+    assert!(ecart(&sons[1]).abs() < 0.05, "étape des graves");
+    assert!(ecart(&sons[4]).abs() > 0.5, "le son d'une autre zone");
+}

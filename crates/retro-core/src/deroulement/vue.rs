@@ -2,7 +2,7 @@
 
 use super::{Deroulement, Phase};
 use crate::journal::RaisonPause;
-use crate::plan::{Cote, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE};
+use crate::plan::{Cote, Preference, Reponse, Sujet};
 use crate::zone::Zone;
 
 /// L'état d'un test, vu de l'extérieur.
@@ -173,9 +173,7 @@ impl Deroulement {
                 _ => None,
             },
             reponse_possible: self.reponse_possible(),
-            etape: duel
-                .filter(|d| self.mode == Mode::Parcours && d.sujet != Sujet::Verification)
-                .and_then(|_| Zone::TOUTES.get(courant / DUELS_PAR_ETAPE).copied()),
+            etape: self.etape(),
             est_verification: en_jeu && duel.is_some_and(|d| d.sujet == Sujet::Verification),
             pause_conseillee: self.pause_conseillee,
             historique,

@@ -40,7 +40,7 @@ use crate::plan::{
 use crate::profil::Version;
 use crate::reglages::ReglagesTest;
 use crate::resultat::{calculer_resultat, ResultatTest};
-use crate::zone::{variante, ReglagesVariantes};
+use crate::zone::{variante, ReglagesVariantes, Zone};
 use retro_dsp::{egaliser_volumes, Courbe, Spectre, VolumeIntegre};
 
 /// Une mesure de volume prise moins de ce délai après le début d'un passage ne compte pas :
@@ -206,6 +206,8 @@ pub struct Deroulement {
     reglages: ReglagesTest,
     variantes: ReglagesVariantes,
     spectre: Spectre,
+    /// Les spectres des sons que l'appli joue elle-même (voir [`Deroulement::fixer_spectres`]).
+    spectres_fixes: Vec<Spectre>,
     /// L'issue de chaque duel clos : `Some(réponse)` ou `None` s'il a été passé. Sa
     /// longueur est l'indice du duel courant.
     issues: Vec<Option<Reponse>>,
@@ -258,6 +260,7 @@ impl Deroulement {
             reglages,
             variantes,
             spectre,
+            spectres_fixes: Vec::new(),
             issues: Vec::new(),
             applis: Vec::new(),
             phase: Phase::Pret,
@@ -279,6 +282,38 @@ impl Deroulement {
     /// comparables d'un passage à l'autre.
     pub fn maj_spectre(&mut self, spectre: Spectre) {
         self.spectre = spectre;
+    }
+
+    /// Quand l'appli joue elle-même le son du test, elle connaît son spectre d'avance : pas
+    /// besoin de l'avoir capté, ni de craindre celui du son précédent. Un spectre par zone
+    /// pour un parcours, un seul sinon. Remplace [`Deroulement::maj_spectre`].
+    pub fn fixer_spectres(&mut self, spectres: Vec<Spectre>) {
+        self.spectres_fixes = spectres;
+    }
+
+    fn spectre_du_duel(&self) -> &Spectre {
+        let rang = match self.mode {
+            Mode::Parcours => self.zone_ecoutee().index(),
+            _ => 0,
+        };
+        self.spectres_fixes.get(rang).unwrap_or(&self.spectre)
+    }
+
+    /// Parcours complet : la zone dont on joue le son. La vérification, qui juge toute la
+    /// courbe, se fait sur le son des médiums.
+    fn zone_ecoutee(&self) -> Zone {
+        self.etape().unwrap_or(Zone::Mediums)
+    }
+
+    /// L'étape (la zone) en cours d'un parcours ; `None` pendant la vérification.
+    fn etape(&self) -> Option<Zone> {
+        self.duel_courant()
+            .filter(|d| self.mode == Mode::Parcours && d.sujet != Sujet::Verification)
+            .and_then(|_| {
+                Zone::TOUTES
+                    .get(self.indice_courant() / DUELS_PAR_ETAPE)
+                    .copied()
+            })
     }
 
     /// Traite un événement arrivé à `maintenant_ms` et rend les effets à exécuter, dans
@@ -415,7 +450,7 @@ impl Deroulement {
             Sujet::Controle => {
                 // Les deux côtés sont la même courbe, à l'octet près : on ne laisse pas un
                 // arrondi du calcul de volume créer une différence qui n'existe pas.
-                let (r, _) = egaliser_volumes(reference, reference, &self.spectre);
+                let (r, _) = egaliser_volumes(reference, reference, self.spectre_du_duel());
                 return (r.clone(), r);
             }
             Sujet::AutreProfil => match &self.mode {
@@ -425,7 +460,7 @@ impl Deroulement {
             },
             Sujet::Verification => self.resultat().nouvelle_courbe,
         };
-        egaliser_volumes(reference, &autre, &self.spectre)
+        egaliser_volumes(reference, &autre, self.spectre_du_duel())
     }
 
     /// La courbe à faire entendre pour `cote` dans ce duel.

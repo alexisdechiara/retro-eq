@@ -476,7 +476,7 @@ fn pas_sur_gravier() -> Vec<f32> {
     signal(|t| {
         // Deux pas par seconde ; chacun pose le talon puis la pointe.
         let depuis = t % 0.5;
-        let force = if (t / 0.5) as usize % 2 == 0 {
+        let force = if ((t / 0.5) as usize).is_multiple_of(2) {
             1.0
         } else {
             0.75

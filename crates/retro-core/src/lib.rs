@@ -8,6 +8,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod abx;
+pub mod analyse_son;
 pub mod autoeq_base;
 pub mod confiance;
 pub mod depot;
