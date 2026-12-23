@@ -133,6 +133,10 @@ fn horloge_systeme() -> u64 {
 /// Ce que rend le fil de vérification des mises à jour.
 type ReponseMaj = Result<ReponseApi, ErreurHttp>;
 
+/// Ce dont dépend l'Empreinte affichée : le profil ouvert, la langue, et le nom et la taille
+/// de chaque journal.
+type SourceEmpreinte = (String, Langue, Vec<(String, u64)>);
+
 /// Tout l'état vivant de l'appli, côté interface.
 pub struct Pont {
     pub controleur: Controleur,
@@ -160,7 +164,7 @@ pub struct Pont {
     langue_appliquee: Option<Langue>,
     /// Ce dont l'Empreinte affichée a été tirée : le profil ouvert, la langue et la liste des
     /// journaux. Tant que rien n'y change, on ne relit pas les journaux.
-    empreinte_de: Option<(String, Langue, Vec<(String, u64)>)>,
+    empreinte_de: Option<SourceEmpreinte>,
     /// La vérification des mises à jour : le client HTTP, et le canal par lequel le fil qui
     /// fait la requête rend sa réponse (vidé par le minuteur, sur le fil de l'interface).
     client_http: Arc<dyn ClientHttp>,
@@ -924,6 +928,7 @@ impl Pont {
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
+    /// - `couper` : coupe l'égaliseur, ou le remet ;
     /// - `activer`, `revenir` : l'écran Résultat ;
     /// - `importer:<chemin>`, `exporter:<format>` ;
     /// - `langue:fr|en` : change la langue comme le fait le choix des Réglages (les textes sont
@@ -946,6 +951,7 @@ impl Pont {
                 }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
+                "couper" => self.controleur.basculer_egaliseur(),
                 "mode" => fenetre.global::<Test>().set_mode_choisi(a.into()),
                 "test" => {
                     fenetre.global::<Test>().set_intervalle_s(10);
