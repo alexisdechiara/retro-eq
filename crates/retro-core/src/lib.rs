@@ -43,7 +43,7 @@ pub use plan::{
     HistoriquePlan, Mode, Preference, Reponse, Sujet,
 };
 pub use presets::{presets, Preset};
-pub use profil::{ErreurProfil, Origine, Profil, Version};
+pub use profil::{ErreurProfil, Origine, Place, Profil, Version, DUREE_CORBEILLE_MS};
 pub use reglages::{Langue, Navigation, ReglagesAppli, ReglagesTest};
 pub use resultat::{
     calculer_resultat, BilanControles, BilanDuels, ComptesSens, PreferenceAppli, ResultatTest,

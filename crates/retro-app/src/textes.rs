@@ -981,6 +981,81 @@ pub fn annonce_profil_cree(profil: &str, l: Langue) -> String {
     }
 }
 
+// ----- Archives et corbeille (ADR-0014) -----
+
+pub fn annonce_profil_archive(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est dans les archives."),
+        Langue::En => format!("{profil} is in the archives."),
+    }
+}
+
+pub fn annonce_profil_jete(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est dans la corbeille pour 30 jours."),
+        Langue::En => format!("{profil} is in the trash for 30 days."),
+    }
+}
+
+pub fn annonce_profil_ressorti(profil: &str, en_service: bool, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match (l, en_service) {
+        (Langue::Fr, true) => format!("{profil} est de retour dans tes profils."),
+        (Langue::Fr, false) => format!("{profil} est de retour dans les archives."),
+        (Langue::En, true) => format!("{profil} is back in your profiles."),
+        (Langue::En, false) => format!("{profil} is back in the archives."),
+    }
+}
+
+pub fn annonce_profil_efface(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est effacé pour de bon."),
+        Langue::En => format!("{profil} is deleted for good."),
+    }
+}
+
+/// « 2 versions · archivé le 18/12 »
+pub fn detail_archive(versions: usize, date: &str, l: Langue) -> String {
+    let versions = nombre_de_versions(versions);
+    match l {
+        Langue::Fr => format!("{versions} · archivé le {date}"),
+        Langue::En => format!("{versions} · archived on {date}"),
+    }
+}
+
+/// « 1 version, aucun test. Effacé pour de bon le 22/01/2027. »
+pub fn detail_corbeille(versions: usize, tests: usize, date: &str, l: Langue) -> String {
+    let versions = nombre_de_versions(versions);
+    let tests = match (tests, l) {
+        (0, Langue::Fr) => "aucun test".to_string(),
+        (0, Langue::En) => "no test".to_string(),
+        (1, _) => "1 test".to_string(),
+        (n, _) => format!("{n} tests"),
+    };
+    match l {
+        Langue::Fr => format!("{versions}, {tests}. Effacé pour de bon le {date}."),
+        Langue::En => format!("{versions}, {tests}. Deleted for good on {date}."),
+    }
+}
+
+/// « 1 version », « 3 versions » : pareil dans les deux langues.
+fn nombre_de_versions(n: usize) -> String {
+    format!("{n} version{}", if n > 1 { "s" } else { "" })
+}
+
+/// Ce qu'on perd en effaçant pour de bon, dit avant de le faire.
+pub fn avertir_effacement(tests: usize, l: Langue) -> &'static str {
+    match (tests, l) {
+        (0, Langue::Fr) => "Ses versions seront perdues. Ça ne s’annule pas.",
+        (0, Langue::En) => "Its versions will be lost. This can’t be undone.",
+        (_, Langue::Fr) => "Ses versions seront perdues, et les réponses de ses tests aussi : elles ne compteront plus dans ton Empreinte. Ça ne s’annule pas.",
+        (_, Langue::En) => "Its versions will be lost, and so will your answers in its tests: they won’t count in your Fingerprint any more. This can’t be undone.",
+    }
+}
+
 /// Pourquoi une ligne d'un fichier importé a été laissée de côté, en quelques mots.
 pub fn raison_ignoree(raison: &RaisonIgnoree, l: Langue) -> &'static str {
     match raison {
@@ -1311,6 +1386,12 @@ pub fn erreur(erreur: &ErreurControleur, l: Langue) -> String {
             l,
             "Ce test n’est pas encore disponible.",
             "This test isn’t available yet.",
+        )
+        .to_string(),
+        ErreurControleur::ProfilActifIndispensable => choisir(
+            l,
+            "C’est le profil actif : active un autre profil avant d’archiver celui-ci.",
+            "This is the active profile: activate another one before archiving it.",
         )
         .to_string(),
         ErreurControleur::AutreProfilManquant => choisir(

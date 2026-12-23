@@ -609,9 +609,6 @@ msgstr "Open"
 msgid "Versions de « {} »"
 msgstr "Versions of “{}”"
 
-msgid "Rien n’est jamais supprimé : chaque test ajoute une version, et tu peux revenir à n’importe laquelle."
-msgstr "Nothing is ever deleted: every test adds a version, and you can go back to any of them."
-
 msgid "Ce profil n’a pas encore de version."
 msgstr "This profile doesn’t have a version yet."
 
@@ -635,9 +632,6 @@ msgstr "Duplicate"
 
 msgid "Exporter"
 msgstr "Export"
-
-msgid "Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions ; rien n’est jamais supprimé."
-msgstr "Your settings stored like cassettes. Pick one to see its versions; nothing is ever deleted."
 
 msgid "Importer un fichier…"
 msgstr "Import a file…"
@@ -1198,3 +1192,48 @@ msgstr "Never tested"
 
 msgid "{} : {}"
 msgstr "{}: {}"
+
+msgid "Chaque test ajoute une version, et tu peux revenir à n’importe laquelle."
+msgstr "Every test adds a version, and you can go back to any of them."
+
+msgid "Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions."
+msgstr "Your settings, filed like cassettes. Pick one to see its versions."
+
+msgid "Pour l’archiver, active d’abord un autre profil."
+msgstr "To archive it, activate another profile first."
+
+msgid "Archiver le sort de la liste et libère son raccourci."
+msgstr "Archiving takes it off the list and frees its shortcut."
+
+msgid "Archiver"
+msgstr "Archive"
+
+msgid "Effacer maintenant…"
+msgstr "Delete now…"
+
+msgid "Mettre à la corbeille"
+msgstr "Move to trash"
+
+msgid "Restaurer"
+msgstr "Restore"
+
+msgid "Remettre dans mes profils"
+msgstr "Put back in my profiles"
+
+msgid "Garder"
+msgstr "Keep"
+
+msgid "Effacer pour de bon"
+msgstr "Delete for good"
+
+msgid "Archives"
+msgstr "Archives"
+
+msgid "Corbeille"
+msgstr "Trash"
+
+msgid "Rien n’est supprimé : versions et tests sont gardés."
+msgstr "Nothing is deleted: versions and tests are kept."
+
+msgid "Un profil y reste 30 jours, puis il est effacé avec ses tests."
+msgstr "A profile stays here for 30 days, then it is deleted with its tests."

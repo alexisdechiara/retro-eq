@@ -2,9 +2,9 @@
 //! pour travailler un écran ou le capturer sans moteur ni test en cours. Les phrases viennent
 //! de `textes`, comme dans l'appli : la démo existe dans les deux langues.
 
-use crate::controleur::VueConnaissance;
+use crate::controleur::{VueArchive, VueConnaissance, VueCorbeille};
 use crate::courbes::chemin_svg;
-use crate::pont::{modeles_de_modes, pousser_connaissance};
+use crate::pont::{lignes_archives, lignes_corbeille, modeles_de_modes, pousser_connaissance};
 use crate::textes;
 use crate::*;
 use retro_core::{
@@ -279,6 +279,17 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         version(2, "20/11 18:05", Origine::Manuel, false),
         version(1, "12/10 10:12", importe("peace"), false),
     ]));
+    profils.set_archives(modele(lignes_archives(vec![VueArchive {
+        id: "essai".into(),
+        nom: if en { "Bass try" } else { "Essai basses" }.into(),
+        detail: textes::detail_archive(2, "18/12", l),
+    }])));
+    profils.set_corbeille(modele(lignes_corbeille(vec![VueCorbeille {
+        id: "test-rapide".into(),
+        nom: if en { "Quick test" } else { "Test rapide" }.into(),
+        detail: textes::detail_corbeille(2, 1, "22/01/2027", l),
+        avertissement: textes::avertir_effacement(1, l).into(),
+    }])));
     remplir_empreinte(fenetre, l);
 
     pousser_connaissance(

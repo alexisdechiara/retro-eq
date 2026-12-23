@@ -189,6 +189,8 @@ export component FenetrePrincipale inherits Window {
     default-font-family: Theme.courant;
     default-font-size: 16px;
     // Agrandie, la fenêtre dépasse la largeur utile : on garde 1344 px de contenu, centrés.
+    // La place du lien « Annuler » dans l’annonce, quand elle en a un.
+    property <length> place-annuler: Appli.annonce-annuler != "" ? 96px : 0px;
     property <length> marge-laterale: max(0px, (root.width - (Appli.rail ? 200px : 0px) - 1344px) / 2);
 
     property <bool> barre-visible: Appli.ecran == Ecran.egaliseur && Egaliseur.modifie;
@@ -294,7 +296,7 @@ export component FenetrePrincipale inherits Window {
         y: parent.height - self.height - (!root.barre-visible ? 24px : self.width <= 340px ? 16px : 96px);
         // Les messages longs (import, chemin d'un export, erreur) passent à la ligne au lieu
         // d'être coupés : 900 px au plus, et la hauteur suit le texte.
-        width: min(min(parent.width - 48px, 900px), mesure.preferred-width + 49px);
+        width: min(min(parent.width - 48px, 900px), mesure.preferred-width + 49px + root.place-annuler);
         height: max(48px, message.preferred-height + 24px);
         border-radius: 24px;
         accessible-role: text;
@@ -304,7 +306,14 @@ export component FenetrePrincipale inherits Window {
         border-color: Appli.annonce-erreur ? Theme.erreur : Theme.trait;
         // Invisible : sa largeur est celle du texte sur une seule ligne.
         mesure := Text { visible: false; text: Appli.annonce; font-weight: 600; font-size: 15px; }
-        message := Text { x: 24px; width: parent.width - 48px; text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+        message := Text { x: 24px; width: parent.width - 48px - root.place-annuler; text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+        if Appli.annonce-annuler != "": VerticalLayout {
+            x: parent.width - 24px - self.width;
+            width: self.preferred-width;
+            height: 100%;
+            alignment: center;
+            annuler := Bouton { texte: @tr("Annuler"); genre: GenreBouton.lien; active => { Profils.ressortir(Appli.annonce-annuler); } }
+        }
     }
 }
 

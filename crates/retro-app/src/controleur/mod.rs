@@ -14,6 +14,7 @@ mod dates;
 mod debut;
 mod essai;
 mod mises_a_jour;
+mod rangement;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -70,6 +71,8 @@ pub enum ErreurControleur {
     ProfilInconnu,
     #[error("Aucun profil actif : choisis ou crée un profil d’abord.")]
     AucunProfil,
+    #[error("C’est le profil actif : active un autre profil avant d’archiver celui-ci.")]
+    ProfilActifIndispensable,
     #[error("Un test est en cours : termine-le ou arrête-le d’abord.")]
     TestEnCours,
     #[error("Enregistre ou annule d’abord tes changements dans l’égaliseur.")]
@@ -242,6 +245,10 @@ pub struct Controleur {
     options: Options,
     reglages: ReglagesAppli,
     profils: Vec<Profil>,
+    /// Les profils archivés ou dans la corbeille (voir `rangement.rs`).
+    ranges: Vec<Profil>,
+    /// Prochaine recherche de profils jetés depuis plus de 30 jours.
+    corbeille_a_verifier_ms: u64,
     /// Identifiant du profil actif.
     actif: Option<String>,
     brouillon: Option<Brouillon>,
@@ -315,6 +322,7 @@ impl Controleur {
                     options.langue_systeme,
                 ),
                 erreur: true,
+                annuler: None,
             });
             reglages
         });
@@ -332,6 +340,7 @@ impl Controleur {
             annonce = Some(Annonce {
                 texte: textes::erreur(&e, langue),
                 erreur: true,
+                annuler: None,
             });
         }
         let liste = depot.lister_profils()?;
@@ -343,8 +352,10 @@ impl Controleur {
                     langue,
                 ),
                 erreur: true,
+                annuler: None,
             });
         }
+        let (profils, ranges) = Controleur::separer(liste.profils);
         let choix = ChoixTest {
             mode: "duels-en-jeu".to_string(),
             precis: false,
@@ -357,7 +368,9 @@ impl Controleur {
             moteur,
             options,
             reglages,
-            profils: liste.profils,
+            profils,
+            ranges,
+            corbeille_a_verifier_ms: 0,
             actif: None,
             brouillon: None,
             test: None,
@@ -381,6 +394,7 @@ impl Controleur {
             touches_mortes_annoncees: None,
             bilan_essai: None,
         };
+        c.vider_corbeille_perimee(maintenant_ms);
         c.charger_mises_a_jour();
         c.retrouver_profil_actif(maintenant_ms)?;
         // Si `etat-moteur.json` manquait ou ne dit plus la même chose que les profils (fichier
@@ -414,8 +428,14 @@ impl Controleur {
             return Ok(());
         }
         if self.profils.is_empty() {
+            // « mon-profil » peut exister dans les archives : on n'écrase pas son fichier.
+            let id = if self.ranges.iter().any(|p| p.id() == "mon-profil") {
+                self.nouvel_id(t)
+            } else {
+                "mon-profil".to_string()
+            };
             let profil = Profil::nouveau(
-                "mon-profil",
+                id,
                 textes::profil_par_defaut(self.reglages.langue),
                 Courbe::default(),
                 Origine::Preset,
@@ -680,6 +700,7 @@ impl Controleur {
         self.annonce = Some(Annonce {
             texte: texte.into(),
             erreur: false,
+            annuler: None,
         });
     }
 
@@ -687,6 +708,7 @@ impl Controleur {
         self.annonce = Some(Annonce {
             texte: textes::erreur(&erreur, self.reglages.langue),
             erreur: true,
+            annuler: None,
         });
     }
 
@@ -748,7 +770,14 @@ impl Controleur {
         let base = format!("p{t}");
         let mut id = base.clone();
         let mut n = 2;
-        while self.profils.iter().any(|p| p.id() == id) {
+        // Les profils rangés comptent aussi : leur fichier est toujours là.
+        let pris = |id: &str| {
+            self.profils
+                .iter()
+                .chain(&self.ranges)
+                .any(|p| p.id() == id)
+        };
+        while pris(&id) {
             id = format!("{base}-{n}");
             n += 1;
         }
@@ -896,6 +925,7 @@ impl Controleur {
             self.annonce = Some(Annonce {
                 texte: textes::annonce_pas_encore_active(self.reglages.langue).to_string(),
                 erreur: true,
+                annuler: None,
             });
             return;
         }
@@ -1750,6 +1780,7 @@ impl Controleur {
             .trim()
             .to_string(),
             erreur: true,
+            annuler: None,
         });
     }
 
@@ -1814,6 +1845,7 @@ impl Controleur {
     /// Retente aussi de remettre une référence refusée, test en cours ou non.
     pub fn tic(&mut self, t: u64) {
         self.retenter_reference(t, false);
+        self.vider_corbeille_perimee(t);
         if !self.test_en_cours() {
             return;
         }

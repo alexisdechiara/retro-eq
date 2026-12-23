@@ -127,6 +127,14 @@ fn lire_json<T: DeserializeOwned>(chemin: &Path) -> Result<T, ErreurDepot> {
     })
 }
 
+/// Supprime un fichier ; qu'il soit déjà absent n'est pas une erreur.
+fn effacer(chemin: &Path) -> Result<(), ErreurDepot> {
+    match fs::remove_file(chemin) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(chemin, e)),
+        _ => Ok(()),
+    }
+}
+
 /// Vérifie qu'un identifiant peut servir de nom de fichier (pas de `/`, de `..`, etc.).
 fn verifier_id(id: &str) -> Result<(), ErreurDepot> {
     let valide = !id.is_empty()
@@ -216,6 +224,11 @@ impl Depot {
         lire_json(&self.chemin_profil(id)?)
     }
 
+    /// Efface pour de bon un profil et toutes ses versions. Sans effet s'il n'existe plus.
+    pub fn effacer_profil(&self, id: &str) -> Result<(), ErreurDepot> {
+        effacer(&self.chemin_profil(id)?)
+    }
+
     /// Tous les profils du dépôt, triés par identifiant.
     pub fn lister_profils(&self) -> Result<ProfilsListes, ErreurDepot> {
         let dossier = self.dossier.join("profils");
@@ -289,6 +302,11 @@ impl Depot {
     /// Ouvre (ou crée) le journal du test `test_id`, pour y ajouter des entrées.
     pub fn ouvrir_journal(&self, test_id: &str) -> Result<Journal, ErreurDepot> {
         Journal::ouvrir(self.chemin_journal(test_id)?)
+    }
+
+    /// Efface pour de bon le journal d'un test, avec ses réponses. Sans effet s'il n'existe plus.
+    pub fn effacer_journal(&self, test_id: &str) -> Result<(), ErreurDepot> {
+        effacer(&self.chemin_journal(test_id)?)
     }
 
     /// Relit le journal du test `test_id`.
@@ -389,6 +407,24 @@ mod tests {
         let e = ecrire_atomique(&t.path().join("absent/x.json"), b"x").unwrap_err();
         assert!(matches!(e, ErreurDepot::Io { .. }));
         assert_eq!(fichiers(t.path()), vec!["x.json"]);
+    }
+
+    #[test]
+    fn effacer_enleve_le_fichier_et_accepte_qu_il_manque() {
+        let t = tempdir().unwrap();
+        let d = Depot::ouvrir(t.path()).unwrap();
+        d.sauver_profil(&profil("a")).unwrap();
+        d.sauver_profil(&profil("b")).unwrap();
+        drop(d.ouvrir_journal("t1").unwrap());
+        d.effacer_profil("a").unwrap();
+        d.effacer_profil("a").unwrap();
+        d.effacer_journal("t1").unwrap();
+        assert_eq!(fichiers(&t.path().join("profils")), vec!["b.json"]);
+        assert!(fichiers(&t.path().join("tests")).is_empty());
+        assert!(matches!(
+            d.effacer_profil("../b"),
+            Err(ErreurDepot::IdentifiantInvalide(_))
+        ));
     }
 
     #[test]

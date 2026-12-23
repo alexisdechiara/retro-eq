@@ -13,7 +13,8 @@
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
 use crate::controleur::{
-    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueConnaissance, VueDuels,
+    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueArchive, VueConnaissance, VueCorbeille,
+    VueDuels,
 };
 use crate::courbes::chemin_svg;
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
@@ -26,7 +27,7 @@ use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
-use retro_core::{IssueEssai, Langue, Reponse};
+use retro_core::{IssueEssai, Langue, Place, Reponse};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -77,6 +78,8 @@ struct Modeles {
     journal: Rc<VecModel<LigneJournal>>,
     profils: Rc<VecModel<LigneProfil>>,
     versions: Rc<VecModel<LigneVersion>>,
+    archives: Rc<VecModel<LigneRangee>>,
+    corbeille: Rc<VecModel<LigneRangee>>,
     zones: Rc<VecModel<LigneZone>>,
     applis: Rc<VecModel<LigneAppli>>,
     controles: Rc<VecModel<LigneControle>>,
@@ -169,6 +172,8 @@ pub struct Pont {
     empreinte_de: Option<SourceEmpreinte>,
     /// De même pour la carte « Ce que tes oreilles ont déjà dit » de l'accueil.
     connaissance_de: Option<SourceEmpreinte>,
+    /// Et pour les archives et la corbeille, qui comptent les tests de chaque profil jeté.
+    rangement_de: Option<(Vec<(String, Place)>, Langue)>,
     /// La vérification des mises à jour : le client HTTP, et le canal par lequel le fil qui
     /// fait la requête rend sa réponse (vidé par le minuteur, sur le fil de l'interface).
     client_http: Arc<dyn ClientHttp>,
@@ -197,6 +202,8 @@ impl Pont {
                 journal: Rc::new(VecModel::default()),
                 profils: modele(),
                 versions: Rc::new(VecModel::default()),
+                archives: Rc::new(VecModel::default()),
+                corbeille: Rc::new(VecModel::default()),
                 zones: Rc::new(VecModel::default()),
                 applis: Rc::new(VecModel::default()),
                 controles: Rc::new(VecModel::default()),
@@ -219,6 +226,7 @@ impl Pont {
             langue_appliquee: None,
             empreinte_de: None,
             connaissance_de: None,
+            rangement_de: None,
             client_http: Arc::new(ClientUreq::nouveau()),
             reponses_maj: std::sync::mpsc::channel(),
         }
@@ -376,6 +384,14 @@ impl Pont {
         if self.connaissance_de.as_ref() != Some(&source) {
             pousser_connaissance(&profils, c.vue_connaissance());
             self.connaissance_de = Some(source);
+        }
+
+        let source = (c.empreinte_rangement(), langue);
+        if self.rangement_de.as_ref() != Some(&source) {
+            let vue = c.vue_rangement();
+            maj(&self.modeles.archives, lignes_archives(vue.archives));
+            maj(&self.modeles.corbeille, lignes_corbeille(vue.corbeille));
+            self.rangement_de = Some(source);
         }
 
         self.synchroniser_autoeq(fenetre);
@@ -698,6 +714,7 @@ impl Pont {
         let appli = fenetre.global::<Appli>();
         appli.set_annonce(texte.into());
         appli.set_annonce_erreur(erreur);
+        appli.set_annonce_annuler("".into());
         let duree = if erreur {
             DUREE_ERREUR_MS
         } else {
@@ -710,9 +727,15 @@ impl Pont {
     fn relever_annonce(&mut self, fenetre: &FenetrePrincipale) {
         if let Some(annonce) = self.controleur.prendre_annonce() {
             self.annoncer(fenetre, &annonce.texte, annonce.erreur);
+            if let Some(id) = annonce.annuler {
+                // Le temps de lire, puis de viser le lien.
+                fenetre.global::<Appli>().set_annonce_annuler(id.into());
+                self.annonce_jusqua_ms = horloge_systeme() + DUREE_ERREUR_MS;
+            }
         } else if self.annonce_jusqua_ms != 0 && horloge_systeme() > self.annonce_jusqua_ms {
             self.annonce_jusqua_ms = 0;
             fenetre.global::<Appli>().set_annonce("".into());
+            fenetre.global::<Appli>().set_annonce_annuler("".into());
         }
         for _ in 0..self.controleur.prendre_bips() {
             self.systeme.bip.bip();
@@ -964,6 +987,16 @@ impl Pont {
                         self.controleur.regler_bande(bande, gain);
                     }
                 }
+                // Une copie du profil actif, rangée aux archives, ou jetée (« ranger:corbeille »).
+                "ranger" => {
+                    let actif = self.controleur.id_actif();
+                    if let Some(copie) = self.controleur.dupliquer_profil(&actif, t) {
+                        self.controleur.archiver_profil(&copie, t);
+                        if a == "corbeille" {
+                            self.controleur.jeter_profil(&copie, t);
+                        }
+                    }
+                }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
                 "couper" => self.controleur.basculer_egaliseur(),
@@ -1094,6 +1127,29 @@ fn ecart_pondere_db(spectre: &retro_dsp::Spectre) -> f32 {
     }
 }
 
+/// Les cartes « Archives » et « Corbeille » (partagées avec `--demo`).
+pub fn lignes_archives(vues: Vec<VueArchive>) -> Vec<LigneRangee> {
+    vues.into_iter()
+        .map(|v| LigneRangee {
+            id: v.id.into(),
+            nom: v.nom.into(),
+            detail: v.detail.into(),
+            avertissement: "".into(),
+        })
+        .collect()
+}
+
+pub fn lignes_corbeille(vues: Vec<VueCorbeille>) -> Vec<LigneRangee> {
+    vues.into_iter()
+        .map(|v| LigneRangee {
+            id: v.id.into(),
+            nom: v.nom.into(),
+            detail: v.detail.into(),
+            avertissement: v.avertissement.into(),
+        })
+        .collect()
+}
+
 /// La carte « Ce que tes oreilles ont déjà dit » (partagée avec `--demo`).
 pub fn pousser_connaissance(profils: &Profils, vue: VueConnaissance) {
     profils.set_zones_connues(ModelRc::new(VecModel::from(
@@ -1191,6 +1247,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let profils = fenetre.global::<Profils>();
         profils.set_liste(m.profils.clone().into());
         profils.set_versions(m.versions.clone().into());
+        profils.set_archives(m.archives.clone().into());
+        profils.set_corbeille(m.corbeille.clone().into());
         if let Some(actif) = pont.controleur.vue_profils().into_iter().find(|p| p.actif) {
             profils.set_choisi(actif.id.into());
         }
@@ -1338,6 +1396,21 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         if let Some(nouveau) = p.controleur.dupliquer_profil(&id, t) {
             f.global::<Profils>().set_choisi(nouveau.into());
         }
+    }));
+    profils.on_archiver(agir!(|p, f, id| {
+        let t = p.maintenant();
+        p.controleur.archiver_profil(&id, t);
+        f.global::<Profils>().set_choisi("".into());
+    }));
+    profils.on_jeter(agir!(|p, f, id| {
+        let t = p.maintenant();
+        p.controleur.jeter_profil(&id, t);
+    }));
+    profils.on_ressortir(agir!(|p, f, id| {
+        p.controleur.ressortir_profil(&id);
+    }));
+    profils.on_effacer(agir!(|p, f, id| {
+        p.controleur.effacer_profil(&id);
     }));
     profils.on_creer_depuis_preset(agir!(|p, f, nom| {
         let t = p.maintenant();

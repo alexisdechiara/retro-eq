@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::{
     Appli, AutoEq, Ecran, Egaliseur, FenetrePrincipale, LigneAutoEq, LigneMode, LigneProfil,
-    LigneVersion, Profils, Reglages, Test,
+    LigneRangee, LigneVersion, Profils, Reglages, Test,
 };
 
 slint::slint! {
@@ -634,4 +634,60 @@ fn l_accueil_prepare_le_test_de_la_zone_proposee() {
     assert_eq!(Appli::get(&f).get_ecran(), Ecran::NouveauTest);
     assert_eq!(Test::get(&f).get_mode_choisi(), "une-zone");
     assert_eq!(Test::get(&f).get_zone_choisie(), 5);
+}
+
+#[test]
+fn effacer_pour_de_bon_demande_confirmation_et_annuler_ressort_le_profil() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 2400.));
+    let gestes = Rc::new(RefCell::new(Vec::<String>::new()));
+    let profils = Profils::get(&f);
+    let note = |quoi: &'static str| {
+        let g = gestes.clone();
+        move |id: SharedString| g.borrow_mut().push(format!("{quoi} {id}"))
+    };
+    profils.on_archiver(note("archiver"));
+    profils.on_jeter(note("jeter"));
+    profils.on_ressortir(note("ressortir"));
+    profils.on_effacer(note("effacer"));
+    let range = |id: &str| {
+        ModelRc::new(VecModel::from(vec![LigneRangee {
+            id: id.into(),
+            nom: id.into(),
+            avertissement: "Ses versions seront perdues.".into(),
+            ..Default::default()
+        }]))
+    };
+    profils.set_liste(ModelRc::new(VecModel::from(vec![LigneProfil {
+        id: "un".into(),
+        nom: "un".into(),
+        ..Default::default()
+    }])));
+    profils.set_choisi("un".into());
+    profils.set_archives(range("deux"));
+    profils.set_corbeille(range("trois"));
+    Appli::get(&f).set_ecran(Ecran::Profils);
+
+    clique(&f, "Archiver");
+    clique(&f, "Mettre à la corbeille");
+    clique(&f, "Remettre dans mes profils");
+    assert!(!montre(&f, "Ses versions seront perdues."));
+    clique(&f, "Effacer maintenant…");
+    assert!(montre(&f, "Ses versions seront perdues."));
+    assert_eq!(gestes.borrow().len(), 3, "rien d'effacé sans confirmation");
+    clique(&f, "Effacer pour de bon");
+
+    Appli::get(&f).set_annonce("« trois » est dans la corbeille.".into());
+    Appli::get(&f).set_annonce_annuler("trois".into());
+    clique(&f, "Annuler");
+    assert_eq!(
+        *gestes.borrow(),
+        [
+            "archiver un",
+            "jeter deux",
+            "ressortir deux",
+            "effacer trois",
+            "ressortir trois"
+        ]
+    );
 }

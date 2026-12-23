@@ -8,6 +8,8 @@ export enum EtatControle { ok, attention, erreur, en-cours }
 export struct LigneJournal { titre: string, cote: int, detail: string }
 export struct LigneZone { nom: string, plage: string, gain-db: float, change: bool, confiance: int, detail: string }
 export struct LigneProfil { id: string, nom: string, actif: bool, versions: int, date: string, resume: string, courbe: string }
+// Un profil archivé, ou dans la corbeille (avec ce qu’on perd en l’effaçant).
+export struct LigneRangee { id: string, nom: string, detail: string, avertissement: string }
 export struct LigneVersion { numero: int, date: string, origine: string, active: bool, courbe: string }
 export struct LigneControle { titre: string, detail: string, etat: EtatControle, action: string }
 export struct LigneRaccourci { touches: string, action: string, conflit: bool }
@@ -35,6 +37,7 @@ export global Appli {
     in property <bool> taille-libre: false;      // captures d'écran et tests : la fenêtre prend la taille demandée
     in property <string> annonce: "";            // message court affiché en bas (confirmation, erreur)
     in property <bool> annonce-erreur: false;
+    in property <string> annonce-annuler: "";    // le profil que « Annuler » fait ressortir, ou vide
     callback aller(Ecran);
     callback deplacer-fenetre();
     callback reduire();
@@ -142,6 +145,12 @@ export global Profils {
     callback importer();
     callback exporter(string, string);
     callback tester(string);
+    in property <[LigneRangee]> archives;
+    in property <[LigneRangee]> corbeille;
+    callback archiver(string);
+    callback jeter(string);                      // des archives à la corbeille, pour 30 jours
+    callback ressortir(string);                  // un cran en arrière : corbeille, archives, liste
+    callback effacer(string);                    // pour de bon, jamais sans confirmation
     callback comparer-version(string, int);      // compare à l'aveugle cette version à la version active (ticket 27)
 }
 
