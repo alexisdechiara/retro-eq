@@ -364,8 +364,8 @@ msgstr "B"
 msgid "Annuler"
 msgstr "Undo"
 
-msgid "Maintiens F6 ou F8 pour réécouter A ou B avant de répondre."
-msgstr "Hold F6 or F8 to listen to A or B again before answering."
+msgid "Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."
+msgstr "Click a cassette, or hold F6 or F8, to listen to A or B whenever you like. Automatic switching then stops for this duel."
 
 msgid "Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre."
 msgstr "Shortcuts with no effect during this test: {}. Another app is holding them: close it, or answer from this window."
@@ -1156,3 +1156,36 @@ msgstr "Your PC has its original sound. Your profiles are kept: enable Retro EQ 
 # ui/ecrans/accueil.slint
 msgid "Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio."
 msgstr "Equalizer not enabled: Retro EQ writes nothing to your audio configuration."
+
+msgid "Duel {} sur {}. Le test continue pendant que tu es ici."
+msgstr "Duel {} of {}. The test keeps running while you are here."
+
+msgid "Duel {} sur {}. Ta référence est remise ; ce duel sera rejoué depuis le début."
+msgstr "Duel {} of {}. Your reference is back; this duel will be replayed from the start."
+
+msgid "Déjà un avis ? Réponds sans attendre la fin."
+msgstr "Already sure? Answer without waiting for the end."
+
+msgid "Pour changer de cassette, termine ou arrête d’abord ce test."
+msgstr "To change cassette, finish or stop this test first."
+
+msgid "Prends ton temps : passe de A à B autant que tu veux, puis réponds."
+msgstr "Take your time: switch between A and B as much as you like, then answer."
+
+msgid "Revenir au test"
+msgstr "Back to the test"
+
+msgid "Test en cours"
+msgstr "Test running"
+
+msgid "ÉCOUTER"
+msgstr "LISTEN"
+
+msgid "Écoute les deux versions pour pouvoir répondre."
+msgstr "Listen to both versions before answering."
+
+msgid "Écouter la version A"
+msgstr "Listen to version A"
+
+msgid "Écouter la version B"
+msgstr "Listen to version B"

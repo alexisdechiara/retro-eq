@@ -140,6 +140,6 @@ Styles relevés : fenêtre agrandie `0x17CA0000` (`WS_MAXIMIZE` oui, `WS_THICKFR
 | Déplacer par la barre | Réussi, au pixel près. |
 | Tirer en haut de l'écran | N'agrandit pas (6 essais), et laisse 44 px de la barre hors de l'écran. La version du 28/11 fait pareil (3 essais), contrairement au relevé du 28/11 : écart inexpliqué. |
 
-Les défauts 1, 2, 3 et 5 sont corrigés. Suite au dernier essai, la fenêtre lâchée trop haut redescend au bord de l'écran (`WM_EXITSIZEMOVE`, avec un test Windows) ; pas encore rejoué sur le PC. Agrandir par ce geste attend le choix d'Alexis.
+Les défauts 1, 2, 3 et 5 sont corrigés. Suite au dernier essai, la fenêtre lâchée trop haut redescend au bord de l'écran (`WM_EXITSIZEMOVE`, avec un test Windows) ; pas encore rejoué sur le PC. Choix d'Alexis : ce geste n'agrandit pas la fenêtre, il garde seulement la barre visible.
 
 Pas testé : second écran, ancrage à gauche et à droite.

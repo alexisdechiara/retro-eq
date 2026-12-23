@@ -210,7 +210,13 @@ struct TestEnCours {
     /// L'autre version du même profil, quand le test « profil contre profil » compare deux
     /// versions d'un profil (ticket 27).
     autre_version: Option<u32>,
+    /// Ce que la dernière réponse a donné (« A noté »), et quand : affiché un court
+    /// instant à la place du compte à rebours (ticket 34).
+    retour: Option<(String, u64)>,
 }
+
+/// Durée d'affichage de « A noté » après une réponse.
+const DUREE_RETOUR_MS: u64 = 2_500;
 
 /// Le résultat du dernier test fini, avec de quoi l'activer ou revenir en arrière.
 struct DernierResultat {
@@ -496,6 +502,7 @@ impl Controleur {
             deroulement,
             journal: Some(self.depot.ouvrir_journal(test_id)?),
             essai: false,
+            retour: None,
             test_id: test_id.to_string(),
             profil_id: profil_id.clone(),
             reference,
@@ -1427,9 +1434,12 @@ impl Controleur {
         )
     }
 
-    /// Maintenir F6 ou F8 fait-il réécouter ? Seulement une fois la question posée.
+    /// Maintenir F6 ou F8 fait-il écouter ce côté ? Pendant tout un duel (ticket 34).
     pub fn reecoute_possible(&self) -> bool {
-        self.etat_test() == Some(EtatTest::AttenteReponse)
+        matches!(
+            self.etat_test(),
+            Some(EtatTest::EnEcoute { .. } | EtatTest::AttenteReponse)
+        )
     }
 
     /// La mini-fenêtre doit-elle être visible ?
@@ -1570,6 +1580,7 @@ impl Controleur {
                 deroulement,
                 journal: Some(journal),
                 essai: false,
+                retour: None,
                 test_id,
                 profil_id,
                 reference,
@@ -1786,8 +1797,23 @@ impl Controleur {
         }
     }
 
+    /// Répond au duel en cours. Le duel suivant part aussitôt, parfois du même côté : sans
+    /// retour visible, on croit que le passage qui jouait a été rallongé (ticket 34). On dit
+    /// donc que la réponse est notée, ou pourquoi elle ne l'est pas.
     pub fn repondre(&mut self, reponse: Reponse, t: u64) {
+        let l = self.reglages.langue;
+        let retour = self.test.as_ref().and_then(|test| {
+            let vue = test.deroulement.vue(t);
+            match vue.etat {
+                _ if vue.reponse_possible => Some(textes::reponse_notee(reponse, l)),
+                EtatTest::EnEcoute { .. } => Some(textes::ecouter_les_deux(l).to_string()),
+                _ => None,
+            }
+        });
         self.envoyer(Evenement::Reponse(reponse), t);
+        if let (Some(test), Some(texte)) = (self.test.as_mut(), retour) {
+            test.retour = Some((texte, t));
+        }
     }
 
     pub fn mettre_en_pause(&mut self, t: u64) {
@@ -1814,7 +1840,7 @@ impl Controleur {
         self.envoyer(Evenement::Annuler, t);
     }
 
-    /// Touche de réécoute enfoncée ou relâchée (F6 ou F8 maintenue).
+    /// Écoute d'un côté choisi : platine cliquée, ou F6 / F8 maintenue puis relâchée.
     pub fn reecouter(&mut self, cote: Cote, appuye: bool, t: u64) {
         self.envoyer(Evenement::Reecouter { cote, appuye }, t);
     }
@@ -2136,6 +2162,22 @@ impl Controleur {
                 },
             touches_mortes: self.touches_mortes_affichees(),
             essai: test.essai,
+            reponse_possible: vue.reponse_possible,
+            retour: test
+                .retour
+                .as_ref()
+                .filter(|(_, depuis)| t.saturating_sub(*depuis) < DUREE_RETOUR_MS)
+                .map(|(texte, _)| texte.clone())
+                .unwrap_or_default(),
+            mode: if test.essai {
+                ""
+            } else {
+                match test.mode {
+                    Mode::DuelsEnJeu { .. } => "duels-en-jeu",
+                    Mode::UneSeuleZone { .. } => "une-zone",
+                    Mode::ProfilContreProfil { .. } => "profil-contre-profil",
+                }
+            },
         }
     }
 

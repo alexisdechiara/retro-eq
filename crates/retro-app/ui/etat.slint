@@ -73,6 +73,9 @@ export global Test {
     in property <bool> pause-conseillee: false;
     in property <bool> pause-sans-reponse: false; // la pause vient d'un délai de réponse dépassé
     in property <bool> essai: false;              // le test en cours est le duel d'essai du premier lancement (ticket 25)
+    in property <bool> reponse-possible: true;   // faux tant que les deux côtés n'ont pas été entendus (ticket 34)
+    in property <string> retour: "";             // « A : réponse notée », juste après une réponse
+    in property <string> mode-en-cours: "";      // identifiant du mode du test en cours, vide pour le duel d'essai
     in property <string> touches-mortes: "";     // touches de réponse prises par une autre appli pendant ce test, « F8, F10 » (ticket 30)
     callback demarrer();
     callback pause();
@@ -81,6 +84,7 @@ export global Test {
     callback recommencer();
     callback arreter();
     callback repondre(int);                      // 1 A, 0 Pareil, 2 B
+    callback ecouter(int);                       // faire jouer 1 A ou 2 B, autant de fois qu'on veut
     callback plus-tard();
     callback annuler-reponse();
 }

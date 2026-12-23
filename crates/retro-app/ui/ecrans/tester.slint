@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, LigneMode } from "../etat.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Touche } from "../composants.slint";
+import { Test, Appli, Ecran, EtatTest, LigneMode } from "../etat.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Touche, Segments } from "../composants.slint";
 
 // Une bobine de cassette : couronne claire, moyeu sombre.
 component Bobine inherits Rectangle {
@@ -203,6 +203,17 @@ export component Tester inherits VerticalLayout {
     alignment: start;
     spacing: 0px;
 
+    // Un test commencé reste dans le lecteur tant qu'il n'est ni fini ni arrêté (ticket 34).
+    property <bool> en-cours: Appli.test-en-cours;
+    property <bool> en-pause: Test.etat == EtatTest.pause || Test.etat == EtatTest.pause-appel;
+    property <string> chargee: en-cours && Test.mode-en-cours != "" ? Test.mode-en-cours : Test.mode-choisi;
+
+    function revenir-au-test() {
+        // Pendant un appel, le test repart tout seul à la fin : on montre seulement l'écran.
+        if (Test.etat == EtatTest.pause) { Test.reprendre(); }
+        Appli.aller(Test.essai ? Ecran.essai : Ecran.duels);
+    }
+
     pure function teinte(id: string) -> color {
         return id == "duels-en-jeu" ? Theme.a
             : id == "parcours" ? Theme.ambre
@@ -222,6 +233,7 @@ export component Tester inherits VerticalLayout {
 
     // Le lecteur : la cassette chargée, ses chiffres, le bouton Lancer.
     Carte {
+        choisie: en-cours;
         remplissage: 28px;
         HorizontalLayout {
             spacing: 36px;
@@ -235,7 +247,7 @@ export component Tester inherits VerticalLayout {
                 border-width: 1px;
                 border-color: Theme.trait;
                 for m in Test.modes: Cassette {
-                    visible: m.id == Test.mode-choisi;
+                    visible: m.id == root.chargee;
                     x: 15px;
                     y: 24px;
                     width: 380px;
@@ -250,17 +262,46 @@ export component Tester inherits VerticalLayout {
             VerticalLayout {
                 alignment: center;
                 if Test.modes.length == 0: Paragraphe { text: @tr("Aucun test n’est disponible pour le moment."); }
+                if en-cours: VerticalLayout {
+                    spacing: 14px;
+                    HorizontalLayout {
+                        alignment: start;
+                        Pastille { texte: en-pause ? @tr("Test en pause") : @tr("Test en cours"); couleur: Theme.ambre; encre: Theme.sur-ambre; taille: 14px; }
+                    }
+                    if Test.essai: Titre { contenu: @tr("Un duel pour t’entraîner"); }
+                    if !Test.essai: VerticalLayout {
+                        // Sans espacement : les modes absents ne doivent pas laisser de vide.
+                        spacing: 0px;
+                        for m in Test.modes: VerticalLayout {
+                            if m.id == root.chargee: Titre { contenu: m.nom; }
+                        }
+                    }
+                    Segments { total: Test.total; faits: max(0, Test.duel - 1); en-cours: true; avancement: 1; }
+                    Paragraphe { text: en-pause ? @tr("Duel {} sur {}. Ta référence est remise ; ce duel sera rejoué depuis le début.", Test.duel, Test.total) : @tr("Duel {} sur {}. Le test continue pendant que tu es ici.", Test.duel, Test.total); }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 14px;
+                        Bouton { texte: en-pause ? @tr("Reprendre le test") : @tr("Revenir au test"); prefixe: "▶"; genre: GenreBouton.principal; active => { root.revenir-au-test(); } }
+                        if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 0;
+                            Bouton { texte: @tr("Arrêter le test…"); genre: GenreBouton.lien; active => { Test.arreter(); } }
+                        }
+                    }
+                    Paragraphe { text: @tr("Pour changer de cassette, termine ou arrête d’abord ce test."); }
+                }
                 for m in Test.modes: VerticalLayout {
                     spacing: 14px;
-                    if m.id == Test.mode-choisi: HorizontalLayout {
+                    if !en-cours && m.id == root.chargee: HorizontalLayout {
                         alignment: start;
                         spacing: 10px;
                         Pastille { texte: m.groupe; taille: 14px; }
                         Pastille { texte: @tr("Face A et B tirées au hasard"); taille: 14px; }
                     }
-                    if m.id == Test.mode-choisi: Titre { contenu: m.nom; }
-                    if m.id == Test.mode-choisi: Paragraphe { text: m.description; }
-                    if m.id == Test.mode-choisi: HorizontalLayout {
+                    if !en-cours && m.id == root.chargee: Titre { contenu: m.nom; }
+                    if !en-cours && m.id == root.chargee: Paragraphe { text: m.description; }
+                    if !en-cours && m.id == root.chargee: HorizontalLayout {
                         spacing: 32px;
                         alignment: start;
                         for stat in [{ lib: @tr("Duels"), val: m.duels }, { lib: @tr("Durée"), val: m.duree }, { lib: @tr("Son"), val: m.source }]: VerticalLayout {
@@ -270,7 +311,7 @@ export component Tester inherits VerticalLayout {
                             Chiffres { text: stat.val; font-size: 22px; wrap: word-wrap; }
                         }
                     }
-                    if m.id == Test.mode-choisi: HorizontalLayout {
+                    if !en-cours && m.id == root.chargee: HorizontalLayout {
                         alignment: start;
                         Bouton {
                             texte: @tr("Lancer");
@@ -280,7 +321,7 @@ export component Tester inherits VerticalLayout {
                             active => { Appli.aller(Ecran.nouveau-test); }
                         }
                     }
-                    if m.id == Test.mode-choisi: HorizontalLayout {
+                    if !en-cours && m.id == root.chargee: HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         Text { text: @tr("Ou lance-le de n’importe où :"); font-family: Theme.courant; font-size: 14px; color: Theme.discret; vertical-alignment: center; }
@@ -315,8 +356,8 @@ export component Tester inherits VerticalLayout {
                     source: m.source;
                     resume: m.duels == "—" ? m.duree : @tr("{} duels · {}", m.duels, m.duree);
                     disponible: m.disponible;
-                    choisie: m.id == Test.mode-choisi;
-                    choisir => { Test.mode-choisi = m.id; }
+                    choisie: m.id == root.chargee;
+                    choisir => { if (!en-cours) { Test.mode-choisi = m.id; } }
                 }
             }
         }

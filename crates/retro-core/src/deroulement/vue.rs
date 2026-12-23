@@ -15,7 +15,8 @@ pub enum EtatTest {
         duel: u32,
         passage: u32,
     },
-    /// Les 6 passages sont finis, on attend A, Pareil ou B. Un des deux côtés reste en
+    /// On attend A, Pareil ou B : les 6 passages sont finis, ou l'utilisateur a pris la main
+    /// et passe lui-même d'un côté à l'autre. Un des deux côtés reste en
     /// place (le dernier entendu ou réécouté), jamais la référence.
     AttenteReponse,
     EnPause {
@@ -70,6 +71,8 @@ pub struct VueTest {
     pub ms_avant_bascule: Option<u64>,
     /// Pendant la question : temps restant pour répondre avant la pause automatique.
     pub ms_avant_pause_sans_reponse: Option<u64>,
+    /// Une réponse serait acceptée maintenant (les deux côtés ont été entendus).
+    pub reponse_possible: bool,
     /// Le duel en cours est le duel de vérification (référence contre nouvelle version).
     pub est_verification: bool,
     /// Une pause a déjà été conseillée pendant ce test.
@@ -102,7 +105,7 @@ impl Deroulement {
         // Nombre de passages entièrement joués dans le duel en cours.
         let passages_finis = match self.phase {
             Phase::Ecoute { passage, .. } => passage,
-            Phase::Attente { .. } => usize::MAX,
+            Phase::Attente { passages_finis, .. } => passages_finis,
             // En pause, le duel sera rejoué en entier.
             _ => 0,
         };
@@ -165,6 +168,7 @@ impl Deroulement {
                 ),
                 _ => None,
             },
+            reponse_possible: self.reponse_possible(),
             est_verification: en_jeu && duel.is_some_and(|d| d.sujet == Sujet::Verification),
             pause_conseillee: self.pause_conseillee,
             historique,

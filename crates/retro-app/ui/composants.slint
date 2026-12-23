@@ -524,11 +524,17 @@ export component Platine inherits Rectangle {
     in property <int> passages: 0;
     in property <float> avancement: 0;
     in property <bool> compact: false;
+    in property <bool> cliquable: false;         // pendant un duel : un clic fait jouer ce côté
+    callback ecouter();
     property <color> couleur: est-a ? Theme.a : Theme.b;
-    background: Theme.surface;
+    accessible-role: button;
+    accessible-label: est-a ? @tr("Écouter la version A") : @tr("Écouter la version B");
+    accessible-enabled: cliquable;
+    accessible-action-default => { if (cliquable) { root.ecouter(); } }
+    background: cliquable && zone.has-hover ? Theme.doux : Theme.surface;
     border-radius: Theme.rayon-carte;
     border-width: 1.5px;
-    border-color: lecture ? couleur : Theme.trait;
+    border-color: lecture || (cliquable && zone.has-hover) ? couleur : Theme.trait;
     drop-shadow-blur: Theme.ombre-carte-flou;
     drop-shadow-offset-y: Theme.ombre-carte-decalage;
     drop-shadow-color: Theme.ombre-carte;
@@ -560,7 +566,7 @@ export component Platine inherits Rectangle {
                 }
                 etat := Text {
                     x: 26px;
-                    text: lecture ? @tr("LECTURE") : @tr("PAUSE");
+                    text: lecture ? @tr("LECTURE") : cliquable ? @tr("ÉCOUTER") : @tr("PAUSE");
                     font-family: Theme.courant;
                     font-weight: 600;
                     font-size: 12px;
@@ -603,6 +609,23 @@ export component Platine inherits Rectangle {
                 font-size: 13px;
                 color: Theme.discret;
             }
+        }
+    }
+    Anneau { visible-anneau: portee.has-focus && portee.au-clavier; }
+    zone := TouchArea {
+        enabled: cliquable;
+        mouse-cursor: cliquable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { portee.focus(); root.ecouter(); }
+    }
+    // `focus-on-click: false` : voir le commentaire de `Bouton`.
+    portee := FocusScope {
+        property <bool> au-clavier;
+        focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+        focus-on-click: false;
+        enabled: cliquable;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.ecouter(); return accept; }
+            return reject;
         }
     }
 }

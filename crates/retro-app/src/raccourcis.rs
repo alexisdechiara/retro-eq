@@ -126,9 +126,8 @@ struct Appui {
 
 /// Transforme « enfoncée / relâchée » en actions.
 ///
-/// Pour F6 et F8 : si la question est posée (`reecoute_possible`), on attend de savoir si
-/// l'appui est court (réponse, au relâchement) ou maintenu (réécoute, dès 350 ms). Sinon,
-/// pendant les passages, la réponse part dès l'appui : aucune raison d'attendre.
+/// Pour F6 et F8, pendant un duel (`reecoute_possible`), on attend de savoir si l'appui est
+/// court (réponse, au relâchement) ou maintenu (écoute de ce côté, dès 350 ms).
 #[derive(Debug, Default)]
 pub struct Appuis {
     enfoncees: HashMap<Touche, Appui>,

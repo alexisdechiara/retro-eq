@@ -511,3 +511,68 @@ fn un_clic_sur_un_resultat_autoeq_le_choisit_au_premier_clic() {
     relache(&f, position);
     assert_eq!(*choisis.borrow(), vec![1], "un seul clic choisit la ligne");
 }
+
+// ---- Choisir et écouter à la souris, revenir à un test (ticket 34) ----
+
+fn en_duel(f: &FenetrePrincipale, etat: crate::EtatTest) {
+    f.window().set_size(slint::LogicalSize::new(1280., 2400.));
+    Appli::get(f).set_test_en_cours(true);
+    Test::get(f).set_etat(etat);
+    Test::get(f).set_cote_actif(1);
+    Appli::get(f).set_ecran(Ecran::Duels);
+}
+
+#[test]
+fn pendant_l_ecoute_un_clic_sur_une_cassette_la_fait_jouer() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    let ecoutes = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let e = ecoutes.clone();
+    Test::get(&f).on_ecouter(move |cote| e.borrow_mut().push(cote));
+    clique(&f, "Écouter la version B");
+    Test::get(&f).set_etat(crate::EtatTest::AttenteReponse);
+    clique(&f, "Écouter la version A");
+    assert_eq!(*ecoutes.borrow(), vec![2, 1]);
+    // En pause, la cassette ne répond plus.
+    Test::get(&f).set_etat(crate::EtatTest::Pause);
+    clique(&f, "Écouter la version B");
+    assert_eq!(ecoutes.borrow().len(), 2);
+}
+
+#[test]
+fn on_repond_a_la_souris_sans_attendre_la_question() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    let reponses = Rc::new(std::cell::RefCell::new(Vec::<i32>::new()));
+    let r = reponses.clone();
+    Test::get(&f).on_repondre(move |choix| r.borrow_mut().push(choix));
+    // Un seul côté entendu : les boutons sont là, mais inactifs.
+    Test::get(&f).set_reponse_possible(false);
+    clique(&f, "Version A");
+    assert!(reponses.borrow().is_empty());
+    Test::get(&f).set_reponse_possible(true);
+    clique(&f, "Version A");
+    clique(&f, "Pareil");
+    clique(&f, "Version B");
+    assert_eq!(*reponses.borrow(), vec![1, 0, 2]);
+}
+
+#[test]
+fn la_grande_carte_de_tester_ramene_au_test_quitte() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Pause);
+    let reprises = Rc::new(Cell::new(0));
+    let r = reprises.clone();
+    Test::get(&f).on_reprendre(move || r.set(r.get() + 1));
+    clique(&f, "Tester");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Tester);
+    clique(&f, "Reprendre le test");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Duels);
+    assert_eq!(reprises.get(), 1, "le test en pause repart");
+    // Un test qui tourne encore : on y revient sans rien relancer.
+    Test::get(&f).set_etat(crate::EtatTest::Ecoute);
+    clique(&f, "Tester");
+    clique(&f, "Revenir au test");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Duels);
+    assert_eq!(reprises.get(), 1);
+}

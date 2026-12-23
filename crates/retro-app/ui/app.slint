@@ -318,8 +318,8 @@ export component MiniFenetre inherits Window {
                 Text { text: Test.essai ? @tr("DUEL D’ESSAI") : @tr("DUEL {} / {}", Test.duel, Test.total); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.texte; vertical-alignment: center; }
                 Rectangle { }
                 Text {
-                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.compte-a-rebours;
-                    font-family: Test.etat == EtatTest.ecoute ? Theme.chiffres : Theme.courant;
+                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Test.compte-a-rebours;
+                    font-family: Test.etat == EtatTest.ecoute && Test.retour == "" ? Theme.chiffres : Theme.courant;
                     font-weight: 600;
                     font-size: 16px;
                     color: Test.etat == EtatTest.attente-reponse ? Theme.ambre : Theme.discret;

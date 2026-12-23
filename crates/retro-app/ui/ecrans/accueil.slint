@@ -64,7 +64,7 @@ export component Accueil inherits VerticalLayout {
         HorizontalLayout {
             spacing: 14px;
             alignment: start;
-            if Appli.test-en-cours: Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Ecran.duels); } }
+            if Appli.test-en-cours: Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Ecran.duels); } }
             Bouton {
                 texte: @tr("Lancer un test");
                 prefixe: Appli.test-en-cours ? "" : "▶";

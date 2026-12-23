@@ -161,11 +161,14 @@ enum Phase {
         passage: usize,
         debut_ms: u64,
     },
-    /// La question est posée. `applique` est le côté en place ; `depuis_ms` le début du
-    /// délai de réponse (relancé par chaque réécoute).
+    /// La question est posée : les passages sont finis, ou l'utilisateur a pris la main en
+    /// choisissant lui-même le côté à écouter. `applique` est le côté en place ;
+    /// `depuis_ms` le début du délai de réponse (relancé par chaque réécoute) ;
+    /// `passages_finis` le nombre de passages joués jusqu'au bout.
     Attente {
         applique: Cote,
         depuis_ms: u64,
+        passages_finis: usize,
     },
     /// À la reprise, le duel courant repart toujours de son premier passage.
     Pause {
@@ -333,6 +336,25 @@ impl Deroulement {
     /// Vrai pendant l'écoute ou l'attente de la réponse : un duel est « sur la table ».
     fn en_duel(&self) -> bool {
         matches!(self.phase, Phase::Ecoute { .. } | Phase::Attente { .. })
+    }
+
+    /// Peut-on répondre maintenant ? Pendant un duel, dès que les deux côtés ont été
+    /// entendus : avant, il n'y a rien à comparer, et l'appui était en général une demande
+    /// d'écoute (« je veux A ») comptée par erreur comme un avis (ticket 34).
+    pub(super) fn reponse_possible(&self) -> bool {
+        let Some(duel) = self.duel_courant() else {
+            return false;
+        };
+        match self.phase {
+            Phase::Ecoute { passage, .. } => {
+                let entendus = duel.ordre_passages.iter().take(passage + 1);
+                let premier = duel.ordre_passages.first();
+                entendus.into_iter().any(|c| Some(c) != premier)
+            }
+            // On y arrive après tous les passages, ou en demandant l'autre côté.
+            Phase::Attente { .. } => true,
+            _ => false,
+        }
     }
 
     fn en_attente(&self) -> bool {
@@ -570,13 +592,11 @@ impl Deroulement {
     /// Les passages sont finis : la question est posée, et le dernier côté entendu reste
     /// en place. Remettre la référence ici dirait si ce dernier côté était la variante.
     fn attendre_reponse(&mut self, t: u64, effets: &mut Vec<Effet>) {
-        let dernier = self
-            .duel_courant()
-            .and_then(|d| d.ordre_passages.last().copied())
-            .unwrap_or(Cote::A);
+        let ordre = self.duel_courant().map(|d| d.ordre_passages);
         self.phase = Phase::Attente {
-            applique: dernier,
+            applique: ordre.and_then(|o| o.last().copied()).unwrap_or(Cote::A),
             depuis_ms: t,
+            passages_finis: ordre.map_or(0, |o| o.len()),
         };
         effets.push(Effet::DemanderReponse);
     }
@@ -715,7 +735,7 @@ impl Deroulement {
     }
 
     fn repondre(&mut self, reponse: Reponse, t: u64, effets: &mut Vec<Effet>) {
-        if !self.en_duel() || self.duel_courant().is_none() {
+        if !self.reponse_possible() {
             return;
         }
         // La réponse d'abord : elle doit être sur le disque avant toute autre conséquence.
@@ -870,27 +890,54 @@ impl Deroulement {
         self.demarrer_duel(t, effets);
     }
 
+    /// Fait entendre un côté choisi par l'utilisateur (platine cliquée, F6 ou F8 maintenue).
+    ///
+    /// Pendant l'écoute, demander l'autre côté donne la main à l'utilisateur : la bascule
+    /// automatique s'arrête pour ce duel et la question est posée, il passe de A à B autant
+    /// qu'il veut puis répond. Demander le côté qui joue déjà ne change rien : le passage
+    /// n'est ni relancé ni allongé (ticket 34). On reste à l'aveugle, puisque la référence
+    /// n'est jamais remise.
     fn reecouter(&mut self, cote: Cote, appuye: bool, t: u64, effets: &mut Vec<Effet>) {
-        let Phase::Attente { applique, .. } = self.phase else {
-            return;
-        };
-        let Some(duel) = self.duel_courant() else {
-            return;
-        };
         if !appuye {
             return; // au relâchement, le côté reste : on ne repasse pas par la référence
         }
+        let Some(duel) = self.duel_courant() else {
+            return;
+        };
+        let (en_place, passages_finis) = match self.phase {
+            Phase::Ecoute { passage, .. } => {
+                let Some(&en_place) = duel.ordre_passages.get(passage) else {
+                    return;
+                };
+                if en_place == cote {
+                    return;
+                }
+                self.fermer_passage(t);
+                (en_place, passage)
+            }
+            Phase::Attente {
+                applique,
+                passages_finis,
+                ..
+            } => (applique, passages_finis),
+            _ => return,
+        };
+        let deja_posee = self.en_attente();
         // Chaque appui relance le délai de réponse.
         self.phase = Phase::Attente {
             applique: cote,
             depuis_ms: t,
+            passages_finis,
         };
-        if applique != cote {
+        if en_place != cote {
             let courbe = self.courbe_du_cote(&duel, cote);
             effets.push(Effet::Appliquer {
                 cote: Some(cote),
                 courbe,
             });
+        }
+        if !deja_posee {
+            effets.push(Effet::DemanderReponse);
         }
     }
 

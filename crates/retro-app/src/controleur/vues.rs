@@ -115,6 +115,12 @@ pub struct VueDuels {
     pub touches_mortes: String,
     /// Le test en cours est le duel d'essai du premier lancement (ticket 25).
     pub essai: bool,
+    /// Une réponse serait acceptée maintenant : les deux côtés ont été entendus (ticket 34).
+    pub reponse_possible: bool,
+    /// Ce que la dernière réponse a donné, juste après l'avoir donnée ; vide sinon.
+    pub retour: String,
+    /// Identifiant du mode du test en cours (« duels-en-jeu »…), vide pour l'essai.
+    pub mode: &'static str,
 }
 
 impl Default for VueDuels {
@@ -135,6 +141,9 @@ impl Default for VueDuels {
             pause_sans_reponse: false,
             touches_mortes: String::new(),
             essai: false,
+            reponse_possible: false,
+            retour: String::new(),
+            mode: "",
         }
     }
 }
