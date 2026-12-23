@@ -24,11 +24,8 @@ export global Theme {
     out property <color> fond-erreur: #3B211C;
     out property <color> selection: #3A3F47;
     out property <color> ombre-bouton: #8F8676;
-    // Ombre des cartes : discrète (allégée à la demande d'Alexis le 25/11/2026 ; avant :
-    // flou 30 px, décalage 18 px, noir à 69 %).
-    out property <length> ombre-carte-flou: 14px;
-    out property <length> ombre-carte-decalage: 6px;
-    out property <color> ombre-carte: #00000059;
+    // Les cartes n'ont ni bord ni ombre : leur fond suffit à les détacher (ADR-0016).
+    // Un bord ne revient que pour dire quelque chose : choisi (ambre) ou en alerte (rouge).
     out property <color> fermer: #C42B1C;
 
     out property <string> titres: "Antonio";
@@ -37,7 +34,7 @@ export global Theme {
     out property <string> logo: "Anton";
 
     out property <length> marge: 48px;
-    out property <length> rayon-carte: 24px;
+    out property <length> rayon-carte: 18px;
     out property <length> cible: 46px;
     out property <duration> rapide: 120ms;
 }

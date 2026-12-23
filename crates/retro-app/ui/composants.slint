@@ -32,30 +32,28 @@ export component Titre inherits Text {
     text: contenu.to-uppercase();
     font-family: Theme.titres;
     font-weight: 700;
-    font-size: 52px;
-    letter-spacing: 1px;
+    font-size: 40px;
+    letter-spacing: 0.5px;
     color: Theme.texte;
     wrap: word-wrap;
 }
 
 export component TitreSection inherits Text {
     in property <string> contenu;
-    text: contenu.to-uppercase();
+    text: contenu;
     font-family: Theme.courant;
-    font-weight: 600;
-    font-size: 20px;
-    letter-spacing: 2px;
+    font-weight: 700;
+    font-size: 19px;
     color: Theme.texte;
     wrap: word-wrap;
 }
 
 export component Etiquette inherits Text {
     in property <string> contenu;
-    text: contenu.to-uppercase();
+    text: contenu;
     font-family: Theme.courant;
     font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 1.5px;
+    font-size: 14px;
     color: Theme.discret;
 }
 
@@ -158,9 +156,9 @@ export component Bouton {
     fond := Rectangle {
         y: genre == GenreBouton.principal && zone.pressed ? 3px : 0px;
         border-radius: self.height / 2;
-        background: genre == GenreBouton.principal ? Theme.texte : genre == GenreBouton.choisi ? Theme.selection : genre == GenreBouton.lien ? transparent : zone.has-hover ? Theme.doux : Theme.fond;
-        border-width: genre == GenreBouton.lien ? 0px : 1.5px;
-        border-color: genre == GenreBouton.principal ? white : genre == GenreBouton.choisi ? Theme.ambre : Theme.trait;
+        background: genre == GenreBouton.principal ? Theme.texte : genre == GenreBouton.choisi ? Theme.selection : genre == GenreBouton.lien ? transparent : zone.has-hover ? Theme.selection : Theme.doux;
+        border-width: genre == GenreBouton.choisi ? 1.5px : 0px;
+        border-color: Theme.ambre;
         opacity: actif ? 1 : 0.45;
         animate y { duration: 60ms; }
         HorizontalLayout {
@@ -173,12 +171,11 @@ export component Bouton {
                 Signe { code: prefixe; couleur: libelle.color; taille: 14px; }
             }
             libelle := Text {
-                text: genre == GenreBouton.principal ? texte.to-uppercase() : texte;
+                text: texte;
                 vertical-alignment: center;
                 font-family: Theme.courant;
-                font-weight: 700;
+                font-weight: genre == GenreBouton.principal ? 700 : 600;
                 font-size: 15px;
-                letter-spacing: genre == GenreBouton.principal ? 2px : 0px;
                 color: genre == GenreBouton.principal ? Theme.fond : genre == GenreBouton.lien ? Theme.ambre : Theme.texte;
             }
         }
@@ -186,8 +183,8 @@ export component Bouton {
             x: 6px;
             y: parent.height / 2 + 11px;
             width: parent.width - 12px;
-            height: 1.5px;
-            background: Theme.ambre;
+            height: 1px;
+            background: Theme.ambre.with-alpha(zone.has-hover ? 1 : 0.4);
         }
     }
     Anneau { visible-anneau: (portee.has-focus && portee.au-clavier); }
@@ -222,11 +219,8 @@ export component Carte inherits Rectangle {
     in property <length> remplissage: 24px;
     background: alerte ? Theme.fond-erreur : Theme.surface;
     border-radius: Theme.rayon-carte;
-    border-width: 1.5px;
-    border-color: alerte ? Theme.erreur : choisie ? Theme.ambre : Theme.trait;
-    drop-shadow-blur: Theme.ombre-carte-flou;
-    drop-shadow-offset-y: Theme.ombre-carte-decalage;
-    drop-shadow-color: Theme.ombre-carte;
+    border-width: alerte || choisie ? 1.5px : 0px;
+    border-color: alerte ? Theme.erreur : Theme.ambre;
     VerticalLayout {
         padding: remplissage;
         spacing: 16px;
@@ -305,33 +299,24 @@ export component Pastille inherits Rectangle {
     }
 }
 
-// Une touche de clavier en relief : F6, Ctrl, Entrée.
+// Une touche de clavier : F6, Ctrl, Entrée. Un simple contour : seul le bouton principal
+// d'un écran garde du relief, pour qu'on ne voie que lui.
 export component Touche inherits Rectangle {
     in property <string> texte;
-    height: 30px;
-    min-width: max(38px, contenu.preferred-width + 18px);
+    height: 28px;
+    min-width: max(36px, contenu.preferred-width + 18px);
     horizontal-stretch: 0;
-    Rectangle {
-        y: 3px;
-        border-radius: 6px;
-        background: Theme.ombre-bouton;
-    }
-    Rectangle {
-        height: parent.height - 3px;
-        y: 0px;
-        border-radius: 6px;
-        background: Theme.texte;
-        border-width: 1px;
-        border-color: white;
-        contenu := Text {
-            text: texte;
-            font-family: Theme.chiffres;
-            font-weight: 500;
-            font-size: 15px;
-            color: Theme.fond;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.discret.with-alpha(0.45);
+    contenu := Text {
+        text: texte;
+        font-family: Theme.chiffres;
+        font-weight: 500;
+        font-size: 14px;
+        color: Theme.texte;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 }
 
@@ -346,8 +331,6 @@ export component Confiance inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: 14px;
     background: niveau == 2 ? Theme.fond-ok : Theme.doux;
-    border-width: 1.5px;
-    border-color: niveau == 2 ? Theme.ok : niveau == 1 ? Theme.ambre : Theme.trait;
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 12px;
@@ -533,11 +516,8 @@ export component Platine inherits Rectangle {
     accessible-action-default => { if (cliquable) { root.ecouter(); } }
     background: cliquable && zone.has-hover ? Theme.doux : Theme.surface;
     border-radius: Theme.rayon-carte;
-    border-width: 1.5px;
-    border-color: lecture || (cliquable && zone.has-hover) ? couleur : Theme.trait;
-    drop-shadow-blur: Theme.ombre-carte-flou;
-    drop-shadow-offset-y: Theme.ombre-carte-decalage;
-    drop-shadow-color: Theme.ombre-carte;
+    border-width: lecture || (cliquable && zone.has-hover) ? 1.5px : 0px;
+    border-color: couleur;
     VerticalLayout {
         padding: compact ? 14px : 22px;
         spacing: compact ? 10px : 16px;
@@ -591,8 +571,7 @@ export component Platine inherits Rectangle {
             for i in 3: Rectangle {
                 height: compact ? 14px : 24px;
                 border-radius: 6px;
-                background: i < passages ? couleur : Theme.texte;
-                opacity: i < passages || (i == passages && lecture) ? 1 : 0.85;
+                background: i < passages ? couleur : Theme.doux;
                 if i == passages && lecture: Rectangle {
                     x: 0px;
                     width: parent.width * clamp(avancement, 0, 1);
