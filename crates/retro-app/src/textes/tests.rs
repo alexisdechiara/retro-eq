@@ -7,6 +7,12 @@ use std::path::PathBuf;
 const FR: Langue = Langue::Fr;
 const EN: Langue = Langue::En;
 
+/// Les duels puis la conclusion, comme l'écran Résultat les montre l'un sous l'autre.
+fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+    let conclusion = conclusion_de_zone(z, rien_retenu, l);
+    format!("{} · {conclusion}", duels_de_zone(z, l))
+}
+
 #[test]
 fn les_plages_de_zone_melangent_hz_et_khz_quand_il_faut() {
     assert_eq!(plage_zone(Zone::Graves, FR), "60–250 Hz");
@@ -428,9 +434,15 @@ fn chaque_langue_donne_des_phrases_non_vides_et_differentes() {
             ("profil par défaut", profil_par_defaut(l).to_string()),
             ("sortie", controle_sortie(Some("S"), l).titre),
             ("moteur", controle_moteur(0, false, None, l).detail),
-            ("raccourcis", controle_raccourcis(&[], true, l).detail),
+            (
+                "raccourcis",
+                controle_raccourcis(&Touches::default(), &[], true, l).detail,
+            ),
             ("bilan autotest", bilan_autotest(3, 2, 1, l)),
-            ("raccourci F10", raccourcis(l)[4].1.to_string()),
+            (
+                "raccourci annuler",
+                touches::action(Commande::Annuler, l).to_string(),
+            ),
             ("mode", modes(l)[0].description.to_string()),
             ("menu", menu_barre(l).0.to_string()),
         ]

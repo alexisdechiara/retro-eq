@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, EtatTest, Sons } from "../etat.slint";
+import { Test, Appli, Ecran, EtatTest, Clavier, Sons } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Touche, Segments, Platine, Separateur, Signe } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
 import { CarteSonDuel, BandeEtapes } from "sons.slint";
@@ -131,9 +131,9 @@ export component CentreDuel inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: 20px;
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: "F7"; couleur: Theme.texte; encre: Theme.fond; actif: Test.reponse-possible; choisit => { Test.repondre(0); } } }
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: Clavier.a; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: Clavier.pareil; couleur: Theme.texte; encre: Theme.fond; actif: Test.reponse-possible; choisit => { Test.repondre(0); } } }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: Clavier.b; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
     }
     Paragraphe {
         text: !Test.reponse-possible ? @tr("Écoute les deux versions pour pouvoir répondre.")
@@ -267,18 +267,18 @@ export component Duels inherits VerticalLayout {
             spacing: 22px;
             alignment: start;
             Etiquette { contenu: @tr("Répondre de n’importe où"); vertical-alignment: center; horizontal-stretch: 0; }
-            Raccourci { touche: "F6"; action: @tr("A"); }
-            Raccourci { touche: "F7"; action: @tr("Pareil"); }
-            Raccourci { touche: "F8"; action: @tr("B"); }
-            Raccourci { touche: "F9"; action: @tr("Plus tard"); }
-            Raccourci { touche: "F10"; action: @tr("Annuler"); }
+            Raccourci { touche: Clavier.a; action: @tr("A"); }
+            Raccourci { touche: Clavier.pareil; action: @tr("Pareil"); }
+            Raccourci { touche: Clavier.b; action: @tr("B"); }
+            Raccourci { touche: Clavier.plus-tard; action: @tr("Plus tard"); }
+            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
         }
         // Une touche refusée par le système ne répondra pas : on le dit là où on lit les touches.
         if Test.touches-mortes != "": Paragraphe {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
             color: Theme.erreur;
         }
-        Paragraphe { text: @tr("Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."); }
+        Paragraphe { text: @tr("Clique sur une cassette, ou maintiens {} ou {}, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel.", Clavier.a, Clavier.b); }
         HorizontalLayout {
             padding-top: 10px;
             spacing: 14px;

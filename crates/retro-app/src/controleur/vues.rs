@@ -28,7 +28,7 @@ impl EtatMoteurVue {
 #[derive(Debug, Clone, PartialEq)]
 pub struct VueAppli {
     pub profil_actif: String,
-    /// Faux quand l'égaliseur est coupé (Ctrl+Alt+0).
+    /// Faux quand l'égaliseur est coupé (Ctrl+Maj+0).
     pub egaliseur_actif: bool,
     pub etat_moteur: EtatMoteurVue,
     /// L'utilisateur a accepté que l'appli écrive dans la configuration audio.
@@ -47,6 +47,8 @@ pub struct VueEgaliseur {
     pub courbe: Courbe,
     pub filtres_supplementaires: usize,
     pub modifie: bool,
+    /// Le numéro que prendra la version créée par « Enregistrer ».
+    pub prochaine_version: u32,
     pub profil: String,
 }
 
@@ -60,6 +62,31 @@ pub struct VueProfil {
     pub date: String,
     pub resume: String,
     pub courbe: Courbe,
+}
+
+/// Les profils rangés : les archives et la corbeille (ADR-0014).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct VueRangement {
+    pub archives: Vec<VueArchive>,
+    pub corbeille: Vec<VueCorbeille>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VueArchive {
+    pub id: String,
+    pub nom: String,
+    /// « 2 versions · archivé le 18/12 »
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct VueCorbeille {
+    pub id: String,
+    pub nom: String,
+    /// « 1 version, aucun test. Effacé pour de bon le 22/01/2027. »
+    pub detail: String,
+    /// Ce qu'on perd, dit avant d'effacer.
+    pub avertissement: String,
 }
 
 /// Une version dans le détail d'un profil.
@@ -215,12 +242,16 @@ pub struct VueNouveauTest {
 /// Une zone du résultat.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VueZone {
+    pub zone: retro_core::Zone,
     pub nom: String,
     pub plage: String,
     pub gain_db: f64,
     pub change: bool,
     pub confiance: i32,
-    pub detail: String,
+    /// Ce qui a été répondu, sens par sens.
+    pub duels: String,
+    /// Ce qu'on en conclut.
+    pub conclusion: String,
 }
 
 /// Une appli du résultat.
@@ -278,6 +309,22 @@ pub struct VueGoutAppli {
     pub confiance: i32,
 }
 
+/// La carte « Ce que tes oreilles ont déjà dit » de l'accueil, pour le profil actif.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VueConnaissance {
+    /// Les sept zones dans l'ordre du spectre : nom, et confiance (−1 jamais testée,
+    /// 0 Indice, 1 Probable, 2 Sûr).
+    pub zones: Vec<(String, i32)>,
+    /// Au moins un test terminé a posé une question sur une zone.
+    pub deja_teste: bool,
+    /// « Il reste les aigus à tester ».
+    pub titre: String,
+    /// La zone proposée (rang dans le spectre), `None` quand tout est sûr.
+    pub prochaine: Option<usize>,
+    /// « Tester les aigus », vide sans zone proposée.
+    pub bouton: String,
+}
+
 /// La page Réglages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VueReglages {
@@ -327,4 +374,6 @@ impl VueMiseAJour {
 pub struct Annonce {
     pub texte: String,
     pub erreur: bool,
+    /// Le profil qu'« Annuler » fera ressortir (voir `rangement.rs`).
+    pub annuler: Option<String>,
 }

@@ -1,12 +1,13 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Profils, LigneProfil, AutoEq } from "../etat.slint";
+import { Appli, Ecran, Profils, LigneProfil, LigneRangee, AutoEq, Clavier } from "../etat.slint";
 import { PanneauAutoEq } from "autoeq.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, EcranCourbe, Confiance } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, EcranCourbe, Confiance, ChampTexte, Touche } from "../composants.slint";
 
 // Une cassette : un profil. Cliquable et activable au clavier.
 component Cassette inherits Rectangle {
     in property <LigneProfil> p;
     in property <bool> choisie;
+    in property <int> rang;                      // place dans la liste, à partir de 1 : le raccourci du même rang l'active
     callback choisit();
     min-height: 250px;
     background: choisie ? Theme.selection : Theme.surface;
@@ -39,6 +40,7 @@ component Cassette inherits Rectangle {
             alignment: start;
             if p.actif: Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
             if choisie: Pastille { texte: @tr("Ouvert"); couleur: Theme.doux; taille: 14px; }
+            if !p.actif && rang <= 4: Touche { texte: Clavier.profils + rang; }
         }
         Paragraphe { text: p.resume; font-size: 14px; }
         EcranCourbe { height: 54px; mini: true; courbe: p.courbe; }
@@ -61,12 +63,18 @@ component Cassette inherits Rectangle {
 
 component Detail inherits Carte {
     in property <LigneProfil> p;
+    property <bool> renomme: false;
+    property <string> nouveau-nom;
+    function valider-nom() {
+        Profils.renommer(p.id, root.nouveau-nom);
+        root.renomme = false;
+    }
     HorizontalLayout {
         spacing: 12px;
         TitreSection { contenu: @tr("Versions de « {} »", p.nom); vertical-alignment: center; }
         if p.actif: VerticalLayout { alignment: center; horizontal-stretch: 0; HorizontalLayout { alignment: end; Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; } } }
     }
-    Paragraphe { text: @tr("Rien n’est jamais supprimé : chaque test ajoute une version, et tu peux revenir à n’importe laquelle."); font-size: 15px; }
+    Paragraphe { text: @tr("Chaque test ajoute une version, et tu peux revenir à n’importe laquelle."); font-size: 15px; }
     if Profils.versions.length == 0: Paragraphe { text: @tr("Ce profil n’a pas encore de version."); }
     for v in Profils.versions: VerticalLayout {
         spacing: 8px;
@@ -96,10 +104,33 @@ component Detail inherits Carte {
     Separateur { }
     HorizontalLayout {
         spacing: 10px;
-        alignment: start;
         if !p.actif: Bouton { texte: @tr("Activer"); genre: GenreBouton.principal; active => { Profils.activer(p.id); } }
         Bouton { texte: @tr("Tester ce profil"); active => { Profils.tester(p.id); } }
         Bouton { texte: @tr("Dupliquer"); active => { Profils.dupliquer(p.id); } }
+        if !root.renomme: Bouton { texte: @tr("Renommer"); active => { root.nouveau-nom = p.nom; root.renomme = true; } }
+        // Pousse « Archiver » à droite, loin des autres : c’est le seul qui sort le profil de la liste.
+        Paragraphe {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: Theme.discret;
+            text: p.actif ? @tr("Pour l’archiver, active d’abord un autre profil.") : @tr("Archiver le sort de la liste et libère son raccourci.");
+        }
+        if !p.actif: Bouton { texte: @tr("Archiver"); active => { Profils.archiver(p.id); } }
+    }
+    if root.renomme: HorizontalLayout {
+        spacing: 10px;
+        ChampTexte {
+            horizontal-stretch: 1;
+            indication: @tr("Nouveau nom du profil");
+            texte <=> root.nouveau-nom;
+            valide => { root.valider-nom(); }
+            annule => { root.renomme = false; }
+        }
+        Bouton { texte: @tr("Garder ce nom"); genre: GenreBouton.principal; actif: root.nouveau-nom != ""; active => { root.valider-nom(); } }
+        Bouton { texte: @tr("Annuler"); active => { root.renomme = false; } }
     }
     Etiquette { contenu: @tr("Exporter"); }
     HorizontalLayout {
@@ -140,6 +171,63 @@ component CarteEmpreinte inherits Carte {
     }
 }
 
+// Une ligne des archives ou de la corbeille : le nom, ce qu’il contient, puis ses gestes.
+component LigneRange inherits VerticalLayout {
+    in property <LigneRangee> r;
+    in property <bool> dans-corbeille;
+    property <bool> confirme: false;             // « Effacer maintenant… » a été demandé
+    spacing: 12px;
+    Separateur { }
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: r.nom; font-family: Theme.courant; font-weight: 700; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
+            Paragraphe { text: r.detail; font-size: 14px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 14px;
+                if dans-corbeille && !confirme: Bouton { texte: @tr("Effacer maintenant…"); genre: GenreBouton.lien; active => { root.confirme = true; } }
+                if !dans-corbeille: Bouton { texte: @tr("Mettre à la corbeille"); genre: GenreBouton.lien; active => { Profils.jeter(r.id); } }
+                Bouton { texte: dans-corbeille ? @tr("Restaurer") : @tr("Remettre dans mes profils"); active => { Profils.ressortir(r.id); } }
+            }
+        }
+    }
+    if confirme: HorizontalLayout {
+        spacing: 14px;
+        Paragraphe { horizontal-stretch: 1; vertical-alignment: center; font-size: 15px; color: Theme.erreur; text: r.avertissement; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 14px;
+                Bouton { texte: @tr("Garder"); active => { root.confirme = false; } }
+                Bouton { texte: @tr("Effacer pour de bon"); active => { Profils.effacer(r.id); } }
+            }
+        }
+    }
+}
+
+component CarteRangement inherits Carte {
+    in property <string> titre;
+    in property <string> note;
+    in property <[LigneRangee]> lignes;
+    in property <bool> corbeille: false;
+    HorizontalLayout {
+        spacing: 24px;
+        TitreSection { contenu: root.titre + " · " + root.lignes.length; vertical-alignment: center; }
+        Paragraphe { horizontal-stretch: 1; min-width: 0px; text: root.note; font-size: 14px; color: Theme.discret; horizontal-alignment: right; vertical-alignment: center; }
+    }
+    for r in root.lignes: LigneRange { r: r; dans-corbeille: root.corbeille; }
+}
+
 export component EcranProfils inherits VerticalLayout {
     alignment: start;
     spacing: 24px;
@@ -151,7 +239,7 @@ export component EcranProfils inherits VerticalLayout {
         VerticalLayout {
             spacing: 10px;
             Titre { contenu: @tr("Mes profils"); }
-            Paragraphe { font-size: 18px; text: @tr("Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions ; rien n’est jamais supprimé."); }
+            Paragraphe { font-size: 18px; text: @tr("Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions."); }
         }
         VerticalLayout {
             alignment: start;
@@ -183,6 +271,7 @@ export component EcranProfils inherits VerticalLayout {
             min-width: 100px;
             if r * colonnes + c < Profils.liste.length: Cassette {
                 p: Profils.liste[r * colonnes + c];
+                rang: r * colonnes + c + 1;
                 choisie: Profils.liste[r * colonnes + c].id == Profils.choisi;
                 choisit => { Profils.choisir(Profils.liste[r * colonnes + c].id); }
             }
@@ -199,6 +288,18 @@ export component EcranProfils inherits VerticalLayout {
         }
     }
     if Profils.liste.length > 0 && Profils.choisi == "": Paragraphe { text: @tr("Choisis une cassette pour voir ses versions et ses actions."); }
+
+    if Profils.archives.length > 0: CarteRangement {
+        titre: @tr("Archives");
+        note: @tr("Rien n’est supprimé : versions et tests sont gardés.");
+        lignes: Profils.archives;
+    }
+    if Profils.corbeille.length > 0: CarteRangement {
+        titre: @tr("Corbeille");
+        note: @tr("Un profil y reste 30 jours, puis il est effacé avec ses tests.");
+        lignes: Profils.corbeille;
+        corbeille: true;
+    }
 
     Carte {
         TitreSection { contenu: @tr("Nouveau profil depuis un preset"); }

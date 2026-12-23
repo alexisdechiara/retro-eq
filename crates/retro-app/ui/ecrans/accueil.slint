@@ -1,10 +1,36 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Test, Egaliseur, Verification } from "../etat.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Interrupteur, EcranCourbe, Format } from "../composants.slint";
+import { Appli, Ecran, Test, Egaliseur, Verification, Profils, LigneConnue } from "../etat.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Interrupteur, EcranCourbe } from "../composants.slint";
+
+// Une zone du son : son nom, une barre qui se remplit avec la confiance, et le mot qui le dit.
+component ZoneConnue inherits HorizontalLayout {
+    in property <LigneConnue> zone;
+    property <string> mot: zone.niveau < 0 ? @tr("Jamais testé") : zone.niveau == 0 ? @tr("Indice") : zone.niveau == 1 ? @tr("Probable") : @tr("Sûr");
+    spacing: 16px;
+    accessible-role: text;
+    accessible-label: @tr("{} : {}", zone.nom, mot);
+    Text { width: 130px; text: zone.nom; font-weight: 600; font-size: 16px; color: Theme.texte; vertical-alignment: center; }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.creux;
+            Rectangle {
+                x: 0px;
+                width: parent.width * (zone.niveau + 1) / 3;
+                border-radius: 4px;
+                background: Theme.ambre;
+            }
+        }
+    }
+    Text { width: 104px; text: mot; font-size: 14px; color: Theme.discret; horizontal-alignment: right; vertical-alignment: center; }
+}
 
 export component Accueil inherits VerticalLayout {
     alignment: start;
-    spacing: 28px;
+    spacing: 24px;
 
     VerticalLayout {
         spacing: 10px;
@@ -12,7 +38,7 @@ export component Accueil inherits VerticalLayout {
         Paragraphe {
             font-size: 18px;
             text: Appli.etat-moteur == 0 ? @tr("Le moteur audio est introuvable : rien n’est égalisé pour l’instant.")
-                : !Appli.moteur-autorise ? @tr("Égaliseur pas encore activé : rien n’est écrit dans ta configuration audio tant que tu n’as pas terminé le premier lancement.")
+                : !Appli.moteur-autorise ? @tr("Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio.")
                 : Appli.egaliseur-actif ? @tr("Ton égaliseur est actif. Envie de l’affiner encore ?")
                 : @tr("Ton égaliseur est coupé : le son passe sans correction.");
         }
@@ -35,58 +61,67 @@ export component Accueil inherits VerticalLayout {
         }
     }
 
-    // Le test : l'entrée principale.
-    Carte {
-        choisie: Appli.test-en-cours;
-        remplissage: 30px;
-        Etiquette { contenu: Appli.test-en-cours ? @tr("Un test t’attend") : @tr("Prêt pour un test ?"); }
-        Titre {
-            font-size: 40px;
-            contenu: Appli.test-en-cours ? @tr("Reprendre le test") : @tr("Trouve ta courbe");
-        }
-        Paragraphe {
-            text: Appli.test-en-cours
-                ? Verification.en-cours ? @tr("Essai {} sur {}. Tes réponses sont gardées : tu reprends là où tu t’es arrêté.", Test.duel, Test.total)
-                : @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total)
-                : @tr("Des duels A contre B pendant que tu joues ou écoutes : le son bascule tout seul, tu réponds, et Retro EQ garde ce que tes oreilles préfèrent.");
-        }
+    // Moteur présent mais pas d'accord : premier lancement quitté en route, ou « Rendre le son
+    // d'origine ». Sans ce bouton, plus rien ne menait à l'écran qui donne l'accord.
+    if Appli.etat-moteur != 0 && !Appli.moteur-autorise: Carte {
+        choisie: true;
+        TitreSection { contenu: @tr("Retro EQ n’est pas activé"); }
+        Paragraphe { text: @tr("Le son de ton PC est celui d’origine. Tes profils sont gardés : active Retro EQ pour les réentendre et lancer un test."); }
         HorizontalLayout {
-            spacing: 14px;
             alignment: start;
-            if Appli.test-en-cours: Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Verification.en-cours ? Ecran.verification : Ecran.duels); } }
-            Bouton {
-                texte: @tr("Lancer un test");
-                prefixe: Appli.test-en-cours ? "" : "▶";
-                genre: Appli.test-en-cours ? GenreBouton.secondaire : GenreBouton.principal;
-                active => { Appli.aller(Ecran.tester); }
+            Bouton { texte: @tr("Activer Retro EQ"); genre: GenreBouton.principal; active => { Appli.aller(Ecran.demarrage); } }
+        }
+    }
+
+    // Un test commencé passe avant tout le reste.
+    if Appli.test-en-cours: Carte {
+        choisie: true;
+        HorizontalLayout {
+            spacing: 20px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 6px;
+                Etiquette { contenu: @tr("Un test t’attend"); }
+                Paragraphe {
+                    text: Test.essai ? @tr("Le duel d’essai n’est pas fini.") : Verification.en-cours ? @tr("Essai {} sur {}. Tes réponses sont gardées : tu reprends là où tu t’es arrêté.", Test.duel, Test.total) : @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total);
+                    color: Theme.texte;
+                }
             }
-            Bouton { texte: @tr("Mes profils"); active => { Appli.aller(Ecran.profils); } }
+            HorizontalLayout {
+                alignment: end;
+                horizontal-stretch: 0;
+                Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Verification.en-cours ? Ecran.verification : Ecran.duels); } }
+            }
         }
     }
 
     HorizontalLayout {
         spacing: 24px;
-        // Le profil actif et sa courbe.
+        // Le profil actif et sa courbe. Les deux cartes partent de la même largeur.
         Carte {
             horizontal-stretch: 1;
+            min-width: 500px;
+            preferred-width: 500px;
             HorizontalLayout {
                 spacing: 12px;
                 Etiquette { contenu: @tr("Profil actif"); vertical-alignment: center; }
                 Rectangle { }
                 Pastille {
-                    texte: Appli.egaliseur-actif ? @tr("✓ Actif") : @tr("Coupé");
-                    couleur: Appli.egaliseur-actif ? Theme.fond-ok : Theme.doux;
-                    encre: Appli.egaliseur-actif ? Theme.ok : Theme.texte;
+                    property <bool> entendu: Appli.egaliseur-actif && Appli.moteur-autorise && Appli.etat-moteur != 0;
+                    texte: self.entendu ? @tr("✓ Actif") : @tr("Coupé");
+                    couleur: self.entendu ? Theme.fond-ok : Theme.doux;
+                    encre: self.entendu ? Theme.ok : Theme.texte;
                     taille: 15px;
                 }
             }
             if Appli.profil-actif != "": Titre { font-size: 34px; contenu: Appli.profil-actif; }
             if Appli.profil-actif == "": Paragraphe { text: @tr("Aucun profil actif pour l’instant. Fais un test ou choisis un profil."); }
-            EcranCourbe { courbe: Egaliseur.courbe; min-height: 120px; }
+            EcranCourbe { courbe: Egaliseur.courbe; min-height: 150px; vertical-stretch: 1; }
             Interrupteur {
                 texte: @tr("Égaliseur actif");
                 aide: @tr("Coupe-le pour réentendre ton son d’origine.");
-                coche: Appli.egaliseur-actif;
+                coche: Appli.egaliseur-actif && Appli.moteur-autorise;
                 bascule(v) => { Appli.basculer-egaliseur(); }
             }
             HorizontalLayout {
@@ -96,24 +131,45 @@ export component Accueil inherits VerticalLayout {
                 Bouton { texte: @tr("Égaliseur"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.egaliseur); } }
             }
         }
-        // Le niveau en direct.
+        // Ce que les tests ont appris, zone par zone, et le test le plus utile ensuite.
         Carte {
             horizontal-stretch: 1;
-            Etiquette { contenu: @tr("Niveau en direct"); }
-            // Le niveau en chiffres, sans jauge : c'est ce qui se lit le mieux d'un coup d'œil.
-            Rectangle { vertical-stretch: 1; }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: center;
-                // Largeur fixe (jusqu'à « −120 ») et valeur entière : sinon la largeur suit le
-                // nombre et les deux cartes de la rangée se redistribuent à chaque changement.
-                Chiffres { text: Format.nombre(round(Appli.niveau-db), false); font-size: 72px; vertical-alignment: center; horizontal-alignment: right; width: 190px; }
-                Chiffres { text: "dB"; font-size: 24px; color: Theme.discret; vertical-alignment: center; }
+            min-width: 500px;
+            preferred-width: 500px;
+            Etiquette { contenu: Profils.deja-teste ? @tr("Ce que tes oreilles ont déjà dit") : @tr("Prêt pour un test ?"); }
+            Titre { font-size: 30px; contenu: Profils.deja-teste ? Profils.prochain-titre : @tr("Trouve ta courbe"); }
+            if !Profils.deja-teste: Paragraphe {
+                text: @tr("Des duels A contre B pendant que tu joues ou écoutes : le son bascule tout seul, tu réponds, et Retro EQ garde ce que tes oreilles préfèrent.");
+            }
+            if !Profils.deja-teste: Paragraphe {
+                text: @tr("Après ton premier test, tu verras ici ce qu’il a appris de chaque zone du son, et quoi tester ensuite.");
+            }
+            if Profils.deja-teste: VerticalLayout {
+                spacing: 9px;
+                for zone in Profils.zones-connues: ZoneConnue { zone: zone; }
             }
             Rectangle { vertical-stretch: 1; }
             HorizontalLayout {
-                alignment: center;
-                Bouton { texte: @tr("Visualiseur"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.visualiseur); } }
+                spacing: 10px;
+                alignment: start;
+                if Profils.deja-teste && Profils.prochaine-zone >= 0: Bouton {
+                    texte: Profils.prochain-bouton;
+                    prefixe: "▶";
+                    genre: Appli.test-en-cours || !Appli.moteur-autorise ? GenreBouton.secondaire : GenreBouton.principal;
+                    // On passe par le résumé du test : rien ne change dans le son avant « Commencer ».
+                    active => {
+                        Test.mode-choisi = "une-zone";
+                        Test.zone-choisie = Profils.prochaine-zone;
+                        Appli.aller(Ecran.nouveau-test);
+                    }
+                }
+                if !Profils.deja-teste || Profils.prochaine-zone < 0: Bouton {
+                    texte: @tr("Lancer un test");
+                    prefixe: "▶";
+                    genre: Appli.test-en-cours || !Appli.moteur-autorise ? GenreBouton.secondaire : GenreBouton.principal;
+                    active => { Appli.aller(Ecran.tester); }
+                }
+                if Profils.deja-teste && Profils.prochaine-zone >= 0: Bouton { texte: @tr("Tous les tests"); genre: GenreBouton.lien; active => { Appli.aller(Ecran.tester); } }
             }
         }
     }

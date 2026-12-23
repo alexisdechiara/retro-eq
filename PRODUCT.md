@@ -72,5 +72,5 @@ Hors MVP (prévu plus tard) : connexions de services (Spotify, Deezer, YouTube M
 1. **L'oreille décide.** Les mesures servent de point de départ ; le choix final vient des préférences entendues en usage réel.
 2. **Ne pas interrompre.** Le test doit se dérouler pendant que l'utilisateur joue ou regarde ; chaque interaction tient en un raccourci.
 3. **Comparer à armes égales.** Même préampli, ordre aléatoire, test à l'aveugle.
-4. **Réversible.** La référence est toujours récupérable ; rien n'est supprimé (chaque test crée une version).
+4. **Réversible.** La référence est toujours récupérable ; chaque test crée une version, et un profil ne s'efface qu'en passant par les archives puis une corbeille de 30 jours (ADR-0014).
 5. **Honnête sur les limites.** Signaler les approximations (bancs de mesure différents, aigus peu fiables) plutôt que promettre une précision qui n'existe pas.

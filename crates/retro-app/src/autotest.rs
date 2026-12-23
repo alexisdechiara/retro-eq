@@ -43,6 +43,7 @@ pub struct Contexte<'a> {
     pub moteur_autorise: bool,
     /// Le dossier `config` d'Equalizer APO, s'il est connu.
     pub dossier_moteur: Option<&'a Path>,
+    pub touches: &'a retro_core::Touches,
     pub conflits: &'a [String],
     pub raccourcis_disponibles: bool,
     /// La langue des phrases.
@@ -118,7 +119,7 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
         cible,
     ));
 
-    for (i, texte) in textes::controles_a_verifier_soi_meme(contexte.langue)
+    for (i, texte) in textes::controles_a_verifier_soi_meme(contexte.sortie, contexte.langue)
         .into_iter()
         .enumerate()
     {
@@ -129,6 +130,7 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
     let raccourcis_bons = contexte.raccourcis_disponibles && contexte.conflits.is_empty();
     liste.push(ligne(
         textes::controle_raccourcis(
+            contexte.touches,
             contexte.conflits,
             contexte.raccourcis_disponibles,
             contexte.langue,
@@ -182,6 +184,7 @@ mod tests {
             etat_moteur: etat,
             moteur_autorise: autorise,
             dossier_moteur: dossier,
+            touches: Box::leak(Box::default()),
             conflits: &[],
             raccourcis_disponibles: true,
             langue: Langue::Fr,
@@ -200,6 +203,21 @@ mod tests {
         }
         assert_eq!(liste[5].etat, Etat::Ok);
         assert_eq!(bilan, "3 bons · 3 à vérifier toi-même");
+    }
+
+    #[test]
+    fn inzone_hub_n_est_cite_que_pour_un_casque_inzone() {
+        let titre = |sortie| {
+            let mut c = contexte(None, 2, true);
+            c.sortie = sortie;
+            controles(&c).0[2].titre.clone()
+        };
+        assert!(titre(Some("INZONE H9 II – Game")).contains("INZONE Hub"));
+        assert_eq!(
+            titre(Some("Haut-parleurs (Realtek)")),
+            "Logiciel de ton casque"
+        );
+        assert_eq!(titre(None), "Logiciel de ton casque");
     }
 
     #[test]
@@ -232,6 +250,7 @@ mod tests {
         let conflits = vec!["F10".to_string()];
         let (liste, bilan) = controles(&Contexte {
             sortie: None,
+            touches: &Default::default(),
             conflits: &conflits,
             ..contexte(None, 0, false)
         });

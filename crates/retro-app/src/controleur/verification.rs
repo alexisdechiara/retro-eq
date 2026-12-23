@@ -203,6 +203,7 @@ impl Controleur {
                 textes::annonce_pause_erreur(self.reglages.langue)
             ),
             erreur: true,
+            annuler: None,
         });
     }
 
@@ -295,8 +296,8 @@ impl Controleur {
     pub fn appliquer_verification(&mut self, t: u64) {
         match self.proposition() {
             Proposition::Aucune => return,
-            Proposition::Activer => self.activer_resultat(),
-            Proposition::GarderReference => self.revenir_reference(),
+            Proposition::Activer => self.activer_resultat(t),
+            Proposition::GarderReference => self.revenir_reference(t),
             Proposition::GarderEntendu => {
                 let date = self.date(t);
                 let reussi = self.tenter(|c| {
@@ -315,9 +316,9 @@ impl Controleur {
                     let numero = profil.ajouter_version(courbe, Origine::Verification, pas, date);
                     let profil = profil.clone();
                     c.depot.sauver_profil(&profil)?;
-                    c.activer_version(&profil_id, numero);
+                    c.activer_version(&profil_id, numero, t);
                     if c.actif.as_deref() != Some(&profil_id) {
-                        c.activer_profil(&profil_id);
+                        c.activer_profil(&profil_id, t);
                     }
                     Ok(None)
                 });

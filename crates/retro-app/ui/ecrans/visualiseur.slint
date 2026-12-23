@@ -22,27 +22,32 @@ component Mesure inherits Rectangle {
         padding-right: 16px;
         spacing: 4px;
         Etiquette { contenu: nom; }
+        // Place fixe, assez grande pour « −55,3 dB » : la mise en page ne bouge pas quand le
+        // nombre change, et l'unité reste collée au nombre.
         HorizontalLayout {
-            spacing: 8px;
-            alignment: start;
-            Text {
-                text: valeur;
-                font-family: Theme.chiffres;
-                font-weight: 500;
-                font-size: 30px;
-                color: encre;
-                horizontal-alignment: right;
-                min-width: 108px;
-                horizontal-stretch: 0;
+            Rectangle {
+                width: 124px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: valeur;
+                        font-family: Theme.chiffres;
+                        font-weight: 500;
+                        font-size: 30px;
+                        color: encre;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: unite;
+                        font-family: Theme.chiffres;
+                        font-size: 16px;
+                        color: Theme.discret;
+                        vertical-alignment: center;
+                    }
+                }
             }
-            Text {
-                text: unite;
-                font-family: Theme.chiffres;
-                font-size: 16px;
-                color: Theme.discret;
-                vertical-alignment: bottom;
-                horizontal-stretch: 0;
-            }
+            Rectangle { }
         }
         if note != "": Text {
             text: note;
@@ -124,20 +129,21 @@ export component EcranVisualiseur inherits VerticalLayout {
                     spacing: 2px;
                     horizontal-stretch: 0;
                     Etiquette { contenu: @tr("Moyenne · 30 dernières secondes"); }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Text {
-                            text: pret ? Format.nombre(Visualiseur.moyenne-db, false) : "–";
-                            font-family: Theme.chiffres;
-                            font-weight: 500;
-                            font-size: 64px;
-                            color: Theme.texte;
-                            // Largeur fixe, pour « −55,3 » comme pour « −8 » : la carte ne bouge pas.
-                            width: 200px;
-                            horizontal-alignment: right;
+                    // Place fixe, pour « −55,3 » comme pour « −8 » : la carte ne bouge pas.
+                    Rectangle {
+                        width: 250px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: pret ? Format.nombre(Visualiseur.moyenne-db, false) : "–";
+                                font-family: Theme.chiffres;
+                                font-weight: 500;
+                                font-size: 64px;
+                                color: Theme.texte;
+                            }
+                            Text { text: "dB"; font-family: Theme.chiffres; font-size: 22px; color: Theme.discret; vertical-alignment: center; }
                         }
-                        Text { text: "dB"; font-family: Theme.chiffres; font-size: 22px; color: Theme.discret; vertical-alignment: center; }
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -265,13 +271,26 @@ export component EcranVisualiseur inherits VerticalLayout {
                             background: Theme.ecran;
                         }
                     }
-                    if Visualiseur.capture-active && Visualiseur.courbe != "": Path {
-                        viewbox-width: 1000;
-                        viewbox-height: 240;
-                        commands: Visualiseur.courbe;
-                        stroke: Theme.texte;
-                        stroke-width: 2.5px;
-                        fill: transparent;
+                    // Étirée à la taille du graphe, comme dans `EcranCourbe` : un Path garde ses
+                    // proportions, et la courbe ne tombait pas sous les bonnes fréquences.
+                    if Visualiseur.capture-active && Visualiseur.courbe != "": Rectangle {
+                        property <float> ex: max(0.01, parent.width / 1000px);
+                        property <float> ey: max(0.01, parent.height / 240px);
+                        x: 0px;
+                        y: 0px;
+                        width: 1000px;
+                        height: 240px;
+                        transform-origin: { x: 0px, y: 0px };
+                        transform-scale-x: self.ex;
+                        transform-scale-y: self.ey;
+                        Path {
+                            viewbox-width: 1000;
+                            viewbox-height: 240;
+                            commands: Visualiseur.courbe;
+                            stroke: Theme.texte;
+                            stroke-width: 2.5px / min(parent.ex, parent.ey);
+                            fill: transparent;
+                        }
                     }
                     if !Visualiseur.capture-active: VerticalLayout {
                         alignment: center;

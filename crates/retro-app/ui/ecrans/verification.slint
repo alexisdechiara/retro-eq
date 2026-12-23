@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, EtatTest, Verification, LigneScore } from "../etat.slint";
+import { Test, Appli, Ecran, EtatTest, Verification, LigneScore, Clavier } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Segments, Separateur, Signe } from "../composants.slint";
 import { Reponse, Raccourci, Bandeau } from "duels.slint";
 
@@ -152,9 +152,9 @@ export component EcranVerification inherits VerticalLayout {
     if en-cours: HorizontalLayout {
         spacing: 20px;
         opacity: en-pause ? 0.4 : 1;
-        CarteEcoute { lettre: "A"; legende: Verification.legende-a; raccourci: @tr("maintenir F6"); couleur: Theme.a; encre: Theme.sur-a; actif: !en-pause; joue: Verification.joue == 1; entendu: Verification.entendu-a; ecouter => { Verification.ecouter(1); } }
-        CarteEcoute { lettre: "B"; legende: Verification.legende-b; raccourci: @tr("maintenir F8"); couleur: Theme.b; encre: Theme.sur-b; actif: !en-pause; joue: Verification.joue == 2; entendu: Verification.entendu-b; ecouter => { Verification.ecouter(2); } }
-        CarteEcoute { lettre: "X"; legende: @tr("A ou B, à toi de trouver"); raccourci: "F7"; couleur: Theme.ambre; encre: Theme.sur-ambre; actif: !en-pause; joue: Verification.joue == 3; entendu: Verification.entendu-x; ecouter => { Verification.ecouter(3); } }
+        CarteEcoute { lettre: "A"; legende: Verification.legende-a; raccourci: @tr("maintenir {}", Clavier.a); couleur: Theme.a; encre: Theme.sur-a; actif: !en-pause; joue: Verification.joue == 1; entendu: Verification.entendu-a; ecouter => { Verification.ecouter(1); } }
+        CarteEcoute { lettre: "B"; legende: Verification.legende-b; raccourci: @tr("maintenir {}", Clavier.b); couleur: Theme.b; encre: Theme.sur-b; actif: !en-pause; joue: Verification.joue == 2; entendu: Verification.entendu-b; ecouter => { Verification.ecouter(2); } }
+        CarteEcoute { lettre: "X"; legende: @tr("A ou B, à toi de trouver"); raccourci: Clavier.pareil; couleur: Theme.ambre; encre: Theme.sur-ambre; actif: !en-pause; joue: Verification.joue == 3; entendu: Verification.entendu-x; ecouter => { Verification.ecouter(3); } }
     }
 
     if en-cours && !en-pause: VerticalLayout {
@@ -162,8 +162,8 @@ export component EcranVerification inherits VerticalLayout {
         Text { text: Test.retour != "" ? Test.retour : @tr("X, c’est…"); font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Test.retour != "" ? Theme.ambre : Theme.texte; }
         HorizontalLayout {
             spacing: 20px;
-            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("X, c’est A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
-            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("X, c’est B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
+            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("X, c’est A"); raccourci: Clavier.a; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
+            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("X, c’est B"); raccourci: Clavier.b; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
         }
         Paragraphe { text: Test.reponse-possible ? @tr("Réécoute autant que tu veux. Si tu hésites, réponds au hasard : c’est aussi une information.") : @tr("Écoute A, B et X pour pouvoir répondre."); }
     }
@@ -173,11 +173,11 @@ export component EcranVerification inherits VerticalLayout {
         HorizontalLayout {
             spacing: 22px;
             alignment: start;
-            Raccourci { touche: "F6"; action: @tr("X = A"); }
-            Raccourci { touche: "F7"; action: @tr("Écouter X"); }
-            Raccourci { touche: "F8"; action: @tr("X = B"); }
-            Raccourci { touche: "F9"; action: @tr("Pause"); }
-            Raccourci { touche: "F10"; action: @tr("Annuler"); }
+            Raccourci { touche: Clavier.a; action: @tr("X = A"); }
+            Raccourci { touche: Clavier.pareil; action: @tr("Écouter X"); }
+            Raccourci { touche: Clavier.b; action: @tr("X = B"); }
+            Raccourci { touche: Clavier.plus-tard; action: @tr("Pause"); }
+            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
         }
         if Test.touches-mortes != "": Paragraphe {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);

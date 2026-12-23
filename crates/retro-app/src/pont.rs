@@ -13,9 +13,10 @@
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
 use crate::controleur::{
-    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueDuels, VueVerification,
+    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive, VueConnaissance,
+    VueCorbeille, VueDuels, VueVerification, VueZone,
 };
-use crate::courbes::chemin_svg;
+use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
 use crate::lecture::Lecture;
 use crate::mini::Mini;
@@ -28,7 +29,7 @@ use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
-use retro_core::{IssueEssai, Langue, Reponse, Stimulus};
+use retro_core::{IssueEssai, Langue, Place, Reponse, Stimulus, Zone};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -36,6 +37,8 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+mod touches;
 
 /// Nombre de barres du visualiseur.
 const BANDES: usize = 32;
@@ -81,10 +84,13 @@ struct Modeles {
     journal: Rc<VecModel<LigneJournal>>,
     profils: Rc<VecModel<LigneProfil>>,
     versions: Rc<VecModel<LigneVersion>>,
+    archives: Rc<VecModel<LigneRangee>>,
+    corbeille: Rc<VecModel<LigneRangee>>,
     zones: Rc<VecModel<LigneZone>>,
     applis: Rc<VecModel<LigneAppli>>,
     controles: Rc<VecModel<LigneControle>>,
     raccourcis: Rc<VecModel<LigneRaccourci>>,
+    jeux: Rc<VecModel<LigneJeu>>,
     autoeq: Rc<VecModel<LigneAutoEq>>,
     barres: Rc<VecModel<f32>>,
     parcours: Rc<VecModel<i32>>,
@@ -142,6 +148,10 @@ fn horloge_systeme() -> u64 {
 /// Ce que rend le fil de vérification des mises à jour.
 type ReponseMaj = Result<ReponseApi, ErreurHttp>;
 
+/// Ce dont dépend l'Empreinte affichée : le profil ouvert, la langue, et le nom et la taille
+/// de chaque journal.
+type SourceEmpreinte = (String, Langue, Vec<(String, u64)>);
+
 /// Tout l'état vivant de l'appli, côté interface.
 pub struct Pont {
     pub controleur: Controleur,
@@ -149,6 +159,8 @@ pub struct Pont {
     /// Les sons que l'appli joue elle-même (voir `lecture.rs` et `pont/sons.rs`).
     lecture: Lecture,
     raccourcis: Raccourcis,
+    /// La touche en train d'être choisie dans les Réglages.
+    saisie: Option<touches::Saisie>,
     barre: Option<Barre>,
     mini: Option<Mini>,
     modeles: Modeles,
@@ -169,6 +181,13 @@ pub struct Pont {
     /// La langue dont les textes sont en ce moment dans l'interface : tant qu'elle diffère de
     /// celle du contrôleur, `synchroniser` rechange les textes (voir `appliquer_langue`).
     langue_appliquee: Option<Langue>,
+    /// Ce dont l'Empreinte affichée a été tirée : le profil ouvert, la langue et la liste des
+    /// journaux. Tant que rien n'y change, on ne relit pas les journaux.
+    empreinte_de: Option<SourceEmpreinte>,
+    /// De même pour la carte « Ce que tes oreilles ont déjà dit » de l'accueil.
+    connaissance_de: Option<SourceEmpreinte>,
+    /// Et pour les archives et la corbeille, qui comptent les tests de chaque profil jeté.
+    rangement_de: Option<(Vec<(String, Place)>, Langue)>,
     /// La vérification des mises à jour : le client HTTP, et le canal par lequel le fil qui
     /// fait la requête rend sa réponse (vidé par le minuteur, sur le fil de l'interface).
     client_http: Arc<dyn ClientHttp>,
@@ -192,6 +211,7 @@ impl Pont {
             systeme,
             lecture,
             raccourcis,
+            saisie: None,
             barre,
             mini,
             modeles: Modeles {
@@ -200,10 +220,13 @@ impl Pont {
                 journal: Rc::new(VecModel::default()),
                 profils: modele(),
                 versions: Rc::new(VecModel::default()),
+                archives: Rc::new(VecModel::default()),
+                corbeille: Rc::new(VecModel::default()),
                 zones: Rc::new(VecModel::default()),
                 applis: Rc::new(VecModel::default()),
                 controles: Rc::new(VecModel::default()),
                 raccourcis: Rc::new(VecModel::default()),
+                jeux: Rc::new(VecModel::default()),
                 autoeq: Rc::new(VecModel::default()),
                 barres: Rc::new(VecModel::default()),
                 parcours: Rc::new(VecModel::default()),
@@ -223,6 +246,9 @@ impl Pont {
             dernier_premier_plan: None,
             dernier_appel: false,
             langue_appliquee: None,
+            empreinte_de: None,
+            connaissance_de: None,
+            rangement_de: None,
             client_http: Arc::new(ClientUreq::nouveau()),
             reponses_maj: std::sync::mpsc::channel(),
         }
@@ -322,6 +348,7 @@ impl Pont {
         fenetre.global::<Visualiseur>().set_courbe(chemin);
         egaliseur.set_filtres_supplementaires(vue.filtres_supplementaires as i32);
         egaliseur.set_modifie(vue.modifie);
+        egaliseur.set_prochaine_version(vue.prochaine_version as i32);
         egaliseur.set_profil(vue.profil.into());
 
         let profils = fenetre.global::<Profils>();
@@ -353,18 +380,41 @@ impl Pont {
                 })
                 .collect(),
         );
-        // L'Empreinte du profil ouvert (ticket 28), relue dans les journaux.
-        profils.set_empreinte(ModelRc::new(VecModel::from(
-            c.vue_empreinte(&profils.get_choisi())
-                .into_iter()
-                .map(|g| LigneEmpreinte {
-                    appli: g.nom.into(),
-                    duels: g.duels as i32,
-                    tendances: g.tendances.into(),
-                    confiance: g.confiance,
-                })
-                .collect::<Vec<_>>(),
-        )));
+        // L'Empreinte du profil ouvert (ticket 28), relue dans les journaux seulement quand ils
+        // ont changé : `synchroniser` est appelé à chaque mouvement de fader.
+        let source = (
+            profils.get_choisi().to_string(),
+            langue,
+            c.empreinte_journaux(),
+        );
+        if self.empreinte_de.as_ref() != Some(&source) {
+            profils.set_empreinte(ModelRc::new(VecModel::from(
+                c.vue_empreinte(&profils.get_choisi())
+                    .into_iter()
+                    .map(|g| LigneEmpreinte {
+                        appli: g.nom.into(),
+                        duels: g.duels as i32,
+                        tendances: g.tendances.into(),
+                        confiance: g.confiance,
+                    })
+                    .collect::<Vec<_>>(),
+            )));
+            self.empreinte_de = Some(source);
+        }
+        // Même économie pour la carte de l'accueil, qui suit le profil actif.
+        let source = (c.id_actif(), langue, c.empreinte_journaux());
+        if self.connaissance_de.as_ref() != Some(&source) {
+            pousser_connaissance(&profils, c.vue_connaissance());
+            self.connaissance_de = Some(source);
+        }
+
+        let source = (c.empreinte_rangement(), langue);
+        if self.rangement_de.as_ref() != Some(&source) {
+            let vue = c.vue_rangement();
+            maj(&self.modeles.archives, lignes_archives(vue.archives));
+            maj(&self.modeles.corbeille, lignes_corbeille(vue.corbeille));
+            self.rangement_de = Some(source);
+        }
 
         self.synchroniser_autoeq(fenetre);
 
@@ -378,7 +428,7 @@ impl Pont {
                 resultat.set_resume(vue.resume.into());
                 resultat.set_controles(vue.controles.into());
                 resultat.set_verification(vue.verification.into());
-                resultat.set_courbe_reference(chemin_svg(&vue.courbe_reference).into());
+                resultat.set_courbe_reference(chemin_en_tirets(&vue.courbe_reference).into());
                 resultat.set_courbe_nouvelle(chemin_svg(&vue.courbe_nouvelle).into());
                 resultat.set_active(vue.active);
                 resultat.set_recommandee(vue.recommandee);
@@ -396,19 +446,12 @@ impl Pont {
                         })
                         .collect::<Vec<_>>(),
                 )));
+                // Ouverte d'office : la première zone qui change, sinon la première testée.
+                let marquante = vue.zones.iter().position(|z| z.change).unwrap_or(0);
+                resultat.set_zone_marquante(marquante as i32);
                 maj(
                     &self.modeles.zones,
-                    vue.zones
-                        .into_iter()
-                        .map(|z| LigneZone {
-                            nom: z.nom.into(),
-                            plage: z.plage.into(),
-                            gain_db: z.gain_db as f32,
-                            change: z.change,
-                            confiance: z.confiance,
-                            detail: z.detail.into(),
-                        })
-                        .collect(),
+                    vue.zones.into_iter().map(ligne_zone).collect(),
                 );
                 maj(
                     &self.modeles.applis,
@@ -447,19 +490,7 @@ impl Pont {
         vue_maj.set_installateur(maj_vue.installateur.as_str().into());
         vue_maj.set_probleme(maj_vue.probleme.as_str().into());
         vue_maj.set_disponible(maj_vue.disponible());
-        let conflits = self.raccourcis.conflits_par_ligne();
-        maj(
-            &self.modeles.raccourcis,
-            textes::raccourcis(langue)
-                .into_iter()
-                .zip(conflits)
-                .map(|((touches, action), conflit)| LigneRaccourci {
-                    touches: touches.into(),
-                    action: action.into(),
-                    conflit,
-                })
-                .collect(),
-        );
+        self.synchroniser_touches(fenetre);
 
         self.synchroniser_nouveau_test(fenetre);
         self.synchroniser_test(fenetre, t);
@@ -482,6 +513,9 @@ impl Pont {
             eprintln!("langue : {erreur}");
         }
         fenetre.global::<Test>().set_modes(modeles_de_modes(langue));
+        fenetre
+            .global::<Egaliseur>()
+            .set_noms_bandes(textes_modele(textes::noms_bandes(langue)));
         fenetre
             .global::<Profils>()
             .set_presets(textes_modele(self.controleur.presets()));
@@ -613,13 +647,15 @@ impl Pont {
     /// Refait l'autotest et l'affiche.
     pub fn autotester(&mut self, fenetre: &FenetrePrincipale) {
         let sortie = self.systeme.sorties.sortie_par_defaut();
-        self.raccourcis.sonder_touches_de_test();
-        let conflits = self.raccourcis.conflits();
+        self.raccourcis.sonder();
+        let langue = self.controleur.langue();
+        let conflits = textes::touches::noms_touches(&self.raccourcis.conflits(), langue);
         let (controles, bilan) = autotest::controles(&autotest::Contexte {
             sortie: sortie.as_ref().map(|s| s.nom.as_str()),
             etat_moteur: self.controleur.etat_moteur().code(),
             moteur_autorise: self.controleur.moteur_autorise(),
             dossier_moteur: self.dossier_moteur.as_deref(),
+            touches: self.controleur.touches(),
             conflits: &conflits,
             raccourcis_disponibles: self.raccourcis.disponibles(),
             langue: self.controleur.langue(),
@@ -693,6 +729,7 @@ impl Pont {
         let appli = fenetre.global::<Appli>();
         appli.set_annonce(texte.into());
         appli.set_annonce_erreur(erreur);
+        appli.set_annonce_annuler("".into());
         let duree = if erreur {
             DUREE_ERREUR_MS
         } else {
@@ -705,9 +742,15 @@ impl Pont {
     fn relever_annonce(&mut self, fenetre: &FenetrePrincipale) {
         if let Some(annonce) = self.controleur.prendre_annonce() {
             self.annoncer(fenetre, &annonce.texte, annonce.erreur);
+            if let Some(id) = annonce.annuler {
+                // Le temps de lire, puis de viser le lien.
+                fenetre.global::<Appli>().set_annonce_annuler(id.into());
+                self.annonce_jusqua_ms = horloge_systeme() + DUREE_ERREUR_MS;
+            }
         } else if self.annonce_jusqua_ms != 0 && horloge_systeme() > self.annonce_jusqua_ms {
             self.annonce_jusqua_ms = 0;
             fenetre.global::<Appli>().set_annonce("".into());
+            fenetre.global::<Appli>().set_annonce_annuler("".into());
         }
         for _ in 0..self.controleur.prendre_bips() {
             self.systeme.bip.bip();
@@ -733,8 +776,11 @@ impl Pont {
             .regler_touches_de_test(self.controleur.touches_de_test_actives());
         // Une touche de réponse refusée par le système au moment où le test la réserve : le
         // contrôleur le dit, une fois par test (ticket 30).
+        let langue = self.controleur.langue();
+        let mortes = self.raccourcis.touches_de_test_mortes();
         self.controleur
-            .signaler_touches_mortes(self.raccourcis.touches_de_test_mortes());
+            .signaler_touches_mortes(textes::touches::noms_touches(&mortes, langue));
+        self.veiller_sur_la_saisie(fenetre);
         actions.extend(
             self.raccourcis
                 .actions(t, self.controleur.reecoute_possible()),
@@ -913,7 +959,7 @@ impl Pont {
                     fenetre.global::<Appli>().set_ecran(self.ecran_du_test());
                 }
             }
-            Action::ActiverProfil(rang) => c.activer_profil_numero(rang),
+            Action::ActiverProfil(rang) => c.activer_profil_numero(rang, t),
             Action::BasculerEgaliseur => c.basculer_egaliseur(),
         }
     }
@@ -943,6 +989,7 @@ impl Pont {
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
+    /// - `couper` : coupe l'égaliseur, ou le remet ;
     /// - `musique:<chemin>` : choisit un morceau et attend qu'il soit lu ; `etape` passe
     ///   l'étape du parcours en cours ;
     /// - `activer`, `revenir` : l'écran Résultat ;
@@ -965,8 +1012,29 @@ impl Pont {
                         self.controleur.regler_bande(bande, gain);
                     }
                 }
+                // Une copie du profil actif, rangée aux archives, ou jetée (« ranger:corbeille »).
+                "ranger" => {
+                    let actif = self.controleur.id_actif();
+                    if let Some(copie) = self.controleur.dupliquer_profil(&actif, t) {
+                        self.controleur.archiver_profil(&copie, t);
+                        if a == "corbeille" {
+                            self.controleur.jeter_profil(&copie, t);
+                        }
+                    }
+                }
+                // « touche:2:Numpad1 » essaie une touche ; « touche:2 » laisse la saisie ouverte.
+                "touche" => {
+                    self.commencer_saisie(a.parse().unwrap_or(0));
+                    if let Ok(essayee) = b.parse() {
+                        self.proposer_touche(essayee);
+                    }
+                }
+                "jeu" => {
+                    self.prendre_jeu(a.parse().unwrap_or(0));
+                }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
+                "couper" => self.controleur.basculer_egaliseur(),
                 "mode" => fenetre.global::<Test>().set_mode_choisi(a.into()),
                 "test" => {
                     fenetre.global::<Test>().set_intervalle_s(10);
@@ -1033,8 +1101,8 @@ impl Pont {
                     }
                 }
                 "etape" => self.controleur.passer_etape(t),
-                "activer" => self.controleur.activer_resultat(),
-                "revenir" => self.controleur.revenir_reference(),
+                "activer" => self.controleur.activer_resultat(self.maintenant()),
+                "revenir" => self.controleur.revenir_reference(self.maintenant()),
                 "importer" => {
                     self.controleur.importer(std::path::Path::new(a), t);
                 }
@@ -1116,6 +1184,64 @@ fn ecart_pondere_db(spectre: &retro_dsp::Spectre) -> f32 {
         (10.0 * (pondere / brut).log10()) as f32
     } else {
         0.0
+    }
+}
+
+/// Les cartes « Archives » et « Corbeille » (partagées avec `--demo`).
+pub fn lignes_archives(vues: Vec<VueArchive>) -> Vec<LigneRangee> {
+    vues.into_iter()
+        .map(|v| LigneRangee {
+            id: v.id.into(),
+            nom: v.nom.into(),
+            detail: v.detail.into(),
+            avertissement: "".into(),
+        })
+        .collect()
+}
+
+pub fn lignes_corbeille(vues: Vec<VueCorbeille>) -> Vec<LigneRangee> {
+    vues.into_iter()
+        .map(|v| LigneRangee {
+            id: v.id.into(),
+            nom: v.nom.into(),
+            detail: v.detail.into(),
+            avertissement: v.avertissement.into(),
+        })
+        .collect()
+}
+
+/// La carte « Ce que tes oreilles ont déjà dit » (partagée avec `--demo`).
+pub fn pousser_connaissance(profils: &Profils, vue: VueConnaissance) {
+    profils.set_zones_connues(ModelRc::new(VecModel::from(
+        vue.zones
+            .into_iter()
+            .map(|(nom, niveau)| LigneConnue {
+                nom: nom.into(),
+                niveau,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    profils.set_deja_teste(vue.deja_teste);
+    profils.set_prochain_titre(vue.titre.into());
+    profils.set_prochain_bouton(vue.bouton.into());
+    profils.set_prochaine_zone(vue.prochaine.map_or(-1, |rang| rang as i32));
+}
+
+/// Une colonne du graphe de l'écran Résultat.
+pub fn ligne_zone(z: VueZone) -> LigneZone {
+    let (debut, fin) = place_de_zone(z.zone);
+    let rang = Zone::TOUTES.iter().position(|autre| *autre == z.zone);
+    LigneZone {
+        rang: rang.map_or(-1, |r| r as i32),
+        debut,
+        fin,
+        nom: z.nom.into(),
+        plage: z.plage.into(),
+        gain_db: z.gain_db as f32,
+        change: z.change,
+        confiance: z.confiance,
+        duels: z.duels.into(),
+        conclusion: z.conclusion.into(),
     }
 }
 
@@ -1240,6 +1366,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let profils = fenetre.global::<Profils>();
         profils.set_liste(m.profils.clone().into());
         profils.set_versions(m.versions.clone().into());
+        profils.set_archives(m.archives.clone().into());
+        profils.set_corbeille(m.corbeille.clone().into());
         if let Some(actif) = pont.controleur.vue_profils().into_iter().find(|p| p.actif) {
             profils.set_choisi(actif.id.into());
         }
@@ -1255,6 +1383,7 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         fenetre
             .global::<Reglages>()
             .set_raccourcis(m.raccourcis.clone().into());
+        fenetre.global::<Reglages>().set_jeux(m.jeux.clone().into());
         let vue = pont.controleur.vue_reglages();
         fenetre.global::<Appli>().set_rail(vue.rail);
         fenetre
@@ -1343,16 +1472,24 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let t = p.maintenant();
         p.controleur.enregistrer_egaliseur(t);
     }));
+    egaliseur.on_verifier(agir!(|p, f| {
+        let t = p.maintenant();
+        if p.controleur.verifier_egaliseur(t) {
+            f.global::<Appli>().set_ecran(Ecran::Duels);
+        }
+    }));
 
     let profils = fenetre.global::<Profils>();
     profils.on_choisir(agir!(|p, f, id| {
         f.global::<Profils>().set_choisi(id);
     }));
     profils.on_activer(agir!(|p, f, id| {
-        p.controleur.activer_profil(&id);
+        let t = p.maintenant();
+        p.controleur.activer_profil(&id, t);
     }));
     profils.on_activer_version(agir!(|p, f, id, numero| {
-        p.controleur.activer_version(&id, numero.max(0) as u32);
+        let t = p.maintenant();
+        p.controleur.activer_version(&id, numero.max(0) as u32, t);
     }));
     // « Comparer à l'aveugle » une version avec la version active (ticket 27). La référence
     // d'un test est le profil actif : on l'active d'abord s'il ne l'est pas.
@@ -1363,7 +1500,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .iter()
             .any(|v| v.actif && v.id == id.as_str());
         if !deja {
-            p.controleur.activer_profil(&id);
+            let t = p.maintenant();
+            p.controleur.activer_profil(&id, t);
         }
         let t = p.maintenant();
         if p.controleur.comparer_version(numero.max(0) as u32, t) {
@@ -1378,6 +1516,21 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         if let Some(nouveau) = p.controleur.dupliquer_profil(&id, t) {
             f.global::<Profils>().set_choisi(nouveau.into());
         }
+    }));
+    profils.on_archiver(agir!(|p, f, id| {
+        let t = p.maintenant();
+        p.controleur.archiver_profil(&id, t);
+        f.global::<Profils>().set_choisi("".into());
+    }));
+    profils.on_jeter(agir!(|p, f, id| {
+        let t = p.maintenant();
+        p.controleur.jeter_profil(&id, t);
+    }));
+    profils.on_ressortir(agir!(|p, f, id| {
+        p.controleur.ressortir_profil(&id);
+    }));
+    profils.on_effacer(agir!(|p, f, id| {
+        p.controleur.effacer_profil(&id);
     }));
     profils.on_creer_depuis_preset(agir!(|p, f, nom| {
         let t = p.maintenant();
@@ -1422,7 +1575,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .iter()
             .any(|v| v.actif && v.id == id.as_str());
         if !deja {
-            p.controleur.activer_profil(&id);
+            let t = p.maintenant();
+            p.controleur.activer_profil(&id, t);
         }
         f.global::<Appli>().set_ecran(Ecran::Tester);
     }));
@@ -1511,13 +1665,21 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
 
     let resultat = fenetre.global::<Resultat>();
     resultat.on_activer(agir!(|p, f| {
-        p.controleur.activer_resultat();
+        let t = p.maintenant();
+        p.controleur.activer_resultat(t);
     }));
     resultat.on_revenir_reference(agir!(|p, f| {
-        p.controleur.revenir_reference();
+        let t = p.maintenant();
+        p.controleur.revenir_reference(t);
     }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);
+    }));
+    resultat.on_garder_ancien(agir!(|p, f| {
+        let nom = p.controleur.vue_appli().profil_actif;
+        let texte = textes::annonce_ancien_garde(&nom, p.controleur.langue());
+        p.controleur.montrer_annonce(texte, false);
+        f.global::<Appli>().set_ecran(Ecran::Accueil);
     }));
     resultat.on_nouveau_test(agir!(|p, f| {
         f.global::<Appli>().set_ecran(Ecran::Tester);
@@ -1573,6 +1735,24 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         f.global::<Test>()
             .set_intervalle_s(p.controleur.vue_reglages().intervalle_s as i32);
     }));
+    // La fin commune (`finir_changement`) arrête une réécoute que l'ancienne touche tenait.
+    reglages.on_changer_touche(agir!(|p, f, rang| {
+        let actions = p.commencer_saisie(rang.max(0) as usize);
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_annuler_saisie(agir!(|p, f| {
+        let actions = p.annuler_saisie();
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_prendre_jeu(agir!(|p, f, rang| {
+        let actions = p.prendre_jeu(rang.max(0) as usize);
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_remettre_touches(agir!(|p, f| {
+        let actions = p.touches_d_origine();
+        p.finir_changement(f, actions);
+    }));
+    touches::ecouter_clavier(fenetre, &pont);
     reglages.on_importer(agir!(|p, f| {
         importer(p, f);
     }));

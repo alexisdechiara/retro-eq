@@ -2,6 +2,7 @@
 //! 1000 × 240. En x, la fréquence sur une échelle logarithmique (20 Hz à gauche, 20 kHz à
 //! droite) ; en y, 10 unités par dB autour du milieu (120), donc ±12 dB visibles.
 
+use retro_core::Zone;
 use retro_dsp::{frequences_log, Courbe};
 
 const LARGEUR: f64 = 1000.0;
@@ -12,15 +13,37 @@ const POINTS: usize = 160;
 /// Le chemin SVG de la forme de la courbe, **sans** le préampli : il décale tout vers le
 /// bas sans changer la forme, et c'est la forme qu'on veut lire.
 pub fn chemin_svg(courbe: &Courbe) -> String {
+    tracer(courbe, |i| i > 0)
+}
+
+/// La même courbe en tirets, pour « Avant ». Slint ne sait pas dessiner un trait en tirets :
+/// on lève le crayon un segment sur trois.
+pub fn chemin_en_tirets(courbe: &Courbe) -> String {
+    tracer(courbe, |i| i % 3 != 0)
+}
+
+/// `relie(i)` dit si le point `i` est relié au précédent.
+fn tracer(courbe: &Courbe, relie: impl Fn(usize) -> bool) -> String {
     let frequences = frequences_log(POINTS);
     let mut chemin = String::with_capacity(POINTS * 14);
     for (i, f) in frequences.iter().enumerate() {
         let x = LARGEUR * i as f64 / (POINTS - 1) as f64;
         let y = (HAUTEUR / 2.0 - UNITES_PAR_DB * courbe.reponse_db(*f)).clamp(0.0, HAUTEUR);
-        chemin.push_str(if i == 0 { "M " } else { " L " });
+        if i > 0 {
+            chemin.push(' ');
+        }
+        chemin.push_str(if relie(i) { "L " } else { "M " });
         chemin.push_str(&format!("{x:.1} {y:.1}"));
     }
     chemin
+}
+
+/// Où une zone commence et finit sur la largeur du graphe, de 0 à 1 (même échelle que les
+/// courbes : logarithmique, de 20 Hz à 20 kHz).
+pub fn place_de_zone(zone: Zone) -> (f32, f32) {
+    let place = |hz: f64| ((hz / 20.0).ln() / 1000f64.ln()) as f32;
+    let (bas, haut) = zone.bornes_hz();
+    (place(bas), place(haut))
 }
 
 #[cfg(test)]
@@ -70,5 +93,25 @@ mod tests {
         assert!(points(&chemin_svg(&courbe))
             .iter()
             .all(|&(x, y)| (0.0..=1000.0).contains(&x) && (0.0..=240.0).contains(&y)));
+    }
+
+    #[test]
+    fn les_tirets_passent_par_les_memes_points_en_levant_le_crayon() {
+        let courbe = courbe_10_bandes([0.0, 3.0, 0.0, -2.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0]);
+        let (plein, tirets) = (chemin_svg(&courbe), chemin_en_tirets(&courbe));
+        assert_eq!(points(&plein), points(&tirets));
+        assert_eq!(plein.matches('M').count(), 1);
+        assert_eq!(tirets.matches('M').count(), 54);
+    }
+
+    #[test]
+    fn les_zones_couvrent_tout_le_graphe_sans_trou() {
+        let mut fin_precedente = 0.0;
+        for zone in Zone::TOUTES {
+            let (debut, fin) = place_de_zone(zone);
+            assert!((debut - fin_precedente).abs() < 1e-6 && fin > debut);
+            fin_precedente = fin;
+        }
+        assert!((fin_precedente - 1.0).abs() < 1e-6);
     }
 }

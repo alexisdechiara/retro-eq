@@ -47,6 +47,43 @@ pub enum ErreurProfil {
     Invalide(String),
 }
 
+/// Où est rangé un profil (ADR-0014). Un `enum` plutôt que deux dates facultatives : un
+/// profil ne peut pas être à la fois dans les archives et dans la corbeille.
+///
+/// Les instants sont en millisecondes depuis 1970, comme les horodatages des journaux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Place {
+    /// Dans « Mes profils ».
+    #[default]
+    EnService,
+    /// Hors de la liste, gardé en entier et sans limite de temps.
+    Archives { depuis_ms: u64 },
+    /// Effacé pour de bon après [`DUREE_CORBEILLE_MS`]. `archive_ms` garde la date
+    /// d'archivage, pour remettre le profil exactement où il était.
+    Corbeille { depuis_ms: u64, archive_ms: u64 },
+}
+
+/// Un profil reste 30 jours dans la corbeille.
+pub const DUREE_CORBEILLE_MS: u64 = 30 * 24 * 3600 * 1000;
+
+impl Place {
+    /// Quand un profil de la corbeille sera effacé pour de bon.
+    pub fn efface_le_ms(self) -> Option<u64> {
+        match self {
+            Place::Corbeille { depuis_ms, .. } => {
+                Some(depuis_ms.saturating_add(DUREE_CORBEILLE_MS))
+            }
+            _ => None,
+        }
+    }
+
+    /// Vrai quand les 30 jours sont passés.
+    pub fn a_effacer(self, maintenant_ms: u64) -> bool {
+        self.efface_le_ms().is_some_and(|fin| maintenant_ms >= fin)
+    }
+}
+
 /// Un réglage d'égaliseur nommé, avec toutes ses versions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "ProfilFichier")]
@@ -56,6 +93,7 @@ pub struct Profil {
     versions: Vec<Version>,
     active: u32,
     reduction_bruit: Option<bool>,
+    place: Place,
 }
 
 /// Le profil tel qu'il est lu sur le disque, avant vérification (voir `TryFrom`).
@@ -67,6 +105,9 @@ struct ProfilFichier {
     active: u32,
     #[serde(default)]
     reduction_bruit: Option<bool>,
+    /// Absent des profils écrits avant les archives : ils sont en service.
+    #[serde(default)]
+    place: Place,
 }
 
 impl TryFrom<ProfilFichier> for Profil {
@@ -91,6 +132,7 @@ impl TryFrom<ProfilFichier> for Profil {
             versions: f.versions,
             active: f.active,
             reduction_bruit: f.reduction_bruit,
+            place: f.place,
         })
     }
 }
@@ -117,11 +159,44 @@ impl Profil {
             }],
             active: 1,
             reduction_bruit: None,
+            place: Place::default(),
         }
     }
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    pub fn place(&self) -> Place {
+        self.place
+    }
+
+    /// Sort le profil de la liste. Sans effet s'il n'y est plus.
+    pub fn archiver(&mut self, t: u64) {
+        if self.place == Place::EnService {
+            self.place = Place::Archives { depuis_ms: t };
+        }
+    }
+
+    /// Met un profil **archivé** à la corbeille. Sans effet sur les autres : on ne jette
+    /// jamais directement un profil de la liste.
+    pub fn jeter(&mut self, t: u64) {
+        if let Place::Archives { depuis_ms } = self.place {
+            self.place = Place::Corbeille {
+                depuis_ms: t,
+                archive_ms: depuis_ms,
+            };
+        }
+    }
+
+    /// Revient d'un cran : de la corbeille aux archives, des archives à la liste.
+    pub fn ressortir(&mut self) {
+        self.place = match self.place {
+            Place::Corbeille { archive_ms, .. } => Place::Archives {
+                depuis_ms: archive_ms,
+            },
+            _ => Place::EnService,
+        };
     }
 
     pub fn nom(&self) -> &str {
@@ -228,6 +303,45 @@ mod tests {
                 q: 1.0,
             }],
         }
+    }
+
+    #[test]
+    fn un_profil_va_aux_archives_puis_a_la_corbeille_et_revient_cran_par_cran() {
+        let mut p = Profil::nouveau("a", "A", Courbe::default(), Origine::Manuel, "d");
+        assert_eq!(p.place(), Place::EnService);
+        p.jeter(5); // pas depuis la liste
+        assert_eq!(p.place(), Place::EnService);
+        p.archiver(10);
+        p.archiver(11); // déjà archivé : la date ne bouge pas
+        assert_eq!(p.place(), Place::Archives { depuis_ms: 10 });
+        p.jeter(20);
+        assert_eq!(p.place().efface_le_ms(), Some(20 + DUREE_CORBEILLE_MS));
+        p.ressortir();
+        assert_eq!(p.place(), Place::Archives { depuis_ms: 10 });
+        p.ressortir();
+        assert_eq!(p.place(), Place::EnService);
+    }
+
+    #[test]
+    fn la_corbeille_dure_trente_jours_et_les_archives_toujours() {
+        let mut p = Profil::nouveau("a", "A", Courbe::default(), Origine::Manuel, "d");
+        p.archiver(0);
+        assert!(!p.place().a_effacer(u64::MAX));
+        p.jeter(1000);
+        assert!(!p.place().a_effacer(1000 + DUREE_CORBEILLE_MS - 1));
+        assert!(p.place().a_effacer(1000 + DUREE_CORBEILLE_MS));
+    }
+
+    #[test]
+    fn la_place_est_gardee_et_un_ancien_fichier_est_en_service() {
+        let mut p = Profil::nouveau("a", "A", Courbe::default(), Origine::Manuel, "d");
+        p.archiver(10);
+        p.jeter(20);
+        let mut json = serde_json::to_value(&p).unwrap();
+        assert_eq!(serde_json::from_value::<Profil>(json.clone()).unwrap(), p);
+        json.as_object_mut().unwrap().remove("place");
+        let ancien: Profil = serde_json::from_value(json).unwrap();
+        assert_eq!(ancien.place(), Place::EnService);
     }
 
     #[test]

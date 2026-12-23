@@ -14,6 +14,7 @@ mod dates;
 mod debut;
 mod essai;
 mod mises_a_jour;
+mod rangement;
 mod sons;
 #[cfg(test)]
 mod tests;
@@ -36,11 +37,12 @@ use retro_core::autoeq_base::ErreurBase;
 use retro_core::formats::{self, ErreurFormat, Format};
 use retro_core::{
     duel_verification, duels_clos_du_journal, duels_pour_empreinte, empreinte,
-    plan_avec_historique, ContexteReprise, Cote, Depot, Deroulement, DuelClos, Effet, Entree,
-    ErreurDepot, ErreurProfil, ErreurReprise, EtatAbx, EtatMoteurSauve, EtatTest, Evenement,
-    EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal,
-    Langue, Mode, Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli,
-    ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon, Stimulus, Version, Zone,
+    plan_avec_historique, prochaine_zone, zones_connues, ContexteReprise, Cote, Depot, Deroulement,
+    DuelClos, Effet, Entree, ErreurDepot, ErreurProfil, ErreurReprise, EtatAbx, EtatMoteurSauve,
+    EtatTest, Evenement, EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel,
+    HistoriquePlan, Journal, Langue, Mode, Navigation, Origine, ParametresTest, Profil,
+    RaisonPause, ReglagesAppli, ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon,
+    Stimulus, Touches, Version, Zone,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -74,6 +76,8 @@ pub enum ErreurControleur {
     ProfilInconnu,
     #[error("Aucun profil actif : choisis ou crée un profil d’abord.")]
     AucunProfil,
+    #[error("C’est le profil actif : active un autre profil avant d’archiver celui-ci.")]
+    ProfilActifIndispensable,
     #[error("Un test est en cours : termine-le ou arrête-le d’abord.")]
     TestEnCours,
     #[error("Enregistre ou annule d’abord tes changements dans l’égaliseur.")]
@@ -256,6 +260,10 @@ pub struct Controleur {
     options: Options,
     reglages: ReglagesAppli,
     profils: Vec<Profil>,
+    /// Les profils archivés ou dans la corbeille (voir `rangement.rs`).
+    ranges: Vec<Profil>,
+    /// Prochaine recherche de profils jetés depuis plus de 30 jours.
+    corbeille_a_verifier_ms: u64,
     /// Identifiant du profil actif.
     actif: Option<String>,
     brouillon: Option<Brouillon>,
@@ -334,6 +342,7 @@ impl Controleur {
                     options.langue_systeme,
                 ),
                 erreur: true,
+                annuler: None,
             });
             reglages
         });
@@ -351,6 +360,7 @@ impl Controleur {
             annonce = Some(Annonce {
                 texte: textes::erreur(&e, langue),
                 erreur: true,
+                annuler: None,
             });
         }
         let liste = depot.lister_profils()?;
@@ -362,8 +372,10 @@ impl Controleur {
                     langue,
                 ),
                 erreur: true,
+                annuler: None,
             });
         }
+        let (profils, ranges) = Controleur::separer(liste.profils);
         let choix = ChoixTest {
             mode: "duels-en-jeu".to_string(),
             precis: false,
@@ -377,7 +389,9 @@ impl Controleur {
             moteur,
             options,
             reglages,
-            profils: liste.profils,
+            profils,
+            ranges,
+            corbeille_a_verifier_ms: 0,
             actif: None,
             brouillon: None,
             test: None,
@@ -404,6 +418,7 @@ impl Controleur {
             bilan_verification: None,
             sons: sons::Etat::default(),
         };
+        c.vider_corbeille_perimee(maintenant_ms);
         c.charger_mises_a_jour();
         c.retrouver_profil_actif(maintenant_ms)?;
         // Si `etat-moteur.json` manquait ou ne dit plus la même chose que les profils (fichier
@@ -437,8 +452,14 @@ impl Controleur {
             return Ok(());
         }
         if self.profils.is_empty() {
+            // « mon-profil » peut exister dans les archives : on n'écrase pas son fichier.
+            let id = if self.ranges.iter().any(|p| p.id() == "mon-profil") {
+                self.nouvel_id(t)
+            } else {
+                "mon-profil".to_string()
+            };
             let profil = Profil::nouveau(
-                "mon-profil",
+                id,
                 textes::profil_par_defaut(self.reglages.langue),
                 Courbe::default(),
                 Origine::Preset,
@@ -715,6 +736,7 @@ impl Controleur {
         self.annonce = Some(Annonce {
             texte: texte.into(),
             erreur: false,
+            annuler: None,
         });
     }
 
@@ -722,6 +744,7 @@ impl Controleur {
         self.annonce = Some(Annonce {
             texte: textes::erreur(&erreur, self.reglages.langue),
             erreur: true,
+            annuler: None,
         });
     }
 
@@ -783,7 +806,14 @@ impl Controleur {
         let base = format!("p{t}");
         let mut id = base.clone();
         let mut n = 2;
-        while self.profils.iter().any(|p| p.id() == id) {
+        // Les profils rangés comptent aussi : leur fichier est toujours là.
+        let pris = |id: &str| {
+            self.profils
+                .iter()
+                .chain(&self.ranges)
+                .any(|p| p.id() == id)
+        };
+        while pris(&id) {
             id = format!("{base}-{n}");
             n += 1;
         }
@@ -924,13 +954,14 @@ impl Controleur {
         });
     }
 
-    /// Coupe ou remet l'égaliseur (Ctrl+Alt+0). Le moteur reste en place, à plat.
+    /// Coupe ou remet l'égaliseur (Ctrl+Maj+0). Le moteur reste en place, à plat.
     pub fn basculer_egaliseur(&mut self) {
         // Tant que l'accord n'est pas donné, il n'y a rien à couper : on le dit.
         if !self.reglages.moteur_autorise && !self.options.moteur_absent {
             self.annonce = Some(Annonce {
                 texte: textes::annonce_pas_encore_active(self.reglages.langue).to_string(),
                 erreur: true,
+                annuler: None,
             });
             return;
         }
@@ -1070,49 +1101,123 @@ impl Controleur {
         });
     }
 
+    /// « Vérifier en duel » depuis l'Égaliseur : enregistre le réglage en cours comme une
+    /// nouvelle version, puis la compare à l'aveugle à celle qu'elle remplace. Rend vrai si
+    /// le test est parti. Si aucun test n'est possible, rien n'est enregistré : le réglage
+    /// reste en cours et l'annonce dit pourquoi.
+    pub fn verifier_egaliseur(&mut self, t: u64) -> bool {
+        let pret = if self.test_en_cours() {
+            Err(ErreurControleur::TestEnCours)
+        } else if self.options.moteur_absent {
+            Err(ErreurControleur::MoteurAbsent)
+        } else if !self.reglages.moteur_autorise {
+            Err(ErreurControleur::MoteurNonAutorise)
+        } else {
+            self.profil_actif()
+                .map(|p| (p.id().to_string(), p.numero_actif()))
+        };
+        let (id, avant) = match pret {
+            Ok(depart) => depart,
+            Err(erreur) => {
+                self.signaler(erreur);
+                return false;
+            }
+        };
+        if self.brouillon.is_some() {
+            self.enregistrer_egaliseur(t);
+        }
+        // Rien de nouveau (enregistrement raté, ou rien n'avait changé) : pas de duel.
+        if self.profil(&id).map(Profil::numero_actif).ok() == Some(avant) {
+            return false;
+        }
+        self.comparer_version(avant, t)
+    }
+
+    /// Avant de quitter le profil ou l'appli : les changements pas encore enregistrés
+    /// deviennent une version, comme si l'utilisateur avait cliqué « Enregistrer ». « Rien
+    /// n'est jamais supprimé » vaut aussi pour eux. Rend la phrase qui le dit, ou `None` s'il
+    /// n'y avait rien à garder (pas de brouillon, ou un brouillon revenu à la version active).
+    fn garder_brouillon(&mut self, t: u64) -> Issue<Option<String>> {
+        let Some(brouillon) = &self.brouillon else {
+            return Ok(None);
+        };
+        let courbe = brouillon.courbe();
+        let date = self.date(t);
+        // On travaille sur une copie : si l'écriture sur le disque échoue, ni le profil en
+        // mémoire ni le brouillon n'ont bougé.
+        let mut profil = self.profil_actif()?.clone();
+        // On compare au réglage relu dans les faders, pas à la courbe d'origine : le passage
+        // par les faders peut réordonner les filtres sans rien changer au son.
+        let intacte = Brouillon::depuis(&profil.version_active().courbe).courbe() == courbe;
+        if intacte {
+            self.brouillon = None;
+            return Ok(None);
+        }
+        let pas = profil.version_active().pas_par_zone;
+        let numero = profil.ajouter_version(courbe, Origine::Manuel, pas, date);
+        profil.activer(numero)?;
+        self.depot.sauver_profil(&profil)?;
+        let phrase = textes::annonce_brouillon_garde(numero, profil.nom(), self.reglages.langue);
+        let id = profil.id().to_string();
+        *self.profil_mut(&id)? = profil;
+        self.brouillon = None;
+        Ok(Some(phrase))
+    }
+
     // ----- Profils -----
 
-    /// Active un profil : sa version active devient ce qu'on entend.
-    pub fn activer_profil(&mut self, id: &str) {
+    /// Active un profil : sa version active devient ce qu'on entend. Les changements en cours
+    /// dans l'égaliseur sont gardés avant (voir [`Self::garder_brouillon`]).
+    pub fn activer_profil(&mut self, id: &str, t: u64) {
         self.tenter(|c| {
             c.exiger_pas_de_test()?;
             let nom = c.profil(id)?.nom().to_string();
+            let garde = c.garder_brouillon(t)?;
             c.actif = Some(id.to_string());
-            c.brouillon = None;
             c.sauver_etat_moteur()?;
             c.appliquer_courbe_du_jour()?;
-            Ok(Some(textes::annonce_profil_active(&nom, c.reglages.langue)))
+            Ok(Some(textes::a_la_suite(
+                textes::annonce_profil_active(&nom, c.reglages.langue),
+                garde,
+            )))
         });
     }
 
-    /// Active le n-ième profil de la liste (Ctrl+Alt+1 à 4), à partir de 1.
-    pub fn activer_profil_numero(&mut self, rang: usize) {
+    /// Active le n-ième profil de la liste (Ctrl+Maj+1 à 4), à partir de 1.
+    pub fn activer_profil_numero(&mut self, rang: usize, t: u64) {
         if let Some(id) = rang
             .checked_sub(1)
             .and_then(|i| self.profils.get(i))
             .map(|p| p.id().to_string())
         {
-            self.activer_profil(&id);
+            self.activer_profil(&id, t);
         }
     }
 
     /// Rend active une version d'un profil. Toujours réversible : aucune version ne disparaît.
-    pub fn activer_version(&mut self, id: &str, numero: u32) {
+    pub fn activer_version(&mut self, id: &str, numero: u32, t: u64) {
         self.tenter(|c| {
             c.exiger_pas_de_test()?;
+            // Seulement si la version demandée existe : sinon rien ne doit bouger.
+            if c.profil(id)?.version(numero).is_none() {
+                return Err(ErreurProfil::VersionInconnue(numero).into());
+            }
+            let garde = if c.actif.as_deref() == Some(id) {
+                c.garder_brouillon(t)?
+            } else {
+                None
+            };
             let profil = c.profil_mut(id)?;
             profil.activer(numero)?;
             let (profil, nom) = (profil.clone(), profil.nom().to_string());
             c.depot.sauver_profil(&profil)?;
             if c.actif.as_deref() == Some(id) {
-                c.brouillon = None;
                 c.sauver_etat_moteur()?;
                 c.appliquer_courbe_du_jour()?;
             }
-            Ok(Some(textes::annonce_version_activee(
-                numero,
-                &nom,
-                c.reglages.langue,
+            Ok(Some(textes::a_la_suite(
+                textes::annonce_version_activee(numero, &nom, c.reglages.langue),
+                garde,
             )))
         });
     }
@@ -1375,6 +1480,26 @@ impl Controleur {
 
     pub fn regler_bip(&mut self, valeur: bool) {
         self.reglages.bip = valeur;
+        self.sauver_reglages();
+    }
+
+    /// Les combinaisons des raccourcis globaux (ADR-0015).
+    pub fn touches(&self) -> &Touches {
+        &self.reglages.touches
+    }
+
+    /// Une phrase à montrer un instant, décidée hors du contrôleur (la saisie d'un raccourci
+    /// demande au système, que le contrôleur ne connaît pas).
+    pub fn montrer_annonce(&mut self, texte: String, erreur: bool) {
+        self.annonce = Some(Annonce {
+            texte,
+            erreur,
+            annuler: None,
+        });
+    }
+
+    pub fn regler_touches(&mut self, touches: Touches) {
+        self.reglages.touches = touches;
         self.sauver_reglages();
     }
 
@@ -1766,6 +1891,7 @@ impl Controleur {
             .trim()
             .to_string(),
             erreur: true,
+            annuler: None,
         });
     }
 
@@ -1830,6 +1956,7 @@ impl Controleur {
     /// Retente aussi de remettre une référence refusée, test en cours ou non.
     pub fn tic(&mut self, t: u64) {
         self.retenter_reference(t, false);
+        self.vider_corbeille_perimee(t);
         if self.verification_en_cours() {
             return self.tic_verification(t);
         }
@@ -1951,6 +2078,14 @@ impl Controleur {
         if self.test_en_cours() {
             self.mettre_en_pause(t);
         }
+        // Le moteur continue d'appliquer la dernière courbe une fois l'appli fermée : sans
+        // cela, on entendrait un réglage que plus rien ne retient, perdu au lancement suivant.
+        self.tenter(|c| {
+            if c.garder_brouillon(t)?.is_some() {
+                c.sauver_etat_moteur()?;
+            }
+            Ok(None)
+        });
         // Une dernière chance pour une référence que le moteur avait refusée.
         self.retenter_reference(t, true);
     }
@@ -2009,42 +2144,42 @@ impl Controleur {
     // ----- Résultat -----
 
     /// Active ce que le test propose : la nouvelle version, ou l'autre profil s'il a gagné.
-    pub fn activer_resultat(&mut self) {
+    pub fn activer_resultat(&mut self, t: u64) {
         let Some(dernier) = self.resultat.as_ref() else {
             return self.signaler(ErreurControleur::AucunResultat);
         };
         let profil_id = dernier.profil_id.clone();
         if let Some(numero) = dernier.autre_version {
             // Comparaison de versions : l'autre version devient l'active.
-            self.activer_version(&profil_id, numero);
+            self.activer_version(&profil_id, numero, t);
             if self.actif.as_deref() != Some(&profil_id) {
-                self.activer_profil(&profil_id);
+                self.activer_profil(&profil_id, t);
             }
             return;
         }
         match (dernier.version_nouvelle, dernier.autre.clone()) {
             (Some(numero), _) => {
-                self.activer_version(&profil_id, numero);
+                self.activer_version(&profil_id, numero, t);
                 if self.actif.as_deref() != Some(&profil_id) {
-                    self.activer_profil(&profil_id);
+                    self.activer_profil(&profil_id, t);
                 }
             }
-            (None, Some((autre_id, _))) => self.activer_profil(&autre_id),
+            (None, Some((autre_id, _))) => self.activer_profil(&autre_id, t),
             (None, None) => {}
         }
     }
 
     /// « Revenir à la référence » : la version d'avant le test redevient active.
-    pub fn revenir_reference(&mut self) {
+    pub fn revenir_reference(&mut self, t: u64) {
         let Some(dernier) = self.resultat.as_ref() else {
             return self.signaler(ErreurControleur::AucunResultat);
         };
         let (profil_id, numero) = (dernier.profil_id.clone(), dernier.version_reference);
         if dernier.version_nouvelle.is_some() || dernier.autre_version.is_some() {
-            self.activer_version(&profil_id, numero);
+            self.activer_version(&profil_id, numero, t);
         }
         if self.actif.as_deref() != Some(&profil_id) {
-            self.activer_profil(&profil_id);
+            self.activer_profil(&profil_id, t);
         }
     }
 
@@ -2093,11 +2228,21 @@ impl Controleur {
             filtres_supplementaires: brouillon.faders.supplementaires.len(),
             courbe,
             modifie: self.brouillon.is_some(),
+            prochaine_version: self
+                .profil_actif()
+                .ok()
+                .and_then(|p| p.versions().last())
+                .map_or(1, |v| v.numero + 1),
             profil: self
                 .profil_actif()
                 .map(|p| p.nom().to_string())
                 .unwrap_or_default(),
         }
+    }
+
+    /// L'identifiant du profil actif, vide s'il n'y en a pas.
+    pub fn id_actif(&self) -> String {
+        self.actif.clone().unwrap_or_default()
     }
 
     pub fn vue_profils(&self) -> Vec<VueProfil> {
@@ -2348,12 +2493,14 @@ impl Controleur {
                 .zones
                 .iter()
                 .map(|z| VueZone {
+                    zone: z.zone,
                     nom: textes::nom_zone(z.zone, l).to_string(),
                     plage: textes::plage_zone(z.zone, l),
                     gain_db: z.gain_db,
                     change: z.est_changee(),
                     confiance: textes::niveau_confiance(z.confiance),
-                    detail: textes::detail_zone(z, r.controles.rien_retenu, l),
+                    duels: textes::duels_de_zone(z, l),
+                    conclusion: textes::conclusion_de_zone(z, r.controles.rien_retenu, l),
                 })
                 .collect(),
             applis: r
@@ -2392,6 +2539,21 @@ impl Controleur {
 
     /// L'Empreinte d'un profil (ticket 28) : les réponses de tous ses tests terminés,
     /// regroupées par appli au premier plan. Relue dans les journaux à chaque appel.
+    /// Ce dont dépend l'Empreinte, sans lire les journaux : leur nom et leur taille. Tant que
+    /// cette liste ne change pas, l'Empreinte non plus ; l'interface évite ainsi de relire
+    /// tous les tests du disque à chaque mouvement de fader.
+    pub fn empreinte_journaux(&self) -> Vec<(String, u64)> {
+        let dossier = self.depot.dossier().join("tests");
+        self.ids_journaux()
+            .into_iter()
+            .map(|id| {
+                let taille =
+                    std::fs::metadata(dossier.join(format!("{id}.jsonl"))).map_or(0, |m| m.len());
+                (id, taille)
+            })
+            .collect()
+    }
+
     pub fn vue_empreinte(&self, profil_id: &str) -> Vec<VueGoutAppli> {
         let l = self.reglages.langue;
         let mut duels = Vec::new();
@@ -2419,6 +2581,47 @@ impl Controleur {
                     .map_or(0, |t| textes::niveau_confiance(t.confiance)),
             })
             .collect()
+    }
+
+    /// Ce que les tests terminés du profil actif disent de chaque zone, et la zone à tester
+    /// ensuite. Relu dans les journaux à chaque appel, comme l'Empreinte.
+    pub fn vue_connaissance(&self) -> VueConnaissance {
+        let l = self.reglages.langue;
+        let mut tests = Vec::new();
+        for id in self.ids_journaux() {
+            let Ok(lecture) = self.depot.lire_journal(&id) else {
+                continue;
+            };
+            let du_profil = matches!(
+                lecture.entrees.first(),
+                Some(Entree::TestDemarre { profil_id, .. }) if Some(profil_id) == self.actif.as_ref()
+            );
+            if du_profil {
+                tests.extend(lecture.entrees.into_iter().filter_map(|e| match e {
+                    Entree::TestTermine {
+                        resultat,
+                        horodatage_ms,
+                    } => Some((resultat.zones, horodatage_ms)),
+                    _ => None,
+                }));
+            }
+        }
+        let etat = zones_connues(tests.iter().map(|(zones, fin)| (zones.as_slice(), *fin)));
+        let prochaine = prochaine_zone(&etat);
+        let jamais = prochaine.is_some_and(|z| etat[z.index()].confiance.is_none());
+        VueConnaissance {
+            zones: etat
+                .iter()
+                .map(|z| {
+                    let niveau = z.confiance.map_or(-1, textes::niveau_confiance);
+                    (textes::nom_zone(z.zone, l).to_string(), niveau)
+                })
+                .collect(),
+            deja_teste: etat.iter().any(|z| z.confiance.is_some()),
+            titre: textes::titre_prochaine_zone(prochaine, jamais, l),
+            prochaine: prochaine.map(|z| z.index()),
+            bouton: prochaine.map_or_else(String::new, |z| textes::tester_zone(z, l)),
+        }
     }
 
     pub fn vue_reglages(&self) -> VueReglages {

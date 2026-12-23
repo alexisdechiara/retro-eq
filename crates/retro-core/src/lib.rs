@@ -11,6 +11,7 @@ pub mod abx;
 pub mod analyse_son;
 pub mod autoeq_base;
 pub mod confiance;
+pub mod connaissance;
 pub mod depot;
 pub mod deroulement;
 pub mod egaliseur;
@@ -27,6 +28,7 @@ pub mod reglages;
 pub mod resultat;
 pub mod son;
 pub mod synthese;
+pub mod touches;
 pub mod zone;
 
 pub use abx::{
@@ -34,6 +36,7 @@ pub use abx::{
     ESSAIS_PAR_SUJET,
 };
 pub use confiance::{risque_hasard, Confiance};
+pub use connaissance::{prochaine_zone, zones_connues, ZoneConnue};
 pub use depot::{Depot, ErreurDepot, EtatMoteurSauve, FichierIgnore, ProfilsListes};
 pub use deroulement::{
     duels_clos_du_journal, duels_pour_empreinte, ContexteReprise, Deroulement, DuelClos, DuelFini,
@@ -49,11 +52,12 @@ pub use plan::{
     HistoriquePlan, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE,
 };
 pub use presets::{presets, Preset};
-pub use profil::{ErreurProfil, Origine, Profil, Version};
+pub use profil::{ErreurProfil, Origine, Place, Profil, Version, DUREE_CORBEILLE_MS};
 pub use reglages::{Langue, Navigation, ReglagesAppli, ReglagesTest};
 pub use resultat::{
     calculer_resultat, courbe_avec_zones, BilanControles, BilanDuels, ComptesSens, PreferenceAppli,
     ResultatTest, ResultatZone,
 };
 pub use son::{Echantillon, SourceSon};
+pub use touches::{Combinaison, Commande, JeuDeTouches, Refus, Touches};
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};

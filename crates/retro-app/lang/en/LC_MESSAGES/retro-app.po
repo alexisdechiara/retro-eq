@@ -66,9 +66,6 @@ msgstr "Keep the same sound playing throughout the test: music, a game or a vide
 msgid "Le test"
 msgstr "The test"
 
-msgid "Maintiens F6 ou F8 pour écouter"
-msgstr "Hold F6 or F8 to listen"
-
 msgid "Pas de test à l’aveugle en cours"
 msgstr "No blind test in progress"
 
@@ -134,12 +131,6 @@ msgstr "X is B"
 
 msgid "X, c’est…"
 msgstr "X is…"
-
-msgid "maintenir F6"
-msgstr "hold F6"
-
-msgid "maintenir F8"
-msgstr "hold F8"
 
 msgid "{} essais · {}"
 msgstr "{} trials · {}"
@@ -379,9 +370,6 @@ msgstr "Overview"
 msgid "Le moteur audio est introuvable : rien n’est égalisé pour l’instant."
 msgstr "The audio engine can’t be found: nothing is being equalised for now."
 
-msgid "Égaliseur pas encore activé : rien n’est écrit dans ta configuration audio tant que tu n’as pas terminé le premier lancement."
-msgstr "Equalizer not enabled yet: nothing is written to your audio configuration until you finish the first launch."
-
 msgid "Ton égaliseur est actif. Envie de l’affiner encore ?"
 msgstr "Your equalizer is on. Want to refine it further?"
 
@@ -435,9 +423,6 @@ msgstr "Turn it off to hear your original sound again."
 
 msgid "Changer de profil"
 msgstr "Switch profile"
-
-msgid "Niveau en direct"
-msgstr "Live level"
 
 msgid "Sortie audio"
 msgstr "Audio output"
@@ -592,17 +577,11 @@ msgstr "B"
 msgid "Annuler"
 msgstr "Undo"
 
-msgid "Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."
-msgstr "Click a cassette, or hold F6 or F8, to listen to A or B whenever you like. Automatic switching then stops for this duel."
-
 msgid "Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre."
 msgstr "Shortcuts with no effect during this test: {}. Another app is holding them: close it, or answer from this window."
 
 msgid "Sans effet : {} (une autre appli les garde)"
 msgstr "No effect: {} (another app is holding them)"
-
-msgid "Plus de 40 min d’écoute : F9 pour faire une pause"
-msgstr "Over 40 min of listening: F9 to take a break"
 
 msgid "DUEL D’ESSAI"
 msgstr "TRIAL DUEL"
@@ -691,32 +670,11 @@ msgstr "During the test, each judged duel only shows your answer. The zone teste
 msgid "Aucun duel jugé pour l’instant. Les réponses apparaîtront ici, une par une."
 msgstr "No duel judged yet. Answers will appear here, one by one."
 
-msgid "Ta courbe, bande par bande. Chaque changement s’entend tout de suite ; les duels restent le meilleur moyen de savoir si tu préfères."
-msgstr "Your curve, band by band. Every change is heard straight away; duels remain the best way to find out what you prefer."
-
-msgid "Profil"
-msgstr "Profile"
-
 msgid "Aucun profil"
 msgstr "No profile"
 
-msgid "graphique · 10 bandes"
-msgstr "graphic · 10 bands"
-
-msgid "Préampli"
-msgstr "Preamp"
-
-msgid "automatique"
-msgstr "automatic"
-
-msgid "manuel"
-msgstr "manual"
-
 msgid "Courbe de réponse de l’égaliseur"
 msgstr "Equalizer response curve"
-
-msgid "Glisse un fader, ou choisis-le au clavier : flèches haut et bas pour un demi-dB, 0 ou Début pour le remettre à zéro. Double-clic : remet la bande à 0."
-msgstr "Drag a fader, or pick it with the keyboard: up and down arrows for half a dB, 0 or Home to reset it to zero. Double-click: resets the band to 0."
 
 msgid "Ce profil contient {} filtres en plus des 10 bandes : ils sont conservés."
 msgstr "This profile contains {} filters on top of the 10 bands: they are kept."
@@ -724,38 +682,11 @@ msgstr "This profile contains {} filters on top of the 10 bands: they are kept."
 msgid "Préampli automatique"
 msgstr "Automatic preamp"
 
-msgid "Le préampli est réglé au plus petit niveau qui évite la saturation avec ta courbe."
-msgstr "The preamp is set to the lowest level that avoids clipping with your curve."
-
-msgid "Préampli (automatique)"
-msgstr "Preamp (automatic)"
-
-msgid "Préampli (manuel)"
-msgstr "Preamp (manual)"
-
 msgid "Baisser le préampli d’un demi-dB"
 msgstr "Lower the preamp by half a dB"
 
 msgid "Monter le préampli d’un demi-dB"
 msgstr "Raise the preamp by half a dB"
-
-msgid "Le réglage manuel est désactivé : en mode automatique, le préampli est le plus petit qui évite la saturation."
-msgstr "Manual adjustment is disabled: in automatic mode, the preamp is the lowest one that avoids clipping."
-
-msgid "Actions"
-msgstr "Actions"
-
-msgid "Remettre à plat"
-msgstr "Reset to flat"
-
-msgid "Enregistrer une nouvelle version"
-msgstr "Save a new version"
-
-msgid "Tu as modifié la courbe. Enregistrer crée une nouvelle version du profil : rien n’est écrasé, tu peux toujours revenir à la précédente."
-msgstr "You’ve changed the curve. Saving creates a new version of the profile: nothing is overwritten, you can always go back to the previous one."
-
-msgid "Aucune modification en cours. Quand tu changes un fader, tu peux enregistrer une nouvelle version ; rien n’est écrasé."
-msgstr "No changes in progress. When you move a fader, you can save a new version; nothing is overwritten."
 
 msgid "Nouveau test"
 msgstr "New test"
@@ -774,9 +705,6 @@ msgstr "Duration"
 
 msgid "Démarrer le test"
 msgstr "Start the test"
-
-msgid "Entrée"
-msgstr "Enter"
 
 msgid "{} branché"
 msgstr "{} connected"
@@ -888,9 +816,6 @@ msgstr "Open"
 msgid "Versions de « {} »"
 msgstr "Versions of “{}”"
 
-msgid "Rien n’est jamais supprimé : chaque test ajoute une version, et tu peux revenir à n’importe laquelle."
-msgstr "Nothing is ever deleted: every test adds a version, and you can go back to any of them."
-
 msgid "Ce profil n’a pas encore de version."
 msgstr "This profile doesn’t have a version yet."
 
@@ -914,9 +839,6 @@ msgstr "Duplicate"
 
 msgid "Exporter"
 msgstr "Export"
-
-msgid "Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions ; rien n’est jamais supprimé."
-msgstr "Your settings stored like cassettes. Pick one to see its versions; nothing is ever deleted."
 
 msgid "Importer un fichier…"
 msgstr "Import a file…"
@@ -947,9 +869,6 @@ msgstr "General"
 
 msgid "Réduire dans la barre des tâches en fermant la fenêtre"
 msgstr "Minimise to the taskbar when closing the window"
-
-msgid "Fermer la fenêtre ne coupe jamais l’égaliseur : le son reste égalisé tant que Retro EQ tourne en arrière-plan."
-msgstr "Closing the window never turns the equalizer off: the sound stays equalised as long as Retro EQ runs in the background."
 
 msgid "Le son est égalisé sur cette sortie."
 msgstr "The sound is equalised on this output."
@@ -990,12 +909,6 @@ msgstr "The test pauses during a call and resumes afterwards."
 msgid "Raccourcis"
 msgstr "Shortcuts"
 
-msgid "Aucun raccourci n’est défini pour l’instant."
-msgstr "No shortcut is set yet."
-
-msgid "! Conflit : cette touche est déjà utilisée par une autre appli. Choisis-en une autre."
-msgstr "! Conflict: another app already uses this key. Pick a different one."
-
 msgid "Apparence"
 msgstr "Appearance"
 
@@ -1007,9 +920,6 @@ msgstr "French is the reference language."
 
 msgid "Navigation"
 msgstr "Navigation"
-
-msgid "Onglets dans la barre de titre, ou colonne d’icônes à gauche."
-msgstr "Tabs in the title bar, or a column of icons on the left."
 
 msgid "Barre du haut"
 msgstr "Top bar"
@@ -1056,20 +966,11 @@ msgstr "No result yet"
 msgid "Le résultat apparaît à la fin d’un test : la courbe avant et après, ce que tes oreilles ont choisi, zone par zone, et le degré de confiance."
 msgstr "The result appears at the end of a test: the curve before and after, what your ears chose, zone by zone, and the confidence level."
 
-msgid "Nouvelle version"
-msgstr "New version"
-
 msgid "Préampli automatique : {}"
 msgstr "Automatic preamp: {}"
 
-msgid "Ce que tes oreilles ont choisi"
-msgstr "What your ears chose"
-
 msgid "Chaque niveau décrit une comparaison prise seule. Indice : elle peut être due au hasard. Probable : elle avait au plus 1 chance sur 4 de tomber ainsi par hasard. Sûr : moins de 6 %. Un test fait plusieurs comparaisons : ces niveaux ne garantissent pas qu’un changement est réel."
 msgstr "Each level describes one comparison taken on its own. Hint: it may be down to chance. Likely: it had at most a 1 in 4 chance of coming out this way by luck. Sure: under 6%. A test makes several comparisons: these levels don’t guarantee that a change is real."
-
-msgid "Aucune zone n’a encore été testée."
-msgstr "No zone has been tested yet."
 
 msgid "Selon l’appli"
 msgstr "By app"
@@ -1098,9 +999,6 @@ msgid "{n} duel"
 msgid_plural "{n} duels"
 msgstr[0] "{n} duel"
 msgstr[1] "{n} duels"
-
-msgid "Garder ce profil"
-msgstr "Keep this profile"
 
 msgid "Ce test ne donne pas de raison d’activer cette version : ta référence reste en place."
 msgstr "This test gives no reason to activate this version: your reference stays in place."
@@ -1162,11 +1060,8 @@ msgstr "What comes out of your headset right now: the signal level and the sound
 msgid "Niveau du signal"
 msgstr "Signal level"
 
-
-
 msgid "Crête"
 msgstr "Peak"
-
 
 msgid "À tes oreilles"
 msgstr "At your ears"
@@ -1322,6 +1217,74 @@ msgstr "Check for updates at startup"
 msgid "Au plus une fois par jour, Retro EQ demande à GitHub si une version plus récente existe. Désactivé, il ne se connecte jamais à Internet de lui-même."
 msgstr "At most once a day, Retro EQ asks GitHub whether a newer version exists. When turned off, it never connects to the Internet on its own."
 
+# ui/ecrans/accueil.slint, ui/ecrans/egaliseur.slint
+msgid "Activer Retro EQ"
+msgstr "Enable Retro EQ"
+
+# ui/ecrans/reglages.slint
+msgid "Dans les deux cas, ton son reste égalisé : Equalizer APO garde ta courbe, même quand Retro EQ est fermé. En arrière-plan, les raccourcis marchent aussi."
+msgstr "Either way, your sound stays equalized: Equalizer APO keeps your curve, even when Retro EQ is closed. In the background, the shortcuts work too."
+
+# ui/ecrans/profils.slint
+msgid "Garder ce nom"
+msgstr "Keep this name"
+
+# ui/ecrans/egaliseur.slint
+msgid "L’égaliseur est coupé : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "The equalizer is off: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/egaliseur.slint
+msgid "Moteur audio absent : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "Audio engine missing: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/profils.slint
+msgid "Nouveau nom du profil"
+msgstr "New profile name"
+
+# ui/ecrans/reglages.slint
+msgid "Onglets dans la barre de titre, ou colonne à gauche."
+msgstr "Tabs in the title bar, or a column on the left."
+
+# ui/ecrans/reglages.slint
+msgid "Oui, rendre le son d’origine"
+msgstr "Yes, restore the original sound"
+
+# ui/ecrans/egaliseur.slint
+msgid "Remettre l’égaliseur"
+msgstr "Turn the equalizer back on"
+
+# ui/ecrans/reglages.slint
+msgid "Rendre le son d’origine…"
+msgstr "Restore the original sound…"
+
+# ui/ecrans/profils.slint
+msgid "Renommer"
+msgstr "Rename"
+
+# ui/ecrans/accueil.slint
+msgid "Retro EQ n’est pas activé"
+msgstr "Retro EQ is not enabled"
+
+# ui/ecrans/egaliseur.slint
+msgid "Retro EQ n’est pas activé : tu peux régler ta courbe, mais tu ne l’entendras pas."
+msgstr "Retro EQ is not enabled: you can adjust your curve, but you won’t hear it."
+
+# ui/ecrans/reglages.slint
+msgid "Retro EQ n’est pas activé en ce moment : le son de ton PC est celui d’origine."
+msgstr "Retro EQ is not enabled right now: your PC has its original sound."
+
+# ui/app.slint
+msgid "Rétablir la taille"
+msgstr "Restore size"
+
+# ui/ecrans/accueil.slint
+msgid "Le son de ton PC est celui d’origine. Tes profils sont gardés : active Retro EQ pour les réentendre et lancer un test."
+msgstr "Your PC has its original sound. Your profiles are kept: enable Retro EQ to hear them again and start a test."
+
+# ui/ecrans/accueil.slint
+msgid "Égaliseur pas activé : Retro EQ n’écrit rien dans ta configuration audio."
+msgstr "Equalizer not enabled: Retro EQ writes nothing to your audio configuration."
+
 msgid "Duel {} sur {}. Le test continue pendant que tu es ici."
 msgstr "Duel {} of {}. The test keeps running while you are here."
 
@@ -1354,3 +1317,180 @@ msgstr "Listen to version A"
 
 msgid "Écouter la version B"
 msgstr "Listen to version B"
+
+msgid "Baisser cette bande d’un demi-dB"
+msgstr "Lower this band by half a dB"
+
+msgid "Bande sélectionnée"
+msgstr "Selected band"
+
+msgid "Courbe modifiée"
+msgstr "Curve changed"
+
+msgid "Enregistrer"
+msgstr "Save"
+
+msgid "Enregistrer crée la version {}. Rien n’est écrasé."
+msgstr "Saving creates version {}. Nothing is overwritten."
+
+msgid "Monter cette bande d’un demi-dB"
+msgstr "Raise this band by half a dB"
+
+msgid "Préampli manuel"
+msgstr "Manual preamp"
+
+msgid "Remettre à 0"
+msgstr "Reset to 0"
+
+msgid "Régler le préampli"
+msgstr "Adjust the preamp"
+
+msgid "Régler…"
+msgstr "Adjust…"
+
+msgid "Terminé"
+msgstr "Done"
+
+msgid "Tout remettre à plat"
+msgstr "Flatten everything"
+
+msgid "Tu entends déjà le changement. Enregistrer crée la version {}."
+msgstr "You can already hear the change. Saving creates version {}."
+
+msgid "Vérifier en duel"
+msgstr "Check with duels"
+
+msgid "{} · pas de saturation"
+msgstr "{} · no clipping"
+
+msgid "Le duel d’essai n’est pas fini."
+msgstr "The practice duel is not finished."
+
+msgid "Ce que tes oreilles ont déjà dit"
+msgstr "What your ears already said"
+
+msgid "Après ton premier test, tu verras ici ce qu’il a appris de chaque zone du son, et quoi tester ensuite."
+msgstr "After your first test, you will see here what it learned about each zone of the sound, and what to test next."
+
+msgid "Tous les tests"
+msgstr "All tests"
+
+msgid "Jamais testé"
+msgstr "Never tested"
+
+msgid "{} : {}"
+msgstr "{}: {}"
+
+msgid "Chaque test ajoute une version, et tu peux revenir à n’importe laquelle."
+msgstr "Every test adds a version, and you can go back to any of them."
+
+msgid "Tes réglages rangés comme des cassettes. Choisis-en une pour voir ses versions."
+msgstr "Your settings, filed like cassettes. Pick one to see its versions."
+
+msgid "Pour l’archiver, active d’abord un autre profil."
+msgstr "To archive it, activate another profile first."
+
+msgid "Archiver le sort de la liste et libère son raccourci."
+msgstr "Archiving takes it off the list and frees its shortcut."
+
+msgid "Archiver"
+msgstr "Archive"
+
+msgid "Effacer maintenant…"
+msgstr "Delete now…"
+
+msgid "Mettre à la corbeille"
+msgstr "Move to trash"
+
+msgid "Restaurer"
+msgstr "Restore"
+
+msgid "Remettre dans mes profils"
+msgstr "Put back in my profiles"
+
+msgid "Garder"
+msgstr "Keep"
+
+msgid "Effacer pour de bon"
+msgstr "Delete for good"
+
+msgid "Archives"
+msgstr "Archives"
+
+msgid "Corbeille"
+msgstr "Trash"
+
+msgid "Rien n’est supprimé : versions et tests sont gardés."
+msgstr "Nothing is deleted: versions and tests are kept."
+
+msgid "Un profil y reste 30 jours, puis il est effacé avec ses tests."
+msgstr "A profile stays here for 30 days, then it is deleted with its tests."
+
+msgid "maintenir {}"
+msgstr "hold {}"
+
+msgid "Clique sur une cassette, ou maintiens {} ou {}, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."
+msgstr "Click a cassette, or hold {} or {}, to listen to A or B whenever you like. Automatic switching then stops for this duel."
+
+msgid "Maintiens {} ou {} pour écouter"
+msgstr "Hold {} or {} to listen"
+
+msgid "Plus de 40 min d’écoute : {} pour faire une pause"
+msgstr "Over 40 min of listening: {} to take a break"
+
+msgid "Touches pour répondre"
+msgstr "Answer keys"
+
+msgid "Choisis le jeu qui ne gêne ni tes jeux, ni tes applis. Les autres raccourcis ne changent pas."
+msgstr "Pick the set that gets in the way of neither your games nor your apps. The other shortcuts don’t change."
+
+msgid "Remettre ceux d’origine"
+msgstr "Restore the originals"
+
+msgid "Une touche déjà utilisée par Retro EQ ou par Windows est refusée, avec la raison."
+msgstr "A key already used by Retro EQ or by Windows is refused, with the reason."
+
+msgid "Je préfère A"
+msgstr "I prefer A"
+
+msgid "Je préfère B"
+msgstr "I prefer B"
+
+msgid "Choisi"
+msgstr "Chosen"
+
+msgid "Prendre ce jeu"
+msgstr "Use this set"
+
+msgid "! Une autre appli garde cette touche. Ferme-la, ou choisis une autre touche."
+msgstr "! Another app holds this key. Close that app, or choose another key."
+
+msgid "Appuie sur une touche…"
+msgstr "Press a key…"
+
+msgid "Changer"
+msgstr "Change"
+
+msgid "Voir les duels : {}"
+msgstr "See the duels: {}"
+
+msgid "Garder l’ancien"
+msgstr "Keep the old one"
+
+msgid "Avant"
+msgstr "Before"
+
+msgid "Après"
+msgstr "After"
+
+msgid "Clique une zone pour voir ses duels."
+msgstr "Click a zone to see its duels."
+
+msgid "Retester cette zone"
+msgstr "Test this zone again"
+
+msgid "Peut-on s’y fier ?"
+msgstr "Can you trust it?"
+
+msgid "Et maintenant"
+msgstr "What’s next"

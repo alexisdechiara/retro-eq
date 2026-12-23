@@ -73,6 +73,7 @@ impl Controleur {
         self.annonce = Some(super::Annonce {
             texte: textes::annonce_touches_mortes(&self.touches_mortes, self.reglages.langue),
             erreur: true,
+            annuler: None,
         });
     }
 

@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, GenreBouton, Touche, Interrupteur, Separateur } from "../composants.slint";
-import { Appli, Ecran, Reglages } from "../etat.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, GenreBouton, Touche, Interrupteur, Separateur, Pastille } from "../composants.slint";
+import { Appli, Ecran, Reglages, LigneJeu, LigneRaccourci } from "../etat.slint";
 
 // Une ligne de réglage : titre et aide à gauche, le contrôle à droite.
 component Rangee inherits HorizontalLayout {
@@ -22,9 +22,109 @@ component Rangee inherits HorizontalLayout {
     }
 }
 
+// Un des trois jeux de touches : ses cinq touches, s'il est libre, et le bouton pour le prendre.
+component CarteJeu inherits Rectangle {
+    in property <LigneJeu> jeu;
+    callback prend();
+    property <[string]> actions: [@tr("Je préfère A"), @tr("Pareil"), @tr("Je préfère B"), @tr("Plus tard"), @tr("Annuler")];
+    // Les trois cartes ont la même largeur, quel que soit leur texte.
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    border-radius: 14px;
+    background: Theme.fond;
+    border-width: jeu.choisi ? 2px : 1px;
+    border-color: jeu.choisi ? Theme.ambre : Theme.trait;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        Text { text: jeu.titre; font-family: Theme.courant; font-weight: 700; font-size: 18px; color: Theme.texte; }
+        for touche[i] in jeu.touches: HorizontalLayout {
+            min-height: 34px;
+            spacing: 8px;
+            Text { text: root.actions[i]; font-family: Theme.courant; font-size: 15px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            VerticalLayout { alignment: center; horizontal-stretch: 0; Touche { texte: touche; } }
+        }
+        Text { text: jeu.note; font-family: Theme.courant; font-size: 14px; color: Theme.discret; wrap: word-wrap; vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: start;
+            Pastille { texte: jeu.etat; couleur: jeu.libre ? Theme.fond-ok : Theme.fond-erreur; encre: jeu.libre ? Theme.ok : Theme.erreur; taille: 14px; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            if jeu.choisi: Bouton { texte: @tr("Choisi"); prefixe: "✓"; genre: GenreBouton.choisi; }
+            if !jeu.choisi: Bouton { texte: @tr("Prendre ce jeu"); active => { root.prend(); } }
+        }
+    }
+}
+
+// Une ligne du tableau des raccourcis. Pendant la saisie, un cadre montre qu'on attend la touche.
+component LigneTouche inherits VerticalLayout {
+    in property <LigneRaccourci> ligne;
+    in property <bool> premiere;
+    in property <bool> attend;
+    callback change();
+    callback annule();
+    if !premiere && !attend: Separateur { }
+    Rectangle {
+        border-radius: 14px;
+        border-width: attend ? 2px : 0px;
+        border-color: Theme.ambre;
+        VerticalLayout {
+            padding: attend ? 14px : 0px;
+            spacing: 8px;
+            HorizontalLayout {
+                min-height: 56px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 3px;
+                    horizontal-stretch: 1;
+                    Text { text: ligne.action; font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
+                    if ligne.conflit && !attend: Text {
+                        text: @tr("! Une autre appli garde cette touche. Ferme-la, ou choisis une autre touche.");
+                        font-family: Theme.courant;
+                        font-weight: 600;
+                        font-size: 14px;
+                        color: Theme.erreur;
+                        wrap: word-wrap;
+                    }
+                    if ligne.note != "" && !attend: Text { text: ligne.note; font-family: Theme.courant; font-size: 14px; color: Theme.discret; wrap: word-wrap; }
+                }
+                if !attend: VerticalLayout { alignment: center; horizontal-stretch: 0; Touche { texte: ligne.touches; } }
+                if attend: VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Rectangle {
+                        height: 40px;
+                        border-radius: 8px;
+                        background: Theme.doux;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            Text { text: @tr("Appuie sur une touche…"); font-family: Theme.chiffres; font-size: 14px; color: Theme.texte; vertical-alignment: center; }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    Bouton {
+                        texte: attend ? @tr("Annuler") : @tr("Changer");
+                        genre: GenreBouton.lien;
+                        active => { if (attend) { root.annule(); } else { root.change(); } }
+                    }
+                }
+            }
+            if attend: Text { text: Reglages.saisie-message; font-family: Theme.courant; font-weight: 600; font-size: 14px; color: Theme.texte; wrap: word-wrap; }
+        }
+    }
+}
+
 export component EcranReglages inherits VerticalLayout {
     alignment: start;
     spacing: 24px;
+    property <bool> confirme-origine: false;
     property <int> idx-intervalle: Reglages.intervalle-s == 10 ? 0 : Reglages.intervalle-s == 20 ? 1 : Reglages.intervalle-s == 45 ? 2 : Reglages.intervalle-s == 120 ? 3 : -1;
 
     VerticalLayout {
@@ -38,7 +138,7 @@ export component EcranReglages inherits VerticalLayout {
         Separateur { }
         Interrupteur {
             texte: @tr("Réduire dans la barre des tâches en fermant la fenêtre");
-            aide: @tr("Fermer la fenêtre ne coupe jamais l’égaliseur : le son reste égalisé tant que Retro EQ tourne en arrière-plan.");
+            aide: @tr("Dans les deux cas, ton son reste égalisé : Equalizer APO garde ta courbe, même quand Retro EQ est fermé. En arrière-plan, les raccourcis marchent aussi.");
             coche: Reglages.fermer-reduit;
             bascule(v) => { Reglages.regler-fermer-reduit(v); }
         }
@@ -98,35 +198,31 @@ export component EcranReglages inherits VerticalLayout {
     }
 
     Carte {
-        TitreSection { contenu: @tr("Raccourcis"); }
+        TitreSection { contenu: @tr("Touches pour répondre"); }
+        Paragraphe { text: @tr("Choisis le jeu qui ne gêne ni tes jeux, ni tes applis. Les autres raccourcis ne changent pas."); }
+        HorizontalLayout {
+            spacing: 14px;
+            for jeu[i] in Reglages.jeux: CarteJeu { jeu: jeu; prend => { Reglages.prendre-jeu(i); } }
+        }
+    }
+
+    Carte {
+        HorizontalLayout {
+            VerticalLayout { alignment: center; TitreSection { contenu: @tr("Raccourcis"); } }
+            Rectangle { horizontal-stretch: 1; }
+            if !Reglages.touches-origine: Bouton { texte: @tr("Remettre ceux d’origine"); genre: GenreBouton.lien; active => { Reglages.remettre-touches(); } }
+        }
         Separateur { }
-        if Reglages.raccourcis.length == 0: Paragraphe { text: @tr("Aucun raccourci n’est défini pour l’instant."); }
-        for ligne[i] in Reglages.raccourcis: VerticalLayout {
-            spacing: 0px;
-            if i > 0: Separateur { }
-            HorizontalLayout {
-                min-height: 56px;
-                spacing: 24px;
-                VerticalLayout {
-                    alignment: center;
-                    spacing: 3px;
-                    Text { text: ligne.action; font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
-                    if ligne.conflit: Text {
-                        text: @tr("! Conflit : cette touche est déjà utilisée par une autre appli. Choisis-en une autre.");
-                        font-family: Theme.courant;
-                        font-weight: 600;
-                        font-size: 14px;
-                        color: Theme.erreur;
-                        wrap: word-wrap;
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    horizontal-stretch: 0;
-                    HorizontalLayout { alignment: end; Touche { texte: ligne.touches; } }
-                }
+        VerticalLayout {
+            for ligne[i] in Reglages.raccourcis: LigneTouche {
+                ligne: ligne;
+                premiere: i == 0;
+                attend: Reglages.saisie == i;
+                change => { Reglages.changer-touche(i); }
+                annule => { Reglages.annuler-saisie(); }
             }
         }
+        Paragraphe { text: @tr("Une touche déjà utilisée par Retro EQ ou par Windows est refusée, avec la raison."); font-size: 14px; }
     }
 
     Carte {
@@ -144,7 +240,7 @@ export component EcranReglages inherits VerticalLayout {
         Separateur { }
         Rangee {
             titre: @tr("Navigation");
-            aide: @tr("Onglets dans la barre de titre, ou colonne d’icônes à gauche.");
+            aide: @tr("Onglets dans la barre de titre, ou colonne à gauche.");
             Choix {
                 options: [@tr("Barre du haut"), @tr("Rail latéral")];
                 choisi: Reglages.rail ? 1 : 0;
@@ -192,9 +288,16 @@ export component EcranReglages inherits VerticalLayout {
             text: @tr("Retire Retro EQ du moteur audio et restaure la configuration d’origine de ton PC. Tes profils restent gardés. Retro EQ ne fera plus rien au son tant que tu ne le réactives pas.");
             color: Theme.texte;
         }
-        HorizontalLayout {
+        if !root.confirme-origine: HorizontalLayout {
             alignment: start;
-            Bouton { texte: @tr("Rendre le son d’origine"); active => { Reglages.rendre-son-origine(); } }
+            Bouton { texte: @tr("Rendre le son d’origine…"); actif: Appli.moteur-autorise; active => { root.confirme-origine = true; } }
+        }
+        if !Appli.moteur-autorise: Paragraphe { text: @tr("Retro EQ n’est pas activé en ce moment : le son de ton PC est celui d’origine."); color: Theme.texte; }
+        if root.confirme-origine: HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            Bouton { texte: @tr("Oui, rendre le son d’origine"); active => { root.confirme-origine = false; Reglages.rendre-son-origine(); } }
+            Bouton { texte: @tr("Annuler"); genre: GenreBouton.principal; active => { root.confirme-origine = false; } }
         }
     }
 }

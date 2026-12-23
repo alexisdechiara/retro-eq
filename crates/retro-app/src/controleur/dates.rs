@@ -45,6 +45,16 @@ pub fn jour_mois(rfc: &str) -> String {
     }
 }
 
+/// « 24/11/2025 » à partir d'une date RFC 3339.
+pub fn jour_mois_annee(rfc: &str) -> String {
+    match rfc.get(0..4) {
+        Some(annee) if rfc.as_bytes().get(4) == Some(&b'-') => {
+            format!("{}/{annee}", jour_mois(rfc))
+        }
+        _ => rfc.to_string(),
+    }
+}
+
 /// « 24/11 21:40 » à partir d'une date RFC 3339.
 pub fn jour_heure(rfc: &str) -> String {
     match rfc.get(11..16) {
@@ -83,6 +93,8 @@ mod tests {
     #[test]
     fn les_formes_courtes() {
         assert_eq!(jour_mois("2025-11-24T21:40:05+01:00"), "24/11");
+        assert_eq!(jour_mois_annee("2025-11-24T21:40:05+01:00"), "24/11/2025");
+        assert_eq!(jour_mois_annee("hier"), "hier");
         assert_eq!(jour_heure("2025-11-24T21:40:05+01:00"), "24/11 21:40");
         assert_eq!(jour_heure("hier"), "hier");
     }

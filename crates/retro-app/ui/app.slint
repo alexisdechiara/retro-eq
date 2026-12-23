@@ -6,7 +6,7 @@ import "polices/Anton-Regular.ttf";
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Sons, LigneEchantillon } from "etat.slint";
+import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon } from "etat.slint";
 import { Logo, Platine, Touche, Bouton, GenreBouton, Segments, Format, Signe } from "composants.slint";
 import { Demarrage } from "ecrans/demarrage.slint";
 import { Accueil } from "ecrans/accueil.slint";
@@ -15,7 +15,7 @@ import { NouveauTest } from "ecrans/nouveau_test.slint";
 import { Duels } from "ecrans/duels.slint";
 import { EcranResultat } from "ecrans/resultat.slint";
 import { EcranProfils } from "ecrans/profils.slint";
-import { EcranEgaliseur } from "ecrans/egaliseur.slint";
+import { EcranEgaliseur, BarreEnregistrer } from "ecrans/egaliseur.slint";
 import { EcranVisualiseur } from "ecrans/visualiseur.slint";
 import { EcranReglages } from "ecrans/reglages.slint";
 import { EcranDiagnostic } from "ecrans/diagnostic.slint";
@@ -23,7 +23,7 @@ import { APropos } from "ecrans/a_propos.slint";
 import { EcranEssai } from "ecrans/essai.slint";
 import { EcranVerification } from "ecrans/verification.slint";
 
-export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Sons, LigneEchantillon }
+export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon }
 
 // Un onglet de la barre de titre ou une entrée du rail.
 component Onglet {
@@ -190,7 +190,11 @@ export component FenetrePrincipale inherits Window {
     default-font-family: Theme.courant;
     default-font-size: 16px;
     // Agrandie, la fenêtre dépasse la largeur utile : on garde 1344 px de contenu, centrés.
+    // La place du lien « Annuler » dans l’annonce, quand elle en a un.
+    property <length> place-annuler: Appli.annonce-annuler != "" ? 96px : 0px;
     property <length> marge-laterale: max(0px, (root.width - (Appli.rail ? 200px : 0px) - 1344px) / 2);
+
+    property <bool> barre-visible: Appli.ecran == Ecran.egaliseur && Egaliseur.modifie;
 
     VerticalLayout {
         // Le liseré aux cinq couleurs, signature de la Station Pilleur.
@@ -236,7 +240,7 @@ export component FenetrePrincipale inherits Window {
                     }
                 }
                 BoutonFenetre { signe: "—"; nom: @tr("Réduire"); active => { Appli.reduire(); } }
-                BoutonFenetre { signe: Appli.plein-cadre ? "❐" : "▢"; nom: @tr("Agrandir"); active => { Appli.agrandir(); } }
+                BoutonFenetre { signe: Appli.plein-cadre ? "❐" : "▢"; nom: Appli.plein-cadre ? @tr("Rétablir la taille") : @tr("Agrandir"); active => { Appli.agrandir(); } }
                 BoutonFenetre { signe: "✕"; nom: @tr("Fermer"); danger: true; active => { Appli.fermer(); } }
             }
             Rectangle { y: parent.height - 1px; height: 1px; background: Theme.trait; }
@@ -255,8 +259,9 @@ export component FenetrePrincipale inherits Window {
                     VerticalLayout {
                     horizontal-stretch: 1;
                     max-width: 1344px;
-                    padding-top: 40px;
-                    padding-bottom: 72px;
+                    // L’égaliseur tient en un écran (maquette A1) : il a des marges plus courtes.
+                    padding-top: Appli.ecran == Ecran.egaliseur ? 20px : 40px;
+                    padding-bottom: Appli.ecran == Ecran.egaliseur ? 16px : 72px;
                     padding-left: Theme.marge;
                     padding-right: Theme.marge;
                     alignment: start;
@@ -279,18 +284,38 @@ export component FenetrePrincipale inherits Window {
                 }
             }
         }
+        // Hors de la zone qui défile : enregistrer reste sous la main, quelle que soit la taille.
+        if root.barre-visible: BarreEnregistrer {
+            marge: root.marge-laterale + Theme.marge + (Appli.rail ? 200px : 0px);
+            marge-droite: root.marge-laterale + Theme.marge;
+        }
     }
     // Annonce courte en bas de la fenêtre : confirmation ou erreur.
     if Appli.annonce != "": Rectangle {
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 24px;
-        width: min(parent.width - 48px, message.preferred-width + 48px);
-        height: 48px;
+        // Avec la barre « Courbe modifiée » : dans le vide au milieu de la barre si le message y
+        // tient, sinon au-dessus, pour ne cacher ni ses boutons ni ceux de l’égaliseur.
+        y: parent.height - self.height - (!root.barre-visible ? 24px : self.width <= 340px ? 16px : 96px);
+        // Les messages longs (import, chemin d'un export, erreur) passent à la ligne au lieu
+        // d'être coupés : 900 px au plus, et la hauteur suit le texte.
+        width: min(min(parent.width - 48px, 900px), mesure.preferred-width + 49px + root.place-annuler);
+        height: max(48px, message.preferred-height + 24px);
         border-radius: 24px;
+        accessible-role: text;
+        accessible-label: Appli.annonce;
         background: Appli.annonce-erreur ? Theme.fond-erreur : Theme.selection;
         border-width: 1.5px;
         border-color: Appli.annonce-erreur ? Theme.erreur : Theme.trait;
-        message := Text { text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; }
+        // Invisible : sa largeur est celle du texte sur une seule ligne.
+        mesure := Text { visible: false; text: Appli.annonce; font-weight: 600; font-size: 15px; }
+        message := Text { x: 24px; width: parent.width - 48px - root.place-annuler; text: Appli.annonce; font-weight: 600; font-size: 15px; color: Theme.texte; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+        if Appli.annonce-annuler != "": VerticalLayout {
+            x: parent.width - 24px - self.width;
+            width: self.preferred-width;
+            height: 100%;
+            alignment: center;
+            annuler := Bouton { texte: @tr("Annuler"); genre: GenreBouton.lien; active => { Profils.ressortir(Appli.annonce-annuler); } }
+        }
     }
 }
 
@@ -314,7 +339,7 @@ export component MiniFenetre inherits Window {
                 Text { text: Test.essai ? @tr("DUEL D’ESSAI") : Verification.en-cours ? @tr("ESSAI {} / {}", Test.duel, Test.total) : @tr("DUEL {} / {}", Test.duel, Test.total); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.texte; vertical-alignment: center; }
                 Rectangle { }
                 Text {
-                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Verification.en-cours ? (Test.reponse-possible ? @tr("X, c’est A ou B ?") : @tr("Maintiens F6 ou F8 pour écouter")) : Test.compte-a-rebours;
+                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Verification.en-cours ? (Test.reponse-possible ? @tr("X, c’est A ou B ?") : @tr("Maintiens {} ou {} pour écouter", Clavier.a, Clavier.b)) : Test.compte-a-rebours;
                     font-family: Test.etat == EtatTest.ecoute && Test.retour == "" && !Verification.en-cours ? Theme.chiffres : Theme.courant;
                     font-weight: 600;
                     font-size: 16px;
@@ -334,7 +359,7 @@ export component MiniFenetre inherits Window {
             }
             // 40 minutes d'écoute : le conseil de pause, visible aussi en jeu (ticket 29).
             if Test.touches-mortes == "" && Test.pause-conseillee: Text {
-                text: @tr("Plus de 40 min d’écoute : F9 pour faire une pause");
+                text: @tr("Plus de 40 min d’écoute : {} pour faire une pause", Clavier.plus-tard);
                 font-size: 14px;
                 font-weight: 600;
                 color: Theme.texte;
@@ -344,17 +369,18 @@ export component MiniFenetre inherits Window {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Touche { texte: "F6"; }
+                if Clavier.mini-prefixe != "": Text { text: Clavier.mini-prefixe; font-family: Theme.chiffres; font-size: 14px; color: Theme.discret; vertical-alignment: center; }
+                Touche { texte: Clavier.mini[0]; }
                 Text { text: "A"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 1 || Verification.joue == 1 ? Theme.a : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F7"; }
+                Touche { texte: Clavier.mini[1]; }
                 Text { text: Verification.en-cours ? "X" : @tr("Pareil"); font-weight: 600; font-size: 15px; color: Verification.joue == 3 ? Theme.ambre : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F8"; }
+                Touche { texte: Clavier.mini[2]; }
                 Text { text: "B"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 2 || Verification.joue == 2 ? Theme.b : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F9"; }
-                Text { text: @tr("Plus tard"); font-size: 15px; color: Theme.discret; vertical-alignment: center; }
+                Touche { texte: Clavier.mini[3]; }
+                if Clavier.mini-prefixe == "": Text { text: @tr("Plus tard"); font-size: 15px; color: Theme.discret; vertical-alignment: center; }
             }
         }
     }

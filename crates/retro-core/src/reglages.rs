@@ -1,5 +1,6 @@
 //! Les réglages : ceux d'un test (passés au déroulement) et ceux de l'appli (`reglages.json`).
 
+use crate::touches::Touches;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 
@@ -37,6 +38,15 @@ pub fn borner_intervalle(ms: u32) -> u32 {
 /// pas pouvoir imposer une valeur hors limites.
 fn lire_intervalle<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
     u32::deserialize(d).map(borner_intervalle)
+}
+
+/// Une touche mal écrite dans le fichier ne doit pas faire perdre tous les autres réglages : on
+/// reprend alors les touches d'origine.
+fn lire_touches<'de, D: Deserializer<'de>>(d: D) -> Result<Touches, D::Error> {
+    let brut = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value::<Touches>(brut)
+        .unwrap_or_default()
+        .verifiees())
 }
 
 fn intervalle_defaut() -> u32 {
@@ -174,12 +184,15 @@ pub struct ReglagesAppli {
     pub mini_fenetre: bool,
     /// Fermer la fenêtre la réduit dans la barre des tâches au lieu de quitter.
     pub fermer_reduit: bool,
-    /// Raccourci clavier global de chaque profil : identifiant du profil → touches (« Ctrl+Alt+1 »).
+    /// Raccourci clavier global de chaque profil : identifiant du profil → touches (« Ctrl+Maj+1 »).
     pub raccourcis_profils: BTreeMap<String, String>,
+    /// Les touches des raccourcis globaux (ADR-0015).
+    #[serde(deserialize_with = "lire_touches")]
+    pub touches: Touches,
     /// L'utilisateur a accepté que Retro EQ écrive dans la configuration du moteur audio
     /// (bouton « Continuer » du premier lancement). Tant que c'est faux, rien n'est écrit.
     pub moteur_autorise: bool,
-    /// L'égaliseur est coupé (Ctrl+Alt+0) : le moteur reste en place, à plat.
+    /// L'égaliseur est coupé (Ctrl+Maj+0) : le moteur reste en place, à plat.
     pub egaliseur_coupe: bool,
     /// Met le test en pause tout seul pendant un appel vocal.
     pub pause_appels: bool,
@@ -198,6 +211,7 @@ impl Default for ReglagesAppli {
             mini_fenetre: vrai(),
             fermer_reduit: vrai(),
             raccourcis_profils: BTreeMap::new(),
+            touches: Touches::default(),
             moteur_autorise: false,
             egaliseur_coupe: false,
             pause_appels: vrai(),
@@ -301,6 +315,14 @@ mod tests {
         assert!(a.verifier_mises_a_jour);
         let a: ReglagesAppli = serde_json::from_str(r#"{"verifier_mises_a_jour":false}"#).unwrap();
         assert!(!a.verifier_mises_a_jour);
+    }
+
+    #[test]
+    fn une_touche_illisible_ne_fait_pas_perdre_les_autres_reglages() {
+        let a: ReglagesAppli =
+            serde_json::from_str(r#"{"bip":false,"touches":{"a":"Fn+Lune"}}"#).unwrap();
+        assert!(!a.bip);
+        assert_eq!(a.touches, Touches::default());
     }
 
     #[test]

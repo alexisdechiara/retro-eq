@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Sons } from "../etat.slint";
+import { Test, Appli, Clavier, Sons } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Touche, Interrupteur, Platine, Separateur, Choix } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
 import { CarteMusique, CarteEchantillons, CarteParcours } from "sons.slint";
@@ -105,9 +105,7 @@ export component NouveauTest inherits VerticalLayout {
                     horizontal-stretch: 0;
                     HorizontalLayout {
                         spacing: 8px;
-                        Touche { texte: "Ctrl"; }
-                        Touche { texte: "Alt"; }
-                        Touche { texte: @tr("Entrée"); }
+                        Touche { texte: Clavier.demarrer; }
                     }
                 }
             }

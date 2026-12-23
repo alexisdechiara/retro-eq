@@ -25,9 +25,9 @@ Mon matériel : Sony INZONE H9 II via son dongle USB, PC Windows. Je suis dével
 - **Test à l'aveugle** : A et B sont tirées au hasard à chaque duel. 3 passages de chacune, intervalle réglable de 10 s à 2 min (20 s par défaut).
 - **Volume égalisé pendant les tests** : A et B sont mises au même volume perçu, la compensation étant calculée puis vérifiée sur ce qui joue. Au quotidien : préampli automatique (le plus petit qui évite la saturation).
 - **Bascule sans clic** : fondu court. À mesurer avec Equalizer APO.
-- **Réversible** : la version B ne doit jamais rester active. Après un plantage ou si le PC s'éteint, la référence est remise au démarrage suivant. Chaque réponse est enregistrée dès l'appui sur la touche. Rien n'est supprimé : chaque test crée une nouvelle version du profil.
+- **Réversible** : la version B ne doit jamais rester active. Après un plantage ou si le PC s'éteint, la référence est remise au démarrage suivant. Chaque réponse est enregistrée dès l'appui sur la touche. Chaque test crée une nouvelle version du profil ; un profil ne s'efface qu'en passant par les archives puis la corbeille (ADR-0014).
 - **Échelle de confiance unique**, d'après le risque que le résultat soit dû au hasard (calcul binomial) : Indice (avis partagés), Probable (hasard ≤ 1 chance sur 4), Sûr (hasard < 6 %). 2 duels sur 12 sont des **duels de contrôle**, avec deux versions identiques.
-- **Raccourcis** : F6 = A, F7 = Pareil, F8 = B, F9 = plus tard, F10 = annuler. Maintenir F6 ou F8 fait réécouter A ou B. Ctrl+Alt+Entrée démarre ou reprend. Ctrl+Alt+1 à 4 choisit un profil, Ctrl+Alt+0 coupe l'égaliseur. Signaler les conflits de touches.
+- **Raccourcis** (d'origine, tous modifiables dans les Réglages, ADR-0015) : F6 = A, F7 = Pareil, F8 = B, F9 = plus tard, F10 = annuler. Maintenir F6 ou F8 fait réécouter A ou B. Ctrl+Alt+Entrée démarre ou reprend. Ctrl+Maj+1 à 4 choisit un profil, Ctrl+Maj+0 coupe l'égaliseur. Signaler les conflits de touches.
 - **Pause automatique** pendant les appels Discord. Pause conseillée après 40 minutes d'écoute.
 - **Mini-fenêtre** par-dessus les jeux en plein écran fenêtré. En plein écran exclusif, aucune fenêtre ne peut s'afficher : un bip court confirme alors la réponse.
 - Chaque passage enregistre **l'appli au premier plan**, pour montrer les préférences par activité.

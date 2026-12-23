@@ -19,10 +19,13 @@ use crate::http::ErreurReseau;
 use retro_core::autoeq_base::ErreurBase;
 use retro_core::formats::{ErreurFormat, RaisonIgnoree};
 use retro_core::{
-    BilanControles, BilanDuels, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot, ErreurProfil,
-    ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet, Zone,
+    BilanControles, BilanDuels, Commande, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot,
+    ErreurProfil, ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet,
+    Touches, Zone, BANDES_HZ,
 };
 use retro_engine::ErreurMoteur;
+
+pub mod touches;
 
 #[cfg(test)]
 mod tests;
@@ -132,6 +135,58 @@ pub fn nom_zone(zone: Zone, l: Langue) -> &'static str {
             Zone::Air => "Air",
         },
     }
+}
+
+/// Les dix bandes de l'égaliseur : « Présence · 2 kHz », la zone où tombe chaque fréquence.
+pub fn noms_bandes(l: Langue) -> Vec<String> {
+    BANDES_HZ
+        .iter()
+        .map(|&hz| {
+            let zone = Zone::TOUTES
+                .into_iter()
+                .find(|z| (z.bornes_hz().0..z.bornes_hz().1).contains(&hz))
+                .unwrap_or(Zone::Air);
+            let (nombre, unite) = frequence(hz, l);
+            format!("{} · {nombre} {unite}", nom_zone(zone, l))
+        })
+        .collect()
+}
+
+/// Une zone avec son article, au milieu d'une phrase : « les aigus », « la présence ».
+fn la_zone(zone: Zone, l: Langue) -> &'static str {
+    match zone {
+        Zone::SubGraves => choisir(l, "les sub-graves", "the sub-bass"),
+        Zone::Graves => choisir(l, "les graves", "the bass"),
+        Zone::BasMediums => choisir(l, "les bas-médiums", "the low mids"),
+        Zone::Mediums => choisir(l, "les médiums", "the mids"),
+        Zone::Presence => choisir(l, "la présence", "the presence"),
+        Zone::Aigus => choisir(l, "les aigus", "the treble"),
+        Zone::Air => choisir(l, "l’air", "the air"),
+    }
+}
+
+/// Le titre de la carte « Ce que tes oreilles ont déjà dit » : ce qu'il reste à faire.
+pub fn titre_prochaine_zone(zone: Option<Zone>, jamais_testee: bool, l: Langue) -> String {
+    let Some(zone) = zone else {
+        return choisir(
+            l,
+            "Tes sept zones sont sûres",
+            "All seven zones are certain",
+        )
+        .to_string();
+    };
+    let la = la_zone(zone, l);
+    match (l, jamais_testee) {
+        (Langue::Fr, true) => format!("Il reste {la} à tester"),
+        (Langue::Fr, false) => format!("À confirmer : {la}"),
+        (Langue::En, true) => format!("Still to test: {la}"),
+        (Langue::En, false) => format!("To confirm: {la}"),
+    }
+}
+
+/// Le bouton qui propose ce test.
+pub fn tester_zone(zone: Zone, l: Langue) -> String {
+    format!("{} {}", choisir(l, "Tester", "Test"), la_zone(zone, l))
 }
 
 /// Les noms des 7 zones, pour le choix « Zone à tester ».
@@ -819,10 +874,9 @@ fn comptes_du_sens(c: &ComptesSens, l: Langue) -> String {
     texte
 }
 
-/// Le détail d'une zone du résultat : chaque sens testé est dit à part et simplement, puis
-/// ce qu'on en conclut. Un sens qui n'a pas été testé n'est pas mentionné. Les comptes sont
+/// Les duels d'une zone du résultat : chaque sens testé est dit à part et simplement. Un sens qui n'a pas été testé n'est pas mentionné. Les comptes sont
 /// ceux des comparaisons, sans précision inventée (ADR-0005).
-pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+pub fn duels_de_zone(z: &ResultatZone, l: Langue) -> String {
     let mut morceaux: Vec<String> = [(Sens::Plus, &z.plus), (Sens::Moins, &z.moins)]
         .into_iter()
         .filter(|(_, c)| c.total() > 0)
@@ -852,7 +906,13 @@ pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
             ),
         });
     }
-    let conclusion = if rien_retenu {
+    morceaux.join(" · ")
+}
+
+/// Ce qu'on conclut des duels d'une zone : le changement et son risque d'être un hasard, ou
+/// pourquoi rien ne change.
+pub fn conclusion_de_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+    if rien_retenu {
         choisir(
             l,
             "non retenu pour ce test (voir les duels de contrôle)",
@@ -885,9 +945,21 @@ pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
         choisir(l, "ton réglage est gardé", "your setting is kept").to_string()
     } else {
         choisir(l, "rien ne change", "nothing changes").to_string()
-    };
-    morceaux.push(conclusion);
-    morceaux.join(" · ")
+    }
+}
+
+/// « Garder l'ancien » : rien ne bouge dans le son, et on le dit.
+pub fn annonce_ancien_garde(profil: &str, l: Langue) -> String {
+    match l {
+        Langue::Fr => {
+            format!(
+                "Rien ne change : {profil} reste actif. Le nouveau réglage reste dans Mes profils."
+            )
+        }
+        Langue::En => {
+            format!("Nothing changes: {profil} stays active. The new setting stays in My profiles.")
+        }
+    }
 }
 
 /// Ce qu'un niveau de confiance veut dire, dans les termes de l'ADR-0005 : il décrit une
@@ -996,6 +1068,23 @@ pub fn annonce_version_enregistree(numero: u32, profil: &str, l: Langue) -> Stri
     }
 }
 
+/// Les changements en cours dans l'égaliseur ont été gardés sans que l'utilisateur le demande.
+pub fn annonce_brouillon_garde(numero: u32, profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("Tes changements sont gardés : version {numero} de {profil}."),
+        Langue::En => format!("Your changes are kept: version {numero} of {profil}."),
+    }
+}
+
+/// Une phrase, suivie d'une autre s'il y en a une.
+pub fn a_la_suite(phrase: String, suite: Option<String>) -> String {
+    match suite {
+        Some(suite) => format!("{phrase} {suite}"),
+        None => phrase,
+    }
+}
+
 pub fn annonce_profil_active(profil: &str, l: Langue) -> String {
     let profil = entre_guillemets(profil, l);
     match l {
@@ -1017,6 +1106,81 @@ pub fn annonce_profil_cree(profil: &str, l: Langue) -> String {
     match l {
         Langue::Fr => format!("Profil {profil} créé."),
         Langue::En => format!("Profile {profil} created."),
+    }
+}
+
+// ----- Archives et corbeille (ADR-0014) -----
+
+pub fn annonce_profil_archive(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est dans les archives."),
+        Langue::En => format!("{profil} is in the archives."),
+    }
+}
+
+pub fn annonce_profil_jete(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est dans la corbeille pour 30 jours."),
+        Langue::En => format!("{profil} is in the trash for 30 days."),
+    }
+}
+
+pub fn annonce_profil_ressorti(profil: &str, en_service: bool, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match (l, en_service) {
+        (Langue::Fr, true) => format!("{profil} est de retour dans tes profils."),
+        (Langue::Fr, false) => format!("{profil} est de retour dans les archives."),
+        (Langue::En, true) => format!("{profil} is back in your profiles."),
+        (Langue::En, false) => format!("{profil} is back in the archives."),
+    }
+}
+
+pub fn annonce_profil_efface(profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("{profil} est effacé pour de bon."),
+        Langue::En => format!("{profil} is deleted for good."),
+    }
+}
+
+/// « 2 versions · archivé le 18/12 »
+pub fn detail_archive(versions: usize, date: &str, l: Langue) -> String {
+    let versions = nombre_de_versions(versions);
+    match l {
+        Langue::Fr => format!("{versions} · archivé le {date}"),
+        Langue::En => format!("{versions} · archived on {date}"),
+    }
+}
+
+/// « 1 version, aucun test. Effacé pour de bon le 22/01/2027. »
+pub fn detail_corbeille(versions: usize, tests: usize, date: &str, l: Langue) -> String {
+    let versions = nombre_de_versions(versions);
+    let tests = match (tests, l) {
+        (0, Langue::Fr) => "aucun test".to_string(),
+        (0, Langue::En) => "no test".to_string(),
+        (1, _) => "1 test".to_string(),
+        (n, _) => format!("{n} tests"),
+    };
+    match l {
+        Langue::Fr => format!("{versions}, {tests}. Effacé pour de bon le {date}."),
+        Langue::En => format!("{versions}, {tests}. Deleted for good on {date}."),
+    }
+}
+
+/// « 1 version », « 3 versions » : pareil dans les deux langues.
+fn nombre_de_versions(n: usize) -> String {
+    format!("{n} version{}", if n > 1 { "s" } else { "" })
+}
+
+/// Ce qu'on perd en effaçant pour de bon, dit avant de le faire.
+pub fn avertir_effacement(tests: usize, l: Langue) -> &'static str {
+    match (tests, l) {
+        (0, Langue::Fr) => "Ses versions seront perdues. Ça ne s’annule pas.",
+        (0, Langue::En) => "Its versions will be lost. This can’t be undone.",
+        (_, Langue::Fr) => "Ses versions seront perdues, et les réponses de ses tests aussi : elles ne compteront plus dans ton Empreinte. Ça ne s’annule pas.",
+        (_, Langue::En) => "Its versions will be lost, and so will your answers in its tests: they won’t count in your Fingerprint any more. This can’t be undone.",
     }
 }
 
@@ -1356,6 +1520,12 @@ pub fn erreur(erreur: &ErreurControleur, l: Langue) -> String {
             "This test isn’t available yet.",
         )
         .to_string(),
+        ErreurControleur::ProfilActifIndispensable => choisir(
+            l,
+            "C’est le profil actif : active un autre profil avant d’archiver celui-ci.",
+            "This is the active profile: activate another one before archiving it.",
+        )
+        .to_string(),
         ErreurControleur::AutreProfilManquant => choisir(
             l,
             "Choisis l’autre profil à comparer.",
@@ -1687,51 +1857,7 @@ fn erreur_reprise(e: &ErreurReprise, l: Langue) -> String {
     }
 }
 
-// ----- Raccourcis et menus -----
-
-/// Les lignes du tableau des raccourcis : (touches, action).
-pub fn raccourcis(l: Langue) -> Vec<(&'static str, &'static str)> {
-    vec![
-        (
-            "F6",
-            choisir(
-                l,
-                "Je préfère A (maintenir : réécouter A)",
-                "I prefer A (hold: listen to A again)",
-            ),
-        ),
-        ("F7", choisir(l, "Pareil", "Same")),
-        (
-            "F8",
-            choisir(
-                l,
-                "Je préfère B (maintenir : réécouter B)",
-                "I prefer B (hold: listen to B again)",
-            ),
-        ),
-        ("F9", choisir(l, "Plus tard", "Later")),
-        (
-            "F10",
-            choisir(l, "Annuler ma dernière réponse", "Undo my last answer"),
-        ),
-        (
-            choisir(l, "Ctrl+Alt+Entrée", "Ctrl+Alt+Enter"),
-            choisir(l, "Démarrer ou reprendre un test", "Start or resume a test"),
-        ),
-        (
-            choisir(l, "Ctrl+Alt+1 à 4", "Ctrl+Alt+1 to 4"),
-            choisir(l, "Choisir un profil", "Pick a profile"),
-        ),
-        (
-            "Ctrl+Alt+0",
-            choisir(
-                l,
-                "Couper ou remettre l’égaliseur",
-                "Turn the equalizer off or on",
-            ),
-        ),
-    ]
-}
+// ----- Menus -----
 
 /// Le menu de l'icône dans la barre des tâches : (ouvrir, égaliseur actif, quitter).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1856,7 +1982,13 @@ pub fn controle_moteur(
     }
 }
 
-pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) -> TexteControle {
+/// `touches` : les combinaisons choisies, pour dire lesquelles sont prises et quand.
+pub fn controle_raccourcis(
+    touches: &Touches,
+    conflits: &[String],
+    disponibles: bool,
+    l: Langue,
+) -> TexteControle {
     if !disponibles {
         controle(
             choisir(
@@ -1874,11 +2006,21 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
     } else if conflits.is_empty() {
         controle(
             choisir(l, "Raccourcis libres", "Shortcuts available"),
-            choisir(
-                l,
-                "Ctrl+Alt+Entrée, Ctrl+Alt+0 à 4. F6 à F10 ne sont pris que pendant un test.",
-                "Ctrl+Alt+Enter, Ctrl+Alt+0 to 4. F6 to F10 are only taken during a test.",
-            ),
+            {
+                let noms = |commandes: &[Commande]| {
+                    commandes
+                        .iter()
+                        .map(|c| touches::nom_commande(touches, *c, l))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let toujours = noms(&[Commande::Demarrer, Commande::Profils, Commande::Egaliseur]);
+                let en_test = noms(&Commande::REPONSES);
+                match l {
+                    Langue::Fr => format!("{toujours}. Pendant un test seulement : {en_test}."),
+                    Langue::En => format!("{toujours}. Only during a test: {en_test}."),
+                }
+            },
             "",
         )
     } else {
@@ -1888,13 +2030,12 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
             match l {
                 Langue::Fr => {
                     format!(
-                        "Une autre appli utilise déjà : {liste}. Ferme-la ou libère ces touches."
+                        "Une autre appli utilise déjà : {liste}. Ferme-la, ou change ces touches dans Réglages."
                     )
                 }
-                Langue::En => format!(
-                    "Another app already uses: {}. Close it or free those keys.",
-                    liste.replace("Entrée", "Enter")
-                ),
+                Langue::En => {
+                    format!("Another app already uses: {liste}. Close it, or change those keys in Settings.")
+                }
             },
             "",
         )
@@ -1903,22 +2044,38 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
 
 /// Les contrôles que l'appli ne sait pas faire elle-même : elle dit où regarder, sans
 /// afficher une coche verte qu'elle ne peut pas garantir.
-pub fn controles_a_verifier_soi_meme(l: Langue) -> Vec<TexteControle> {
+///
+/// `sortie` : le nom de la sortie audio. Le premier contrôle parle du logiciel du casque ;
+/// on ne nomme INZONE Hub que si c'est bien un casque INZONE.
+pub fn controles_a_verifier_soi_meme(sortie: Option<&str>, l: Langue) -> Vec<TexteControle> {
+    let inzone = sortie.is_some_and(|s| s.to_lowercase().contains("inzone"));
     let son = choisir(l, "Ouvrir les réglages du son", "Open the sound settings");
     vec![
-        controle(
-            choisir(
-                l,
-                "Égaliseur et son 360 d’INZONE Hub",
-                "INZONE Hub equalizer and 360 sound",
-            ),
-            choisir(
-                l,
-                "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
-                "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
-            ),
-            "",
-        ),
+        if inzone {
+            controle(
+                choisir(
+                    l,
+                    "Égaliseur et son 360 d’INZONE Hub",
+                    "INZONE Hub equalizer and 360 sound",
+                ),
+                choisir(
+                    l,
+                    "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
+                    "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
+                ),
+                "",
+            )
+        } else {
+            controle(
+                choisir(l, "Logiciel de ton casque", "Your headset’s software"),
+                choisir(
+                    l,
+                    "Si ton casque a son propre logiciel, mets son égaliseur à plat et coupe son effet surround : Retro EQ ne peut pas les lire.",
+                    "If your headset has its own software, set its equalizer to flat and turn off its surround effect: Retro EQ can’t read them.",
+                ),
+                "",
+            )
+        },
         controle(
             choisir(l, "Son spatial de Windows", "Windows spatial sound"),
             choisir(

@@ -190,7 +190,7 @@ fn deux_versions_d_un_profil_se_comparent_a_l_aveugle_par_le_test_profil_contre_
         2
     );
 
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.vue_resultat().unwrap().active);
     assert_eq!(
         banc.depot()
@@ -200,7 +200,7 @@ fn deux_versions_d_un_profil_se_comparent_a_l_aveugle_par_le_test_profil_contre_
         1
     );
     assert!(banc.derniere_courbe().filtres.is_empty());
-    c.revenir_reference();
+    c.revenir_reference(T0);
     assert_eq!(
         banc.depot()
             .charger_profil("mon-profil")
@@ -295,4 +295,35 @@ fn l_empreinte_regroupe_les_reponses_de_tous_les_tests_du_profil_par_appli() {
     drop(c);
     let c = banc.ouvrir(t1 + 3_600_000);
     assert_eq!(c.vue_empreinte("mon-profil"), empreinte);
+}
+
+#[test]
+fn l_accueil_dit_ce_que_les_tests_ont_appris_et_quoi_tester_ensuite() {
+    let banc = Banc::nouveau();
+    let mut c = banc.ouvrir_autorise();
+    let vue = c.vue_connaissance();
+    assert!(!vue.deja_teste);
+    assert!(vue.zones.iter().all(|(_, niveau)| *niveau == -1));
+
+    c.choisir_test(choix("duels-en-jeu"));
+    c.demarrer_test(T0);
+    // Un test en cours ne compte pas : seuls les tests finis disent quelque chose.
+    assert!(!c.vue_connaissance().deja_teste);
+    let fin = jouer(&mut c, &banc, T0, plus_de_graves);
+
+    let vue = c.vue_connaissance();
+    assert!(vue.deja_teste);
+    assert_eq!(vue.zones.len(), 7);
+    let graves = vue.zones.iter().find(|(nom, _)| nom == "Graves").unwrap();
+    assert!(graves.1 >= 1, "la préférence nette est au moins Probable");
+    // La zone proposée est bien une zone jamais testée, s'il en reste.
+    let rang = vue.prochaine.unwrap();
+    assert_eq!(vue.zones[rang].1, -1, "{vue:?}");
+    assert!(vue.titre.starts_with("Il reste"), "{}", vue.titre);
+    assert!(vue.bouton.starts_with("Tester "), "{}", vue.bouton);
+
+    // Chaque profil a son histoire.
+    let autre = c.creer_depuis_preset("À plat", fin + 10).unwrap();
+    c.activer_profil(&autre, fin + 20);
+    assert!(!c.vue_connaissance().deja_teste);
 }

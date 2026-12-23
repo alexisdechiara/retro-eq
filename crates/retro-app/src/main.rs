@@ -47,6 +47,7 @@ mod mini;
 mod niveaux;
 mod pont;
 mod raccourcis;
+mod saisie;
 mod sans_fenetre;
 mod textes;
 mod traductions;
@@ -208,12 +209,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Pour une capture d'écran : ni raccourcis globaux ni mini-fenêtre.
         let (raccourcis, mini) = if capture.is_some() {
-            (raccourcis::Raccourcis::inertes(), None)
+            (
+                raccourcis::Raccourcis::inertes(controleur.touches().clone()),
+                None,
+            )
         } else {
             // La vraie fenêtre Win32 n'est créée qu'au premier `montrer`, depuis la boucle
             // d'événements (voir `mini.rs`).
             (
-                raccourcis::Raccourcis::nouveau(),
+                raccourcis::Raccourcis::nouveau(controleur.touches().clone()),
                 mini::Mini::nouvelle().ok(),
             )
         };
