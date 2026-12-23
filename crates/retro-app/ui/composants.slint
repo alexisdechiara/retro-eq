@@ -19,7 +19,7 @@ export global Format {
 }
 
 // Anneau de focus ambre, commun à tout ce qui se pilote au clavier.
-component Anneau inherits Rectangle {
+export component Anneau inherits Rectangle {
     in property <bool> visible-anneau;
     in property <length> rayon: 999px;
     border-radius: rayon == 999px ? self.height / 2 : rayon;

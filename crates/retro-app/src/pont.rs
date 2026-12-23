@@ -14,9 +14,9 @@ use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
 use crate::controleur::{
     ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive, VueConnaissance,
-    VueCorbeille, VueDuels, VueVerification,
+    VueCorbeille, VueDuels, VueVerification, VueZone,
 };
-use crate::courbes::chemin_svg;
+use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
 use crate::mini::Mini;
 use crate::niveaux::SuiviNiveau;
@@ -27,7 +27,7 @@ use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
-use retro_core::{IssueEssai, Langue, Place, Reponse, Stimulus};
+use retro_core::{IssueEssai, Langue, Place, Reponse, Stimulus, Zone};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -413,7 +413,7 @@ impl Pont {
                 resultat.set_resume(vue.resume.into());
                 resultat.set_controles(vue.controles.into());
                 resultat.set_verification(vue.verification.into());
-                resultat.set_courbe_reference(chemin_svg(&vue.courbe_reference).into());
+                resultat.set_courbe_reference(chemin_en_tirets(&vue.courbe_reference).into());
                 resultat.set_courbe_nouvelle(chemin_svg(&vue.courbe_nouvelle).into());
                 resultat.set_active(vue.active);
                 resultat.set_recommandee(vue.recommandee);
@@ -431,19 +431,12 @@ impl Pont {
                         })
                         .collect::<Vec<_>>(),
                 )));
+                // Ouverte d'office : la première zone qui change, sinon la première testée.
+                let marquante = vue.zones.iter().position(|z| z.change).unwrap_or(0);
+                resultat.set_zone_marquante(marquante as i32);
                 maj(
                     &self.modeles.zones,
-                    vue.zones
-                        .into_iter()
-                        .map(|z| LigneZone {
-                            nom: z.nom.into(),
-                            plage: z.plage.into(),
-                            gain_db: z.gain_db as f32,
-                            change: z.change,
-                            confiance: z.confiance,
-                            detail: z.detail.into(),
-                        })
-                        .collect(),
+                    vue.zones.into_iter().map(ligne_zone).collect(),
                 );
                 maj(
                     &self.modeles.applis,
@@ -1205,6 +1198,24 @@ pub fn pousser_connaissance(profils: &Profils, vue: VueConnaissance) {
     profils.set_prochaine_zone(vue.prochaine.map_or(-1, |rang| rang as i32));
 }
 
+/// Une colonne du graphe de l'écran Résultat.
+pub fn ligne_zone(z: VueZone) -> LigneZone {
+    let (debut, fin) = place_de_zone(z.zone);
+    let rang = Zone::TOUTES.iter().position(|autre| *autre == z.zone);
+    LigneZone {
+        rang: rang.map_or(-1, |r| r as i32),
+        debut,
+        fin,
+        nom: z.nom.into(),
+        plage: z.plage.into(),
+        gain_db: z.gain_db as f32,
+        change: z.change,
+        confiance: z.confiance,
+        duels: z.duels.into(),
+        conclusion: z.conclusion.into(),
+    }
+}
+
 fn pousser_duels(test: &Test, vue: &VueDuels) {
     test.set_etat(match vue.etat {
         EtatTestVue::Pret => crate::EtatTest::Pret,
@@ -1628,6 +1639,12 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
     }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);
+    }));
+    resultat.on_garder_ancien(agir!(|p, f| {
+        let nom = p.controleur.vue_appli().profil_actif;
+        let texte = textes::annonce_ancien_garde(&nom, p.controleur.langue());
+        p.controleur.montrer_annonce(texte, false);
+        f.global::<Appli>().set_ecran(Ecran::Accueil);
     }));
     resultat.on_nouveau_test(agir!(|p, f| {
         f.global::<Appli>().set_ecran(Ecran::Tester);

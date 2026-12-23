@@ -242,12 +242,16 @@ pub struct VueNouveauTest {
 /// Une zone du résultat.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VueZone {
+    pub zone: retro_core::Zone,
     pub nom: String,
     pub plage: String,
     pub gain_db: f64,
     pub change: bool,
     pub confiance: i32,
-    pub detail: String,
+    /// Ce qui a été répondu, sens par sens.
+    pub duels: String,
+    /// Ce qu'on en conclut.
+    pub conclusion: String,
 }
 
 /// Une appli du résultat.

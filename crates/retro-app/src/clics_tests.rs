@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::{
     Appli, AutoEq, Ecran, Egaliseur, FenetrePrincipale, LigneAutoEq, LigneMode, LigneProfil,
-    LigneRangee, LigneVersion, Profils, Reglages, Test,
+    LigneRangee, LigneVersion, LigneZone, Profils, Reglages, Resultat, Test,
 };
 
 slint::slint! {
@@ -690,4 +690,41 @@ fn effacer_pour_de_bon_demande_confirmation_et_annuler_ressort_le_profil() {
             "ressortir trois"
         ]
     );
+}
+
+#[test]
+fn cliquer_une_zone_de_la_courbe_ouvre_ses_duels_et_propose_de_la_retester() {
+    i_slint_backend_testing::init_no_event_loop();
+    let f = FenetrePrincipale::new().expect("la fenêtre se crée");
+    f.show().expect("la fenêtre s'affiche");
+    let zone = |rang, debut, fin, nom: &str, change| LigneZone {
+        rang,
+        debut,
+        fin,
+        nom: nom.into(),
+        change,
+        duels: format!("duels des {nom}").into(),
+        ..Default::default()
+    };
+    let resultat = Resultat::get(&f);
+    resultat.set_disponible(true);
+    resultat.set_zones(ModelRc::new(VecModel::from(vec![
+        zone(1, 0.16, 0.37, "graves", false),
+        zone(4, 0.67, 0.8, "présence", true),
+    ])));
+    resultat.set_zone_marquante(1);
+    let vers = Rc::new(Cell::new(Ecran::Resultat));
+    let ici = vers.clone();
+    Appli::get(&f).on_aller(move |e| ici.set(e));
+    Appli::get(&f).set_ecran(Ecran::Resultat);
+
+    // Ouverte d'office : la zone qui change.
+    assert!(montre(&f, "duels des présence"));
+    clique(&f, "Voir les duels : graves");
+    assert!(montre(&f, "duels des graves"));
+    assert!(!montre(&f, "duels des présence"));
+    clique(&f, "Retester cette zone");
+    assert_eq!(Test::get(&f).get_mode_choisi(), "une-zone");
+    assert_eq!(Test::get(&f).get_zone_choisie(), 1);
+    assert!(matches!(vers.get(), Ecran::NouveauTest));
 }

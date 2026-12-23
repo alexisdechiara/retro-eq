@@ -857,10 +857,9 @@ fn comptes_du_sens(c: &ComptesSens, l: Langue) -> String {
     texte
 }
 
-/// Le détail d'une zone du résultat : chaque sens testé est dit à part et simplement, puis
-/// ce qu'on en conclut. Un sens qui n'a pas été testé n'est pas mentionné. Les comptes sont
+/// Les duels d'une zone du résultat : chaque sens testé est dit à part et simplement. Un sens qui n'a pas été testé n'est pas mentionné. Les comptes sont
 /// ceux des comparaisons, sans précision inventée (ADR-0005).
-pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+pub fn duels_de_zone(z: &ResultatZone, l: Langue) -> String {
     let mut morceaux: Vec<String> = [(Sens::Plus, &z.plus), (Sens::Moins, &z.moins)]
         .into_iter()
         .filter(|(_, c)| c.total() > 0)
@@ -890,7 +889,13 @@ pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
             ),
         });
     }
-    let conclusion = if rien_retenu {
+    morceaux.join(" · ")
+}
+
+/// Ce qu'on conclut des duels d'une zone : le changement et son risque d'être un hasard, ou
+/// pourquoi rien ne change.
+pub fn conclusion_de_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+    if rien_retenu {
         choisir(
             l,
             "non retenu pour ce test (voir les duels de contrôle)",
@@ -923,9 +928,21 @@ pub fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
         choisir(l, "ton réglage est gardé", "your setting is kept").to_string()
     } else {
         choisir(l, "rien ne change", "nothing changes").to_string()
-    };
-    morceaux.push(conclusion);
-    morceaux.join(" · ")
+    }
+}
+
+/// « Garder l'ancien » : rien ne bouge dans le son, et on le dit.
+pub fn annonce_ancien_garde(profil: &str, l: Langue) -> String {
+    match l {
+        Langue::Fr => {
+            format!(
+                "Rien ne change : {profil} reste actif. Le nouveau réglage reste dans Mes profils."
+            )
+        }
+        Langue::En => {
+            format!("Nothing changes: {profil} stays active. The new setting stays in My profiles.")
+        }
+    }
 }
 
 /// Ce qu'un niveau de confiance veut dire, dans les termes de l'ADR-0005 : il décrit une

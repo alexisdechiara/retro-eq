@@ -6,7 +6,8 @@ export enum EtatTest { pret, ecoute, attente-reponse, pause, pause-appel, termin
 export enum EtatControle { ok, attention, erreur, en-cours }
 // 0 = Indice, 1 = Probable, 2 = Sûr
 export struct LigneJournal { titre: string, cote: int, detail: string }
-export struct LigneZone { nom: string, plage: string, gain-db: float, change: bool, confiance: int, detail: string }
+// `debut` et `fin` : la place de la zone sur la largeur du graphe, de 0 à 1.
+export struct LigneZone { rang: int, debut: float, fin: float, nom: string, plage: string, gain-db: float, change: bool, confiance: int, duels: string, conclusion: string }
 export struct LigneProfil { id: string, nom: string, actif: bool, versions: int, date: string, resume: string, courbe: string }
 // Un profil archivé, ou dans la corbeille (avec ce qu’on perd en l’effaçant).
 export struct LigneRangee { id: string, nom: string, detail: string, avertissement: string }
@@ -134,6 +135,7 @@ export global Resultat {
     in property <string> controles: "";
     in property <string> verification: "";
     in property <[LigneZone]> zones;
+    in property <int> zone-marquante: 0;         // la zone ouverte d'office sous la courbe
     in property <[LigneAppli]> applis;
     in property <string> courbe-reference: "";
     in property <string> courbe-nouvelle: "";
@@ -144,6 +146,7 @@ export global Resultat {
     in property <[LigneEcartVolume]> ecarts-volume; // duels dont l'écart dépasse le seuil
     callback activer();
     callback revenir-reference();
+    callback garder-ancien();                    // ne rien activer, et le dire
     callback exporter(string);                   // « peace », « apo », « autoeq », « wavelet »
     callback nouveau-test();
 }

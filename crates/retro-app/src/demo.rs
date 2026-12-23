@@ -2,9 +2,11 @@
 //! pour travailler un écran ou le capturer sans moteur ni test en cours. Les phrases viennent
 //! de `textes`, comme dans l'appli : la démo existe dans les deux langues.
 
-use crate::controleur::{VueArchive, VueConnaissance, VueCorbeille};
-use crate::courbes::chemin_svg;
-use crate::pont::{lignes_archives, lignes_corbeille, modeles_de_modes, pousser_connaissance};
+use crate::controleur::{VueArchive, VueConnaissance, VueCorbeille, VueZone};
+use crate::courbes::{chemin_en_tirets, chemin_svg};
+use crate::pont::{
+    ligne_zone, lignes_archives, lignes_corbeille, modeles_de_modes, pousser_connaissance,
+};
 use crate::textes;
 use crate::*;
 use retro_core::{
@@ -23,7 +25,6 @@ fn textes(lignes: &[&str]) -> ModelRc<SharedString> {
 }
 
 const COURBE_A: &str = "M 0 150 C 120 150 180 96 300 104 S 480 150 600 132 S 820 70 1000 96";
-const COURBE_B: &str = "M 0 120 L 1000 120";
 
 /// Un duel du journal, tel que l'interface le montre pendant le test : toutes les lignes se
 /// ressemblent, seule la réponse change.
@@ -76,14 +77,16 @@ fn zone_resultat(
         plus,
         moins,
     };
-    LigneZone {
+    ligne_zone(VueZone {
+        zone,
         nom: textes::nom_zone(zone, langue).into(),
-        plage: textes::plage_zone(zone, langue).into(),
-        gain_db: gain_db as f32,
+        plage: textes::plage_zone(zone, langue),
+        gain_db,
         change: resultat.est_changee(),
         confiance: textes::niveau_confiance(confiance),
-        detail: textes::detail_zone(&resultat, false, langue).into(),
-    }
+        duels: textes::duels_de_zone(&resultat, langue),
+        conclusion: textes::conclusion_de_zone(&resultat, false, langue),
+    })
 }
 
 pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
@@ -174,8 +177,9 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         .into(),
     );
     resultat.set_verification(textes::verification(Some(Preference::Variante), l).into());
-    resultat.set_courbe_reference(COURBE_B.into());
-    resultat.set_courbe_nouvelle(COURBE_A.into());
+    let apres = courbe_10_bandes([0.0, -2.0, -4.0, -1.5, 0.0, 0.0, 1.0, 3.0, 0.5, 0.0]);
+    resultat.set_courbe_reference(chemin_en_tirets(&courbe_10_bandes([0.0; 10])).into());
+    resultat.set_courbe_nouvelle(chemin_svg(&apres).into());
     resultat.set_preampli_db(-4.0);
     resultat.set_zones(modele(vec![
         zone_resultat(Zone::Graves, -4.0, (0, 2, 0), (2, 0, 0), None, l),

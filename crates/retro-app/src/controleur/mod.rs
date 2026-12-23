@@ -2428,12 +2428,14 @@ impl Controleur {
                 .zones
                 .iter()
                 .map(|z| VueZone {
+                    zone: z.zone,
                     nom: textes::nom_zone(z.zone, l).to_string(),
                     plage: textes::plage_zone(z.zone, l),
                     gain_db: z.gain_db,
                     change: z.est_changee(),
                     confiance: textes::niveau_confiance(z.confiance),
-                    detail: textes::detail_zone(z, r.controles.rien_retenu, l),
+                    duels: textes::duels_de_zone(z, l),
+                    conclusion: textes::conclusion_de_zone(z, r.controles.rien_retenu, l),
                 })
                 .collect(),
             applis: r

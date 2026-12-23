@@ -7,6 +7,12 @@ use std::path::PathBuf;
 const FR: Langue = Langue::Fr;
 const EN: Langue = Langue::En;
 
+/// Les duels puis la conclusion, comme l'écran Résultat les montre l'un sous l'autre.
+fn detail_zone(z: &ResultatZone, rien_retenu: bool, l: Langue) -> String {
+    let conclusion = conclusion_de_zone(z, rien_retenu, l);
+    format!("{} · {conclusion}", duels_de_zone(z, l))
+}
+
 #[test]
 fn les_plages_de_zone_melangent_hz_et_khz_quand_il_faut() {
     assert_eq!(plage_zone(Zone::Graves, FR), "60–250 Hz");

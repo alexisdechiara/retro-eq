@@ -1758,10 +1758,10 @@ fn une_seule_victoire_est_un_indice_rejoue_en_tete_du_test_suivant() {
     assert!(!graves.change);
     assert!(
         graves
-            .detail
+            .conclusion
             .ends_with("un indice, à confirmer au prochain test"),
         "{}",
-        graves.detail
+        graves.conclusion
     );
 
     let suivant = fin + 60_000;
@@ -1915,7 +1915,7 @@ fn changer_de_langue_change_toutes_les_phrases_des_vues_et_des_annonces() {
     c.choisir_langue("en");
     let en = c.vue_resultat().unwrap();
     assert_eq!(en.resume, "1 zone changes, 2 stay as before.");
-    assert_ne!(fr.zones[0].detail, en.zones[0].detail);
+    assert_ne!(fr.zones[0].conclusion, en.zones[0].conclusion);
     assert!(en.zones.iter().any(|z| z.nom == "Bass"));
     assert!(en.controles.starts_with("Out of "));
     assert!(en.verification.starts_with("Verification duel"));

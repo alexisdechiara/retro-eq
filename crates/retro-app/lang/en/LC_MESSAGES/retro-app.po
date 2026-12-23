@@ -900,20 +900,11 @@ msgstr "No result yet"
 msgid "Le résultat apparaît à la fin d’un test : la courbe avant et après, ce que tes oreilles ont choisi, zone par zone, et le degré de confiance."
 msgstr "The result appears at the end of a test: the curve before and after, what your ears chose, zone by zone, and the confidence level."
 
-msgid "Nouvelle version"
-msgstr "New version"
-
 msgid "Préampli automatique : {}"
 msgstr "Automatic preamp: {}"
 
-msgid "Ce que tes oreilles ont choisi"
-msgstr "What your ears chose"
-
 msgid "Chaque niveau décrit une comparaison prise seule. Indice : elle peut être due au hasard. Probable : elle avait au plus 1 chance sur 4 de tomber ainsi par hasard. Sûr : moins de 6 %. Un test fait plusieurs comparaisons : ces niveaux ne garantissent pas qu’un changement est réel."
 msgstr "Each level describes one comparison taken on its own. Hint: it may be down to chance. Likely: it had at most a 1 in 4 chance of coming out this way by luck. Sure: under 6%. A test makes several comparisons: these levels don’t guarantee that a change is real."
-
-msgid "Aucune zone n’a encore été testée."
-msgstr "No zone has been tested yet."
 
 msgid "Selon l’appli"
 msgstr "By app"
@@ -942,9 +933,6 @@ msgid "{n} duel"
 msgid_plural "{n} duels"
 msgstr[0] "{n} duel"
 msgstr[1] "{n} duels"
-
-msgid "Garder ce profil"
-msgstr "Keep this profile"
 
 msgid "Ce test ne donne pas de raison d’activer cette version : ta référence reste en place."
 msgstr "This test gives no reason to activate this version: your reference stays in place."
@@ -1416,3 +1404,27 @@ msgstr "Press a key…"
 
 msgid "Changer"
 msgstr "Change"
+
+msgid "Voir les duels : {}"
+msgstr "See the duels: {}"
+
+msgid "Garder l’ancien"
+msgstr "Keep the old one"
+
+msgid "Avant"
+msgstr "Before"
+
+msgid "Après"
+msgstr "After"
+
+msgid "Clique une zone pour voir ses duels."
+msgstr "Click a zone to see its duels."
+
+msgid "Retester cette zone"
+msgstr "Test this zone again"
+
+msgid "Peut-on s’y fier ?"
+msgstr "Can you trust it?"
+
+msgid "Et maintenant"
+msgstr "What’s next"
