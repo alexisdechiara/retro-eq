@@ -22,8 +22,36 @@ use std::path::Path;
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const NOM_MUTEX: &str = "RetroEQ.EnCours";
 
+/// L'option du raccourci de démarrage de Windows : s'ouvrir près de l'horloge, sans fenêtre.
+pub const OPTION_REDUITE: &str = "--reduite";
+
 /// Le fichier verrouillé dans le dossier de données.
 pub const FICHIER_VERROU: &str = "instance.verrou";
+
+/// Le fichier par lequel une seconde Retro EQ, avant de se refermer, demande à la première de
+/// montrer sa fenêtre. Un simple fichier : la première regarde une fois par seconde.
+const FICHIER_MONTRER: &str = "instance.montrer";
+
+/// Demande à la Retro EQ déjà ouverte sur ce dossier de montrer sa fenêtre.
+pub fn demander_la_fenetre(dossier: &Path) {
+    // Windows ne laisse passer au premier plan que l'appli que l'on vient de lancer : c'est
+    // nous, et nous cédons ce droit à la première. Sans lui, son bouton clignoterait
+    // seulement dans la barre des tâches.
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY};
+        // SAFETY: appel Win32 sans pointeur. Un refus est sans conséquence.
+        let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    }
+    if let Err(e) = std::fs::write(dossier.join(FICHIER_MONTRER), "") {
+        eprintln!("demande de fenêtre impossible : {e}");
+    }
+}
+
+/// Une seconde Retro EQ a-t-elle demandé la fenêtre ? Chaque demande n'est vue qu'une fois.
+pub fn fenetre_demandee(dossier: &Path) -> bool {
+    std::fs::remove_file(dossier.join(FICHIER_MONTRER)).is_ok()
+}
 
 /// Crée le mutex pour toute la durée du processus. Rend vrai s'il existait déjà, c'est-à-dire
 /// si une autre Retro EQ tourne. Sans effet hors Windows (rend faux).
@@ -103,6 +131,27 @@ mod tests {
         // La première fermée, l'appli peut de nouveau s'ouvrir.
         drop(premiere);
         assert!(verrouiller(t.path()).is_ok());
+    }
+
+    #[test]
+    fn une_seconde_instance_demande_la_fenetre_une_seule_fois() {
+        let t = TempDir::new().unwrap();
+        assert!(!fenetre_demandee(t.path()));
+        demander_la_fenetre(t.path());
+        assert!(fenetre_demandee(t.path()));
+        assert!(!fenetre_demandee(t.path()));
+    }
+
+    /// Le raccourci du démarrage de Windows passe l'option que lit `main`.
+    #[test]
+    fn l_installateur_demarre_l_appli_reduite_avec_windows() {
+        let script = include_str!("../../../installateur/retro-eq.iss");
+        let ligne = script
+            .lines()
+            .find(|l| l.contains("{autostartup}\\Retro EQ"));
+        assert!(ligne
+            .unwrap()
+            .contains(&format!("Parameters: \"{OPTION_REDUITE}\"")));
     }
 
     #[test]

@@ -308,6 +308,11 @@ impl Pont {
         let _ = slint::quit_event_loop();
     }
 
+    /// Une icône est-elle affichée près de l'horloge ?
+    pub fn a_une_icone(&self) -> bool {
+        self.barre.is_some()
+    }
+
     /// Y a-t-il une icône dans la barre des tâches pour retrouver l'appli une fois cachée ?
     fn peut_se_reduire(&self) -> bool {
         self.barre.is_some() && self.controleur.fermer_reduit()
@@ -901,6 +906,9 @@ impl Pont {
     /// Ce qu'on regarde une fois par seconde : appli au premier plan, appel, plein écran,
     /// spectre pour la compensation de volume, sorties audio.
     fn observer(&mut self, fenetre: &FenetrePrincipale, t: u64) {
+        if crate::instance::fenetre_demandee(self.controleur.dossier_donnees()) {
+            montrer_fenetre(fenetre);
+        }
         self.controleur
             .signaler_plein_ecran(self.systeme.plein_ecran.exclusif());
         self.relever_premier_plan(fenetre, t);

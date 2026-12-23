@@ -160,12 +160,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ecran = argument(&arguments, "--ecran").and_then(|nom| ecran_depuis(&nom));
     let langue_imposee =
         argument(&arguments, "--langue").and_then(|code| Langue::depuis_code(&code));
+    let reduite = arguments.iter().any(|a| a == instance::OPTION_REDUITE);
     let demo = arguments.iter().any(|a| a == "--demo");
 
     // `_vivant` garde le pont et son minuteur en vie jusqu'à la fin de `main`, `_verrou`
     // le verrou d'instance unique.
     let mut _vivant = None;
     let mut _verrou = None;
+    // S'ouvrir sans fenêtre : seulement si l'icône près de l'horloge permet de la retrouver.
+    let mut sans_fenetre_au_depart = false;
     // Le contrôleur s'ouvre avant la fenêtre : c'est lui qui remet la référence dans le
     // moteur, et rien de ce qui peut échouer ensuite (la fenêtre comprise) ne passe avant.
     let mut ouvert = None;
@@ -173,22 +176,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let donnees = dossier_donnees();
         // Une seule instance, vérifiée avant de toucher au moteur : une seconde réécrirait
         // la courbe pendant un duel de la première et reprendrait son journal de test.
-        if autre_instance {
+        // Elle demande à la première de se montrer, sauf si c'est Windows qui la lance à son
+        // démarrage : personne n'a alors rien demandé.
+        let deja_ouverte = || {
             eprintln!("Retro EQ est déjà ouverte.");
-            return Ok(());
+            if !reduite {
+                instance::demander_la_fenetre(&donnees);
+            }
+            Ok(())
+        };
+        if autre_instance {
+            return deja_ouverte();
         }
         match instance::verrouiller(&donnees) {
             Ok(verrou) => _verrou = Some(verrou),
-            Err(instance::ErreurVerrou::DejaOuverte) => {
-                eprintln!("Retro EQ est déjà ouverte.");
-                return Ok(());
-            }
+            Err(instance::ErreurVerrou::DejaOuverte) => return deja_ouverte(),
             // Sans verrou possible (dossier protégé...), on continue : le contrôleur dira
             // ce qui ne va pas avec le dossier de données.
             Err(instance::ErreurVerrou::Fichier(e)) => {
                 eprintln!("verrou d'instance impossible : {e}");
             }
         }
+        // Une demande restée d'une fois précédente ne compte plus : la fenêtre s'ouvre.
+        instance::fenetre_demandee(&donnees);
         let (moteur, dossier_moteur) = moteur();
         let options = Options {
             dossier_export: dossier_export(&donnees),
@@ -229,6 +239,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mini,
             dossier_moteur,
         );
+        sans_fenetre_au_depart = reduite && !premier_lancement && pont.a_une_icone();
         let (pont, minuteur) = pont::brancher(&fenetre, pont);
         if let Ok(scenario) = std::env::var("RETRO_EQ_SCENARIO") {
             if let Ok(mut pont) = pont.try_borrow_mut() {
@@ -282,7 +293,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Sans lui, un menu ouvert ou une fenêtre qu'on déplace arrêterait les bascules du test.
     #[cfg(windows)]
     let _relais = fenetre::Relais::nouveau();
-    fenetre.show()?;
+    // Jamais montrée, la fenêtre sera créée par le premier `show`, depuis l'icône.
+    if !sans_fenetre_au_depart {
+        fenetre.show()?;
+    }
     // `run_event_loop_until_quit` et non `run` : la boucle continue quand la fenêtre est
     // cachée dans la barre des tâches. Elle s'arrête sur « Quitter ».
     let fin = slint::run_event_loop_until_quit();
