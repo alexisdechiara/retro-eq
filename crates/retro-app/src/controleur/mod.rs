@@ -32,10 +32,10 @@ use retro_core::autoeq_base::ErreurBase;
 use retro_core::formats::{self, ErreurFormat, Format};
 use retro_core::{
     duel_verification, duels_clos_du_journal, duels_pour_empreinte, empreinte,
-    plan_avec_historique, ContexteReprise, Cote, Depot, Deroulement, DuelClos, Effet, Entree,
-    ErreurDepot, ErreurProfil, ErreurReprise, EtatMoteurSauve, EtatTest, Evenement,
-    FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal, Langue, Mode,
-    Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli, ReglagesTest,
+    plan_avec_historique, prochaine_zone, zones_connues, ContexteReprise, Cote, Depot, Deroulement,
+    DuelClos, Effet, Entree, ErreurDepot, ErreurProfil, ErreurReprise, EtatMoteurSauve, EtatTest,
+    Evenement, FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal, Langue,
+    Mode, Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli, ReglagesTest,
     ReglagesVariantes, Reponse, ResultatTest, Version, Zone,
 };
 use retro_dsp::{Courbe, Spectre};
@@ -2057,6 +2057,11 @@ impl Controleur {
         }
     }
 
+    /// L'identifiant du profil actif, vide s'il n'y en a pas.
+    pub fn id_actif(&self) -> String {
+        self.actif.clone().unwrap_or_default()
+    }
+
     pub fn vue_profils(&self) -> Vec<VueProfil> {
         self.profils
             .iter()
@@ -2373,6 +2378,47 @@ impl Controleur {
                     .map_or(0, |t| textes::niveau_confiance(t.confiance)),
             })
             .collect()
+    }
+
+    /// Ce que les tests terminés du profil actif disent de chaque zone, et la zone à tester
+    /// ensuite. Relu dans les journaux à chaque appel, comme l'Empreinte.
+    pub fn vue_connaissance(&self) -> VueConnaissance {
+        let l = self.reglages.langue;
+        let mut tests = Vec::new();
+        for id in self.ids_journaux() {
+            let Ok(lecture) = self.depot.lire_journal(&id) else {
+                continue;
+            };
+            let du_profil = matches!(
+                lecture.entrees.first(),
+                Some(Entree::TestDemarre { profil_id, .. }) if Some(profil_id) == self.actif.as_ref()
+            );
+            if du_profil {
+                tests.extend(lecture.entrees.into_iter().filter_map(|e| match e {
+                    Entree::TestTermine {
+                        resultat,
+                        horodatage_ms,
+                    } => Some((resultat.zones, horodatage_ms)),
+                    _ => None,
+                }));
+            }
+        }
+        let etat = zones_connues(tests.iter().map(|(zones, fin)| (zones.as_slice(), *fin)));
+        let prochaine = prochaine_zone(&etat);
+        let jamais = prochaine.is_some_and(|z| etat[z.index()].confiance.is_none());
+        VueConnaissance {
+            zones: etat
+                .iter()
+                .map(|z| {
+                    let niveau = z.confiance.map_or(-1, textes::niveau_confiance);
+                    (textes::nom_zone(z.zone, l).to_string(), niveau)
+                })
+                .collect(),
+            deja_teste: etat.iter().any(|z| z.confiance.is_some()),
+            titre: textes::titre_prochaine_zone(prochaine, jamais, l),
+            prochaine: prochaine.map(|z| z.index()),
+            bouton: prochaine.map_or_else(String::new, |z| textes::tester_zone(z, l)),
+        }
     }
 
     pub fn vue_reglages(&self) -> VueReglages {

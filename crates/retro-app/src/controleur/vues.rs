@@ -244,6 +244,22 @@ pub struct VueGoutAppli {
     pub confiance: i32,
 }
 
+/// La carte « Ce que tes oreilles ont déjà dit » de l'accueil, pour le profil actif.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VueConnaissance {
+    /// Les sept zones dans l'ordre du spectre : nom, et confiance (−1 jamais testée,
+    /// 0 Indice, 1 Probable, 2 Sûr).
+    pub zones: Vec<(String, i32)>,
+    /// Au moins un test terminé a posé une question sur une zone.
+    pub deja_teste: bool,
+    /// « Il reste les aigus à tester ».
+    pub titre: String,
+    /// La zone proposée (rang dans le spectre), `None` quand tout est sûr.
+    pub prochaine: Option<usize>,
+    /// « Tester les aigus », vide sans zone proposée.
+    pub bouton: String,
+}
+
 /// La page Réglages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VueReglages {

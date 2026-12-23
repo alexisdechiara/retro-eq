@@ -208,9 +208,6 @@ msgstr "Turn it off to hear your original sound again."
 msgid "Changer de profil"
 msgstr "Switch profile"
 
-msgid "Niveau en direct"
-msgstr "Live level"
-
 msgid "Sortie audio"
 msgstr "Audio output"
 
@@ -1183,3 +1180,21 @@ msgstr "Check with duels"
 
 msgid "{} · pas de saturation"
 msgstr "{} · no clipping"
+
+msgid "Le duel d’essai n’est pas fini."
+msgstr "The practice duel is not finished."
+
+msgid "Ce que tes oreilles ont déjà dit"
+msgstr "What your ears already said"
+
+msgid "Après ton premier test, tu verras ici ce qu’il a appris de chaque zone du son, et quoi tester ensuite."
+msgstr "After your first test, you will see here what it learned about each zone of the sound, and what to test next."
+
+msgid "Tous les tests"
+msgstr "All tests"
+
+msgid "Jamais testé"
+msgstr "Never tested"
+
+msgid "{} : {}"
+msgstr "{}: {}"

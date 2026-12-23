@@ -12,7 +12,9 @@
 
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
-use crate::controleur::{ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueDuels};
+use crate::controleur::{
+    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueConnaissance, VueDuels,
+};
 use crate::courbes::chemin_svg;
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
 use crate::mini::Mini;
@@ -165,6 +167,8 @@ pub struct Pont {
     /// Ce dont l'Empreinte affichée a été tirée : le profil ouvert, la langue et la liste des
     /// journaux. Tant que rien n'y change, on ne relit pas les journaux.
     empreinte_de: Option<SourceEmpreinte>,
+    /// De même pour la carte « Ce que tes oreilles ont déjà dit » de l'accueil.
+    connaissance_de: Option<SourceEmpreinte>,
     /// La vérification des mises à jour : le client HTTP, et le canal par lequel le fil qui
     /// fait la requête rend sa réponse (vidé par le minuteur, sur le fil de l'interface).
     client_http: Arc<dyn ClientHttp>,
@@ -214,6 +218,7 @@ impl Pont {
             dernier_appel: false,
             langue_appliquee: None,
             empreinte_de: None,
+            connaissance_de: None,
             client_http: Arc::new(ClientUreq::nouveau()),
             reponses_maj: std::sync::mpsc::channel(),
         }
@@ -365,6 +370,12 @@ impl Pont {
                     .collect::<Vec<_>>(),
             )));
             self.empreinte_de = Some(source);
+        }
+        // Même économie pour la carte de l'accueil, qui suit le profil actif.
+        let source = (c.id_actif(), langue, c.empreinte_journaux());
+        if self.connaissance_de.as_ref() != Some(&source) {
+            pousser_connaissance(&profils, c.vue_connaissance());
+            self.connaissance_de = Some(source);
         }
 
         self.synchroniser_autoeq(fenetre);
@@ -1081,6 +1092,23 @@ fn ecart_pondere_db(spectre: &retro_dsp::Spectre) -> f32 {
     } else {
         0.0
     }
+}
+
+/// La carte « Ce que tes oreilles ont déjà dit » (partagée avec `--demo`).
+pub fn pousser_connaissance(profils: &Profils, vue: VueConnaissance) {
+    profils.set_zones_connues(ModelRc::new(VecModel::from(
+        vue.zones
+            .into_iter()
+            .map(|(nom, niveau)| LigneConnue {
+                nom: nom.into(),
+                niveau,
+            })
+            .collect::<Vec<_>>(),
+    )));
+    profils.set_deja_teste(vue.deja_teste);
+    profils.set_prochain_titre(vue.titre.into());
+    profils.set_prochain_bouton(vue.bouton.into());
+    profils.set_prochaine_zone(vue.prochaine.map_or(-1, |rang| rang as i32));
 }
 
 fn pousser_duels(test: &Test, vue: &VueDuels) {

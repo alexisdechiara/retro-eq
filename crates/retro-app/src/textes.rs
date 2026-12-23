@@ -148,6 +148,43 @@ pub fn noms_bandes(l: Langue) -> Vec<String> {
         .collect()
 }
 
+/// Une zone avec son article, au milieu d'une phrase : « les aigus », « la présence ».
+fn la_zone(zone: Zone, l: Langue) -> &'static str {
+    match zone {
+        Zone::SubGraves => choisir(l, "les sub-graves", "the sub-bass"),
+        Zone::Graves => choisir(l, "les graves", "the bass"),
+        Zone::BasMediums => choisir(l, "les bas-médiums", "the low mids"),
+        Zone::Mediums => choisir(l, "les médiums", "the mids"),
+        Zone::Presence => choisir(l, "la présence", "the presence"),
+        Zone::Aigus => choisir(l, "les aigus", "the treble"),
+        Zone::Air => choisir(l, "l’air", "the air"),
+    }
+}
+
+/// Le titre de la carte « Ce que tes oreilles ont déjà dit » : ce qu'il reste à faire.
+pub fn titre_prochaine_zone(zone: Option<Zone>, jamais_testee: bool, l: Langue) -> String {
+    let Some(zone) = zone else {
+        return choisir(
+            l,
+            "Tes sept zones sont sûres",
+            "All seven zones are certain",
+        )
+        .to_string();
+    };
+    let la = la_zone(zone, l);
+    match (l, jamais_testee) {
+        (Langue::Fr, true) => format!("Il reste {la} à tester"),
+        (Langue::Fr, false) => format!("À confirmer : {la}"),
+        (Langue::En, true) => format!("Still to test: {la}"),
+        (Langue::En, false) => format!("To confirm: {la}"),
+    }
+}
+
+/// Le bouton qui propose ce test.
+pub fn tester_zone(zone: Zone, l: Langue) -> String {
+    format!("{} {}", choisir(l, "Tester", "Test"), la_zone(zone, l))
+}
+
 /// Les noms des 7 zones, pour le choix « Zone à tester ».
 pub fn noms_zones(l: Langue) -> Vec<String> {
     Zone::TOUTES

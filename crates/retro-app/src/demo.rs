@@ -2,8 +2,9 @@
 //! pour travailler un écran ou le capturer sans moteur ni test en cours. Les phrases viennent
 //! de `textes`, comme dans l'appli : la démo existe dans les deux langues.
 
+use crate::controleur::VueConnaissance;
 use crate::courbes::chemin_svg;
-use crate::pont::modeles_de_modes;
+use crate::pont::{modeles_de_modes, pousser_connaissance};
 use crate::textes;
 use crate::*;
 use retro_core::{
@@ -279,6 +280,20 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         version(1, "12/10 10:12", importe("peace"), false),
     ]));
     remplir_empreinte(fenetre, l);
+
+    pousser_connaissance(
+        &fenetre.global::<Profils>(),
+        VueConnaissance {
+            zones: textes::noms_zones(l)
+                .into_iter()
+                .zip([0, 1, 0, 0, 1, -1, -1])
+                .collect(),
+            deja_teste: true,
+            titre: textes::titre_prochaine_zone(Some(Zone::Aigus), true, l),
+            prochaine: Some(5),
+            bouton: textes::tester_zone(Zone::Aigus, l),
+        },
+    );
 
     let egaliseur = fenetre.global::<Egaliseur>();
     let gains = [3.0, 2.0, -1.5, -2.0, 0.0, 1.0, 3.5, 2.0, -1.0, 1.5];

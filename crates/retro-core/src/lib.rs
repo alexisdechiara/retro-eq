@@ -9,6 +9,7 @@
 
 pub mod autoeq_base;
 pub mod confiance;
+pub mod connaissance;
 pub mod depot;
 pub mod deroulement;
 pub mod egaliseur;
@@ -26,6 +27,7 @@ pub mod resultat;
 pub mod zone;
 
 pub use confiance::{risque_hasard, Confiance};
+pub use connaissance::{prochaine_zone, zones_connues, ZoneConnue};
 pub use depot::{Depot, ErreurDepot, EtatMoteurSauve, FichierIgnore, ProfilsListes};
 pub use deroulement::{
     duels_clos_du_journal, duels_pour_empreinte, ContexteReprise, Deroulement, DuelClos, DuelFini,

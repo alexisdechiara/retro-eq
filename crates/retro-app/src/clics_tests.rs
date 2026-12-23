@@ -615,3 +615,23 @@ fn la_barre_du_bas_n_existe_que_pour_une_courbe_modifiee() {
         "la barre reste sur son écran"
     );
 }
+
+#[test]
+fn l_accueil_prepare_le_test_de_la_zone_proposee() {
+    let f = fenetre_principale();
+    Appli::get(&f).set_etat_moteur(2);
+    Appli::get(&f).set_ecran(Ecran::Accueil);
+    // Rien de testé : l'accueil mène au choix d'un test.
+    clique(&f, "Lancer un test");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::Tester);
+
+    let profils = Profils::get(&f);
+    profils.set_deja_teste(true);
+    profils.set_prochaine_zone(5);
+    profils.set_prochain_bouton("Tester les aigus".into());
+    Appli::get(&f).set_ecran(Ecran::Accueil);
+    clique(&f, "Tester les aigus");
+    assert_eq!(Appli::get(&f).get_ecran(), Ecran::NouveauTest);
+    assert_eq!(Test::get(&f).get_mode_choisi(), "une-zone");
+    assert_eq!(Test::get(&f).get_zone_choisie(), 5);
+}

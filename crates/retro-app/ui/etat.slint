@@ -16,6 +16,8 @@ export struct LigneEcartVolume { titre: string, ecart: string, detail: string }
 export struct LigneEmpreinte { appli: string, duels: int, tendances: string, confiance: int }
 export struct LigneMode { id: string, groupe: string, nom: string, description: string, source: string, duels: string, duree: string, disponible: bool }
 
+export struct LigneConnue { nom: string, niveau: int }  // −1 jamais testée, puis comme la confiance
+
 export global Appli {
     in-out property <Ecran> ecran: Ecran.accueil;
     in property <string> version: "0.1.0";
@@ -120,6 +122,12 @@ export global Resultat {
 }
 
 export global Profils {
+    // Ce que les tests ont déjà dit du profil actif (carte de l’accueil).
+    in property <[LigneConnue]> zones-connues;
+    in property <bool> deja-teste: false;
+    in property <string> prochain-titre: "";     // « Il reste les aigus à tester »
+    in property <string> prochain-bouton: "";    // « Tester les aigus », vide quand tout est sûr
+    in property <int> prochaine-zone: -1;
     in property <[LigneProfil]> liste;
     in property <[LigneVersion]> versions;
     in-out property <string> choisi: "";
