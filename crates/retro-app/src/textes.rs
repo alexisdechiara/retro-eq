@@ -887,6 +887,23 @@ pub fn annonce_version_enregistree(numero: u32, profil: &str, l: Langue) -> Stri
     }
 }
 
+/// Les changements en cours dans l'égaliseur ont été gardés sans que l'utilisateur le demande.
+pub fn annonce_brouillon_garde(numero: u32, profil: &str, l: Langue) -> String {
+    let profil = entre_guillemets(profil, l);
+    match l {
+        Langue::Fr => format!("Tes changements sont gardés : version {numero} de {profil}."),
+        Langue::En => format!("Your changes are kept: version {numero} of {profil}."),
+    }
+}
+
+/// Une phrase, suivie d'une autre s'il y en a une.
+pub fn a_la_suite(phrase: String, suite: Option<String>) -> String {
+    match suite {
+        Some(suite) => format!("{phrase} {suite}"),
+        None => phrase,
+    }
+}
+
 pub fn annonce_profil_active(profil: &str, l: Langue) -> String {
     let profil = entre_guillemets(profil, l);
     match l {
@@ -1759,22 +1776,38 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
 
 /// Les contrôles que l'appli ne sait pas faire elle-même : elle dit où regarder, sans
 /// afficher une coche verte qu'elle ne peut pas garantir.
-pub fn controles_a_verifier_soi_meme(l: Langue) -> Vec<TexteControle> {
+///
+/// `sortie` : le nom de la sortie audio. Le premier contrôle parle du logiciel du casque ;
+/// on ne nomme INZONE Hub que si c'est bien un casque INZONE.
+pub fn controles_a_verifier_soi_meme(sortie: Option<&str>, l: Langue) -> Vec<TexteControle> {
+    let inzone = sortie.is_some_and(|s| s.to_lowercase().contains("inzone"));
     let son = choisir(l, "Ouvrir les réglages du son", "Open the sound settings");
     vec![
-        controle(
-            choisir(
-                l,
-                "Égaliseur et son 360 d’INZONE Hub",
-                "INZONE Hub equalizer and 360 sound",
-            ),
-            choisir(
-                l,
-                "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
-                "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
-            ),
-            "",
-        ),
+        if inzone {
+            controle(
+                choisir(
+                    l,
+                    "Égaliseur et son 360 d’INZONE Hub",
+                    "INZONE Hub equalizer and 360 sound",
+                ),
+                choisir(
+                    l,
+                    "Retro EQ ne peut pas les lire. Dans INZONE Hub : égaliseur sur « Plat », son spatial 360 désactivé.",
+                    "Retro EQ can’t read them. In INZONE Hub: equalizer set to “Flat”, 360 spatial sound off.",
+                ),
+                "",
+            )
+        } else {
+            controle(
+                choisir(l, "Logiciel de ton casque", "Your headset’s software"),
+                choisir(
+                    l,
+                    "Si ton casque a son propre logiciel, mets son égaliseur à plat et coupe son effet surround : Retro EQ ne peut pas les lire.",
+                    "If your headset has its own software, set its equalizer to flat and turn off its surround effect: Retro EQ can’t read them.",
+                ),
+                "",
+            )
+        },
         controle(
             choisir(l, "Son spatial de Windows", "Windows spatial sound"),
             choisir(

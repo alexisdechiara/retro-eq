@@ -61,7 +61,7 @@ fn changer_de_profil_reprend_la_reduction_de_bruit_de_ce_profil() {
 
     // Un choix fait pour « Mon profil » ne doit pas être écrit dans l'autre profil.
     c.choisir_reduction_bruit(false);
-    c.activer_profil(&autre);
+    c.activer_profil(&autre, T0);
     assert_eq!(c.vue_nouveau_test().reduction_bruit, None);
     c.demarrer_test(T0 + 2_000);
     c.arreter_test(T0 + 3_000);
@@ -73,7 +73,7 @@ fn changer_de_profil_reprend_la_reduction_de_bruit_de_ce_profil() {
         None
     );
     // De retour sur « Mon profil », le choix pas encore enregistré est toujours là.
-    c.activer_profil("mon-profil");
+    c.activer_profil("mon-profil", T0);
     assert_eq!(c.vue_nouveau_test().reduction_bruit, Some(false));
     assert_eq!(
         banc.depot()

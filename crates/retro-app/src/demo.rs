@@ -314,7 +314,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         etat,
         action: if action { texte.action } else { String::new() }.into(),
     };
-    let a_verifier = textes::controles_a_verifier_soi_meme(l);
+    let a_verifier = textes::controles_a_verifier_soi_meme(Some("INZONE H9 II – Game"), l);
     let mut a_verifier = a_verifier.into_iter();
     let (inzone, spatial, ameliorations) =
         match (a_verifier.next(), a_verifier.next(), a_verifier.next()) {

@@ -118,7 +118,7 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
         cible,
     ));
 
-    for (i, texte) in textes::controles_a_verifier_soi_meme(contexte.langue)
+    for (i, texte) in textes::controles_a_verifier_soi_meme(contexte.sortie, contexte.langue)
         .into_iter()
         .enumerate()
     {
@@ -200,6 +200,21 @@ mod tests {
         }
         assert_eq!(liste[5].etat, Etat::Ok);
         assert_eq!(bilan, "3 bons · 3 à vérifier toi-même");
+    }
+
+    #[test]
+    fn inzone_hub_n_est_cite_que_pour_un_casque_inzone() {
+        let titre = |sortie| {
+            let mut c = contexte(None, 2, true);
+            c.sortie = sortie;
+            controles(&c).0[2].titre.clone()
+        };
+        assert!(titre(Some("INZONE H9 II – Game")).contains("INZONE Hub"));
+        assert_eq!(
+            titre(Some("Haut-parleurs (Realtek)")),
+            "Logiciel de ton casque"
+        );
+        assert_eq!(titre(None), "Logiciel de ton casque");
     }
 
     #[test]

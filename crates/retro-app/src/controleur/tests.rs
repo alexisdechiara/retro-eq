@@ -318,7 +318,7 @@ fn enregistrer_ajoute_une_version_sans_rien_effacer() {
     assert!(!c.prendre_annonce().unwrap().erreur);
 
     // Revenir à la version d'avant est toujours possible.
-    c.activer_version("mon-profil", 1);
+    c.activer_version("mon-profil", 1, T0);
     assert!(banc.derniere_courbe().filtres.is_empty());
     assert_eq!(
         banc.depot()
@@ -377,7 +377,7 @@ fn les_filtres_supplementaires_d_un_import_survivent_aux_faders() {
     )
     .unwrap();
     let id = c.importer(&fichier, T0 + 1).unwrap();
-    c.activer_profil(&id);
+    c.activer_profil(&id, T0);
 
     let vue = c.vue_egaliseur();
     assert_eq!(vue.filtres_supplementaires, 1);
@@ -411,6 +411,84 @@ fn couper_l_egaliseur_est_retenu_au_redemarrage() {
     assert!(c.vue_appli().egaliseur_actif);
 }
 
+/// Un brouillon en cours, un autre profil prêt à être activé.
+fn avec_brouillon(banc: &Banc) -> (Controleur, String) {
+    let mut c = banc.ouvrir_autorise();
+    let autre = c.creer_depuis_preset("À plat", T0 + 1).unwrap();
+    c.regler_bande(5, 3.0);
+    c.prendre_annonce();
+    (c, autre)
+}
+
+#[test]
+fn changer_de_profil_garde_les_changements_en_cours() {
+    let banc = Banc::nouveau();
+    let (mut c, autre) = avec_brouillon(&banc);
+    c.activer_profil(&autre, T0 + 2);
+
+    assert_eq!(c.vue_appli().profil_actif, "À plat");
+    assert!(!c.vue_egaliseur().modifie);
+    let annonce = c.prendre_annonce().unwrap().texte;
+    assert!(annonce.contains("version 2 de « Mon profil »"), "{annonce}");
+    let profil = banc.depot().charger_profil("mon-profil").unwrap();
+    assert_eq!(profil.versions().len(), 2);
+    assert_eq!(profil.version_active().courbe.filtres[0].gain_db, 3.0);
+
+    // De retour, on réentend ce qu'on avait laissé.
+    c.activer_profil("mon-profil", T0 + 3);
+    assert_eq!(banc.derniere_courbe().filtres[0].gain_db, 3.0);
+}
+
+#[test]
+fn activer_une_ancienne_version_garde_les_changements_en_cours() {
+    let banc = Banc::nouveau();
+    let (mut c, _) = avec_brouillon(&banc);
+    c.activer_version("mon-profil", 1, T0 + 2);
+    let profil = banc.depot().charger_profil("mon-profil").unwrap();
+    assert_eq!((profil.versions().len(), profil.numero_actif()), (2, 1));
+    assert!(banc.derniere_courbe().filtres.is_empty());
+
+    // Une version qui n'existe pas : erreur, et le brouillon reste en cours.
+    c.regler_bande(5, -2.0);
+    c.activer_version("mon-profil", 9, T0 + 3);
+    assert!(c.vue_egaliseur().modifie);
+}
+
+#[test]
+fn quitter_garde_les_changements_en_cours() {
+    let banc = Banc::nouveau();
+    let (mut c, _) = avec_brouillon(&banc);
+    c.avant_de_quitter(T0 + 2);
+    c.avant_de_quitter(T0 + 3);
+    drop(c);
+    let c = banc.ouvrir(T0 + 4);
+    assert_eq!(c.vue_versions("mon-profil").len(), 2);
+    assert_eq!(banc.derniere_courbe().filtres[0].gain_db, 3.0);
+}
+
+#[test]
+fn un_brouillon_revenu_a_zero_ne_cree_pas_de_version() {
+    let banc = Banc::nouveau();
+    let (mut c, autre) = avec_brouillon(&banc);
+    c.regler_bande(5, 0.0);
+    c.activer_profil(&autre, T0 + 2);
+    assert_eq!(c.vue_versions("mon-profil").len(), 1);
+}
+
+#[test]
+fn un_disque_en_panne_ne_perd_pas_le_brouillon() {
+    let banc = Banc::nouveau();
+    let (mut c, autre) = avec_brouillon(&banc);
+    // Le dossier des profils devient un fichier : plus rien ne peut y être écrit.
+    let profils = banc.dossier.path().join("donnees").join("profils");
+    std::fs::remove_dir_all(&profils).unwrap();
+    std::fs::write(&profils, b"").unwrap();
+    c.activer_profil(&autre, T0 + 2);
+    assert!(c.prendre_annonce().unwrap().erreur);
+    assert!(c.vue_egaliseur().modifie);
+    assert_eq!(c.vue_appli().profil_actif, "Mon profil");
+}
+
 // ----- Profils -----
 
 #[test]
@@ -429,7 +507,7 @@ fn creer_dupliquer_renommer_et_activer_un_profil() {
     assert_eq!(vue.courbe.filtres.len(), 1);
     assert!(!vue.actif);
 
-    c.activer_profil(&plat);
+    c.activer_profil(&plat, T0);
     assert!(banc.derniere_courbe().filtres.is_empty());
     assert_eq!(c.vue_appli().profil_actif, "À plat");
     assert_eq!(
@@ -447,12 +525,12 @@ fn creer_dupliquer_renommer_et_activer_un_profil() {
     assert_eq!(c.vue_appli().profil_actif, "À plat");
 
     // Ctrl+Alt+1 : le premier de la liste.
-    c.activer_profil_numero(1);
+    c.activer_profil_numero(1, T0);
     assert_eq!(c.vue_appli().profil_actif, "Mon profil");
-    c.activer_profil_numero(9);
+    c.activer_profil_numero(9, T0);
     assert_eq!(c.vue_appli().profil_actif, "Mon profil");
 
-    c.activer_profil("inconnu");
+    c.activer_profil("inconnu", T0);
     assert!(c.prendre_annonce().unwrap().erreur);
 }
 
@@ -610,13 +688,13 @@ fn un_test_complet_de_demarrer_a_activer() {
     // 12 duels ne couvrent que 5 couples (zone, sens) : une zone pas encore testée garde son pas.
     assert_eq!(profil.versions()[1].pas_par_zone[Zone::Air.index()], 4.0);
 
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.vue_resultat().unwrap().active);
     assert_eq!(banc.derniere_courbe(), resultat.courbe_nouvelle);
     let sauve = banc.depot().charger_etat_moteur().unwrap().unwrap();
     assert_eq!(sauve.version, Some(2));
 
-    c.revenir_reference();
+    c.revenir_reference(T0);
     assert!(!c.vue_resultat().unwrap().active);
     assert!(banc.derniere_courbe().filtres.is_empty());
     assert_eq!(
@@ -740,9 +818,9 @@ fn le_dernier_resultat_survit_au_redemarrage() {
 
     // Il est encore activable, comme avant le redémarrage.
     let mut c = c;
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.vue_resultat().unwrap().active);
-    c.revenir_reference();
+    c.revenir_reference(T0);
     assert!(!c.vue_resultat().unwrap().active);
 }
 
@@ -782,10 +860,10 @@ fn le_resultat_profil_contre_profil_survit_au_redemarrage() {
     let mut c = banc.ouvrir_autorise();
     let autre = c.creer_depuis_preset("À plat", T0 - 10).unwrap();
     c.renommer_profil(&autre, "Harman");
-    c.activer_profil(&autre);
+    c.activer_profil(&autre, T0);
     c.regler_bande(1, 6.0);
     c.enregistrer_egaliseur(T0 - 5);
-    c.activer_profil("mon-profil");
+    c.activer_profil("mon-profil", T0);
     c.choisir_test(ChoixTest {
         autre_profil: "Harman".to_string(),
         ..choix("profil-contre-profil")
@@ -858,10 +936,10 @@ fn profil_contre_profil_propose_d_activer_le_gagnant() {
     let mut c = banc.ouvrir_autorise();
     let autre = c.creer_depuis_preset("À plat", T0 - 10).unwrap();
     c.renommer_profil(&autre, "Harman");
-    c.activer_profil(&autre);
+    c.activer_profil(&autre, T0);
     c.regler_bande(1, 6.0);
     c.enregistrer_egaliseur(T0 - 5);
-    c.activer_profil("mon-profil");
+    c.activer_profil("mon-profil", T0);
 
     c.choisir_test(choix("profil-contre-profil"));
     assert!(!c.demarrer_test(T0));
@@ -892,10 +970,10 @@ fn profil_contre_profil_propose_d_activer_le_gagnant() {
         1
     );
 
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert_eq!(c.vue_appli().profil_actif, "Harman");
     assert!(c.vue_resultat().unwrap().active);
-    c.revenir_reference();
+    c.revenir_reference(T0);
     assert_eq!(c.vue_appli().profil_actif, "Mon profil");
     assert!(banc.derniere_courbe().filtres.is_empty());
 }
@@ -954,7 +1032,7 @@ fn pendant_un_test_l_egaliseur_et_les_profils_sont_proteges() {
 
     c.regler_bande(4, 6.0);
     assert!(c.prendre_annonce().unwrap().erreur);
-    c.activer_profil(&autre);
+    c.activer_profil(&autre, T0);
     assert!(c.prendre_annonce().unwrap().erreur);
     c.basculer_egaliseur();
     assert!(c.prendre_annonce().unwrap().erreur);
@@ -1590,7 +1668,7 @@ fn si_la_verification_prefere_la_reference_l_activation_n_est_pas_mise_en_avant(
             .len(),
         2
     );
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.vue_resultat().unwrap().active);
 }
 
@@ -1800,7 +1878,7 @@ fn changer_de_langue_change_toutes_les_phrases_des_vues_et_des_annonces() {
     assert!(journal.iter().any(|l| l.titre.contains("control")));
 
     // Les annonces et les erreurs aussi.
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.prendre_annonce().unwrap().texte.contains("activated"));
     c.arreter_test(T0);
     c.regler_bande(0, 1.0);

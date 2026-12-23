@@ -158,6 +158,9 @@ pub struct Pont {
     /// La langue dont les textes sont en ce moment dans l'interface : tant qu'elle diffère de
     /// celle du contrôleur, `synchroniser` rechange les textes (voir `appliquer_langue`).
     langue_appliquee: Option<Langue>,
+    /// Ce dont l'Empreinte affichée a été tirée : le profil ouvert, la langue et la liste des
+    /// journaux. Tant que rien n'y change, on ne relit pas les journaux.
+    empreinte_de: Option<(String, Langue, Vec<(String, u64)>)>,
     /// La vérification des mises à jour : le client HTTP, et le canal par lequel le fil qui
     /// fait la requête rend sa réponse (vidé par le minuteur, sur le fil de l'interface).
     client_http: Arc<dyn ClientHttp>,
@@ -206,6 +209,7 @@ impl Pont {
             dernier_premier_plan: None,
             dernier_appel: false,
             langue_appliquee: None,
+            empreinte_de: None,
             client_http: Arc::new(ClientUreq::nouveau()),
             reponses_maj: std::sync::mpsc::channel(),
         }
@@ -336,18 +340,27 @@ impl Pont {
                 })
                 .collect(),
         );
-        // L'Empreinte du profil ouvert (ticket 28), relue dans les journaux.
-        profils.set_empreinte(ModelRc::new(VecModel::from(
-            c.vue_empreinte(&profils.get_choisi())
-                .into_iter()
-                .map(|g| LigneEmpreinte {
-                    appli: g.nom.into(),
-                    duels: g.duels as i32,
-                    tendances: g.tendances.into(),
-                    confiance: g.confiance,
-                })
-                .collect::<Vec<_>>(),
-        )));
+        // L'Empreinte du profil ouvert (ticket 28), relue dans les journaux seulement quand ils
+        // ont changé : `synchroniser` est appelé à chaque mouvement de fader.
+        let source = (
+            profils.get_choisi().to_string(),
+            langue,
+            c.empreinte_journaux(),
+        );
+        if self.empreinte_de.as_ref() != Some(&source) {
+            profils.set_empreinte(ModelRc::new(VecModel::from(
+                c.vue_empreinte(&profils.get_choisi())
+                    .into_iter()
+                    .map(|g| LigneEmpreinte {
+                        appli: g.nom.into(),
+                        duels: g.duels as i32,
+                        tendances: g.tendances.into(),
+                        confiance: g.confiance,
+                    })
+                    .collect::<Vec<_>>(),
+            )));
+            self.empreinte_de = Some(source);
+        }
 
         self.synchroniser_autoeq(fenetre);
 
@@ -883,7 +896,7 @@ impl Pont {
                     fenetre.global::<Appli>().set_ecran(self.ecran_du_test());
                 }
             }
-            Action::ActiverProfil(rang) => c.activer_profil_numero(rang),
+            Action::ActiverProfil(rang) => c.activer_profil_numero(rang, t),
             Action::BasculerEgaliseur => c.basculer_egaliseur(),
         }
     }
@@ -966,8 +979,8 @@ impl Pont {
                         duels += 1;
                     }
                 }
-                "activer" => self.controleur.activer_resultat(),
-                "revenir" => self.controleur.revenir_reference(),
+                "activer" => self.controleur.activer_resultat(self.maintenant()),
+                "revenir" => self.controleur.revenir_reference(self.maintenant()),
                 "importer" => {
                     self.controleur.importer(std::path::Path::new(a), t);
                 }
@@ -1238,10 +1251,12 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         f.global::<Profils>().set_choisi(id);
     }));
     profils.on_activer(agir!(|p, f, id| {
-        p.controleur.activer_profil(&id);
+        let t = p.maintenant();
+        p.controleur.activer_profil(&id, t);
     }));
     profils.on_activer_version(agir!(|p, f, id, numero| {
-        p.controleur.activer_version(&id, numero.max(0) as u32);
+        let t = p.maintenant();
+        p.controleur.activer_version(&id, numero.max(0) as u32, t);
     }));
     // « Comparer à l'aveugle » une version avec la version active (ticket 27). La référence
     // d'un test est le profil actif : on l'active d'abord s'il ne l'est pas.
@@ -1252,7 +1267,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .iter()
             .any(|v| v.actif && v.id == id.as_str());
         if !deja {
-            p.controleur.activer_profil(&id);
+            let t = p.maintenant();
+            p.controleur.activer_profil(&id, t);
         }
         let t = p.maintenant();
         if p.controleur.comparer_version(numero.max(0) as u32, t) {
@@ -1311,7 +1327,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .iter()
             .any(|v| v.actif && v.id == id.as_str());
         if !deja {
-            p.controleur.activer_profil(&id);
+            let t = p.maintenant();
+            p.controleur.activer_profil(&id, t);
         }
         f.global::<Appli>().set_ecran(Ecran::Tester);
     }));
@@ -1379,10 +1396,12 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
 
     let resultat = fenetre.global::<Resultat>();
     resultat.on_activer(agir!(|p, f| {
-        p.controleur.activer_resultat();
+        let t = p.maintenant();
+        p.controleur.activer_resultat(t);
     }));
     resultat.on_revenir_reference(agir!(|p, f| {
-        p.controleur.revenir_reference();
+        let t = p.maintenant();
+        p.controleur.revenir_reference(t);
     }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);

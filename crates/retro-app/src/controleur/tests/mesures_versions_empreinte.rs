@@ -190,7 +190,7 @@ fn deux_versions_d_un_profil_se_comparent_a_l_aveugle_par_le_test_profil_contre_
         2
     );
 
-    c.activer_resultat();
+    c.activer_resultat(T0);
     assert!(c.vue_resultat().unwrap().active);
     assert_eq!(
         banc.depot()
@@ -200,7 +200,7 @@ fn deux_versions_d_un_profil_se_comparent_a_l_aveugle_par_le_test_profil_contre_
         1
     );
     assert!(banc.derniere_courbe().filtres.is_empty());
-    c.revenir_reference();
+    c.revenir_reference(T0);
     assert_eq!(
         banc.depot()
             .charger_profil("mon-profil")
