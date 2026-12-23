@@ -12,7 +12,8 @@ export struct LigneProfil { id: string, nom: string, actif: bool, versions: int,
 export struct LigneRangee { id: string, nom: string, detail: string, avertissement: string }
 export struct LigneVersion { numero: int, date: string, origine: string, active: bool, courbe: string }
 export struct LigneControle { titre: string, detail: string, etat: EtatControle, action: string }
-export struct LigneRaccourci { touches: string, action: string, conflit: bool }
+export struct LigneRaccourci { touches: string, action: string, conflit: bool, note: string }
+export struct LigneJeu { titre: string, note: string, etat: string, libre: bool, choisi: bool, touches: [string] }
 export struct LigneAppli { nom: string, duels: int, preference: string }
 export struct LigneEcartVolume { titre: string, ecart: string, detail: string }
 export struct LigneEmpreinte { appli: string, duels: int, tendances: string, confiance: int }
@@ -232,6 +233,10 @@ export global Reglages {
     in property <bool> pause-appels: true;
     in property <int> intervalle-s: 20;
     in property <[LigneRaccourci]> raccourcis;
+    in property <[LigneJeu]> jeux;               // les trois jeux de touches pour répondre
+    in property <int> saisie: -1;                // la ligne dont on attend la nouvelle touche, ou −1
+    in property <string> saisie-message: "";     // la consigne, ou la raison du dernier refus
+    in property <bool> touches-origine: false;   // rien n'a été changé
     in property <[string]> sorties;
     in property <string> sortie: "";
     in property <bool> verifier-mises-a-jour: true;
@@ -242,10 +247,27 @@ export global Reglages {
     callback regler-bip(bool);
     callback regler-pause-appels(bool);
     callback regler-intervalle(int);
+    callback changer-touche(int);
+    callback annuler-saisie();
+    callback prendre-jeu(int);
+    callback remettre-touches();
     callback importer();
     callback exporter(string);
     callback rendre-son-origine();
     callback regler-verifier-mises-a-jour(bool);
+}
+
+// Les noms des touches choisies dans les Réglages, partout où un écran en cite une (ADR-0015).
+export global Clavier {
+    in property <string> a: "F6";
+    in property <string> pareil: "F7";
+    in property <string> b: "F8";
+    in property <string> plus-tard: "F9";
+    in property <string> annuler: "F10";
+    in property <string> demarrer: "Ctrl+Alt+Entrée";
+    in property <string> profils: "Ctrl+Alt+";   // devant le rang du profil, 1 à 4
+    in property <string> mini-prefixe: "";       // le « Ctrl+Alt+ » commun aux quatre touches de la mini-fenêtre
+    in property <[string]> mini: ["F6", "F7", "F8", "F9"];
 }
 
 // La vérification des mises à jour (écran À propos, pastille de la barre de titre).

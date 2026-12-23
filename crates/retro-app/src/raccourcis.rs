@@ -1,9 +1,11 @@
 //! Les raccourcis clavier globaux : ils marchent même quand un jeu a le clavier.
 //!
 //! Deux familles (ADR-0008) :
-//! - F6 à F10 ne sont pris **que pendant un test**. Le reste du temps ils sont rendus au
-//!   système, pour ne pas les retirer aux jeux.
-//! - Ctrl+Alt+Entrée, Ctrl+Alt+0 à 4 sont pris tant que l'appli tourne.
+//! - les cinq touches de réponse (F6 à F10 d'origine) ne sont prises **que pendant un test**.
+//!   Le reste du temps elles sont rendues au système, pour ne pas les retirer aux jeux.
+//! - démarrer, choisir un profil et couper l'égaliseur sont pris tant que l'appli tourne.
+//!
+//! Quelle combinaison sert à quoi se choisit dans les Réglages (ADR-0015, `retro_core::Touches`).
 //!
 //! Le système prévient par des événements « enfoncée » et « relâchée ». La partie qui en
 //! fait des actions ([`Appuis`]) est du Rust pur, testé sans clavier : c'est elle qui
@@ -11,10 +13,10 @@
 
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
-use retro_core::{Cote, Reponse};
+use retro_core::{Combinaison, Commande, Cote, JeuDeTouches, Reponse, Touches};
 use std::collections::HashMap;
 
-/// En dessous de cette durée, F6 ou F8 est une réponse ; au-delà, c'est une réécoute.
+/// En dessous de cette durée, A ou B est une réponse ; au-delà, c'est une réécoute.
 pub const SEUIL_MAINTIEN_MS: u64 = 350;
 
 /// Une touche (ou combinaison) que l'appli écoute.
@@ -26,37 +28,23 @@ pub enum Touche {
     PlusTard,
     Annuler,
     Demarrer,
-    /// Ctrl+Alt+1 à 4.
+    /// Le profil 1 à 4 de la liste.
     Profil(u8),
     Egaliseur,
 }
 
 impl Touche {
-    /// Le nom affiché dans les messages de conflit.
-    pub fn nom(self) -> String {
+    /// La commande réglable à laquelle cette touche appartient.
+    pub fn commande(self) -> Commande {
         match self {
-            Touche::A => "F6".into(),
-            Touche::Pareil => "F7".into(),
-            Touche::B => "F8".into(),
-            Touche::PlusTard => "F9".into(),
-            Touche::Annuler => "F10".into(),
-            Touche::Demarrer => "Ctrl+Alt+Entrée".into(),
-            Touche::Profil(n) => format!("Ctrl+Alt+{n}"),
-            Touche::Egaliseur => "Ctrl+Alt+0".into(),
-        }
-    }
-
-    /// La ligne du tableau des raccourcis (page Réglages) où cette touche figure.
-    pub fn ligne(self) -> usize {
-        match self {
-            Touche::A => 0,
-            Touche::Pareil => 1,
-            Touche::B => 2,
-            Touche::PlusTard => 3,
-            Touche::Annuler => 4,
-            Touche::Demarrer => 5,
-            Touche::Profil(_) => 6,
-            Touche::Egaliseur => 7,
+            Touche::A => Commande::A,
+            Touche::Pareil => Commande::Pareil,
+            Touche::B => Commande::B,
+            Touche::PlusTard => Commande::PlusTard,
+            Touche::Annuler => Commande::Annuler,
+            Touche::Demarrer => Commande::Demarrer,
+            Touche::Profil(_) => Commande::Profils,
+            Touche::Egaliseur => Commande::Egaliseur,
         }
     }
 
@@ -68,22 +56,25 @@ impl Touche {
         }
     }
 
-    fn combinaison(self) -> HotKey {
-        let ctrl_alt = Some(Modifiers::CONTROL | Modifiers::ALT);
+    /// La combinaison choisie pour cette touche.
+    fn combinaison(self, choix: &Touches) -> Combinaison {
+        let choisie = choix.de(self.commande());
         match self {
-            Touche::A => HotKey::new(None, Code::F6),
-            Touche::Pareil => HotKey::new(None, Code::F7),
-            Touche::B => HotKey::new(None, Code::F8),
-            Touche::PlusTard => HotKey::new(None, Code::F9),
-            Touche::Annuler => HotKey::new(None, Code::F10),
-            Touche::Demarrer => HotKey::new(ctrl_alt, Code::Enter),
-            Touche::Egaliseur => HotKey::new(ctrl_alt, Code::Digit0),
-            Touche::Profil(1) => HotKey::new(ctrl_alt, Code::Digit1),
-            Touche::Profil(2) => HotKey::new(ctrl_alt, Code::Digit2),
-            Touche::Profil(3) => HotKey::new(ctrl_alt, Code::Digit3),
-            Touche::Profil(_) => HotKey::new(ctrl_alt, Code::Digit4),
+            Touche::Profil(n) => choisie.avec_chiffre(n),
+            _ => choisie.clone(),
         }
     }
+}
+
+/// La même combinaison, dans le type que la bibliothèque de raccourcis attend.
+fn hotkey(c: &Combinaison) -> Option<HotKey> {
+    let mut modificateurs = Modifiers::empty();
+    modificateurs.set(Modifiers::CONTROL, c.ctrl);
+    modificateurs.set(Modifiers::ALT, c.alt);
+    modificateurs.set(Modifiers::SHIFT, c.maj);
+    // `Code` sait lire les noms W3C : ce sont ceux de `Combinaison::code`.
+    let code: Code = c.code.parse().ok()?;
+    Some(HotKey::new(Some(modificateurs), code))
 }
 
 const TOUCHES_DE_TEST: [Touche; 5] = [
@@ -126,7 +117,7 @@ struct Appui {
 
 /// Transforme « enfoncée / relâchée » en actions.
 ///
-/// Pour F6 et F8, pendant un duel (`reecoute_possible`), on attend de savoir si l'appui est
+/// Pour A et B, pendant un duel (`reecoute_possible`), on attend de savoir si l'appui est
 /// court (réponse, au relâchement) ou maintenu (écoute de ce côté, dès 350 ms).
 #[derive(Debug, Default)]
 pub struct Appuis {
@@ -217,41 +208,47 @@ impl Appuis {
 /// gardée. Les événements arrivent dans un canal global, lu depuis le minuteur de l'interface.
 pub struct Raccourcis {
     gestionnaire: Option<GlobalHotKeyManager>,
+    /// Les combinaisons choisies dans les Réglages (ADR-0015).
+    choix: Touches,
     /// Identifiant système d'une combinaison → notre touche.
-    touches: HashMap<u32, Touche>,
+    touches: HashMap<u32, (Touche, HotKey)>,
     test_pris: bool,
+    /// Tout est rendu au système le temps que l'utilisateur appuie sur une nouvelle touche :
+    /// sans cela, Windows garderait pour nous la combinaison essayée et la fenêtre ne la
+    /// verrait jamais passer.
+    suspendus: bool,
     conflits: Vec<Touche>,
+    /// Pour chaque jeu proposé, ses touches qu'une autre appli garde.
+    jeux_pris: [Vec<Combinaison>; 3],
     appuis: Appuis,
     /// Raccourcis volontairement non enregistrés (capture d'écran) : ce n'est pas une panne.
     inertes: bool,
 }
 
 impl Raccourcis {
-    /// Enregistre les raccourcis permanents et vérifie que F6 à F10 sont libres. Un
-    /// raccourci déjà pris par une autre appli est noté comme conflit ; rien ne plante.
-    pub fn nouveau() -> Raccourcis {
+    /// Enregistre les raccourcis permanents et vérifie que les touches de réponse sont libres.
+    /// Un raccourci déjà pris par une autre appli est noté comme conflit ; rien ne plante.
+    pub fn nouveau(choix: Touches) -> Raccourcis {
         let mut r = Raccourcis {
             gestionnaire: GlobalHotKeyManager::new().ok(),
-            touches: HashMap::new(),
-            test_pris: false,
-            conflits: Vec::new(),
-            appuis: Appuis::default(),
             inertes: false,
+            ..Raccourcis::inertes(choix)
         };
-        for touche in TOUCHES_PERMANENTES {
-            r.enregistrer(touche);
-        }
-        r.sonder_touches_de_test();
+        r.tout_enregistrer();
+        r.sonder();
         r
     }
 
     /// Des raccourcis inertes : pour les captures d'écran et les essais sans clavier.
-    pub fn inertes() -> Raccourcis {
+    pub fn inertes(choix: Touches) -> Raccourcis {
         Raccourcis {
             gestionnaire: None,
+            choix,
             touches: HashMap::new(),
             test_pris: false,
+            suspendus: false,
             conflits: Vec::new(),
+            jeux_pris: Default::default(),
             appuis: Appuis::default(),
             inertes: true,
         }
@@ -261,14 +258,14 @@ impl Raccourcis {
         let Some(gestionnaire) = &self.gestionnaire else {
             return false;
         };
-        let combinaison = touche.combinaison();
-        match gestionnaire.register(combinaison) {
-            Ok(()) => {
-                self.touches.insert(combinaison.id(), touche);
+        let combinaison = hotkey(&touche.combinaison(&self.choix));
+        match combinaison.filter(|c| gestionnaire.register(*c).is_ok()) {
+            Some(combinaison) => {
+                self.touches.insert(combinaison.id(), (touche, combinaison));
                 self.conflits.retain(|c| *c != touche);
                 true
             }
-            Err(_) => {
+            None => {
                 if !self.conflits.contains(&touche) {
                     self.conflits.push(touche);
                 }
@@ -278,18 +275,90 @@ impl Raccourcis {
     }
 
     fn liberer(&mut self, touche: Touche) {
-        let combinaison = touche.combinaison();
-        if self.touches.remove(&combinaison.id()).is_some() {
-            if let Some(gestionnaire) = &self.gestionnaire {
-                let _ = gestionnaire.unregister(combinaison);
+        let gestionnaire = self.gestionnaire.as_ref();
+        self.touches.retain(|_, (t, combinaison)| {
+            if *t != touche {
+                return true;
+            }
+            if let Some(g) = gestionnaire {
+                let _ = g.unregister(*combinaison);
+            }
+            false
+        });
+    }
+
+    /// Prend ce qui doit l'être en ce moment : les permanents, et les réponses pendant un test.
+    fn tout_enregistrer(&mut self) {
+        for touche in TOUCHES_PERMANENTES {
+            self.enregistrer(touche);
+        }
+        if self.test_pris {
+            for touche in TOUCHES_DE_TEST {
+                self.enregistrer(touche);
             }
         }
     }
 
-    /// Prend puis rend aussitôt F6 à F10, pour savoir s'ils sont libres sans les garder.
-    /// Sans effet pendant un test (ils sont déjà pris, par nous).
-    pub fn sonder_touches_de_test(&mut self) {
-        if self.test_pris {
+    /// Rend tout au système. Rend aussi les réécoutes à arrêter.
+    fn tout_liberer(&mut self) -> Vec<Action> {
+        for touche in TOUCHES_PERMANENTES.into_iter().chain(TOUCHES_DE_TEST) {
+            self.liberer(touche);
+        }
+        self.appuis.vider()
+    }
+
+    /// Remplace les combinaisons, tout de suite : pas besoin de relancer l'appli.
+    pub fn regler_choix(&mut self, choix: Touches) -> Vec<Action> {
+        let actions = self.tout_liberer();
+        self.choix = choix;
+        self.suspendus = false;
+        self.conflits.clear();
+        self.tout_enregistrer();
+        self.sonder();
+        actions
+    }
+
+    /// Rend tout au système le temps d'une saisie, ou reprend tout après.
+    pub fn suspendre(&mut self, suspendre: bool) -> Vec<Action> {
+        if suspendre == self.suspendus {
+            return Vec::new();
+        }
+        self.suspendus = suspendre;
+        if suspendre {
+            return self.tout_liberer();
+        }
+        self.tout_enregistrer();
+        Vec::new()
+    }
+
+    /// Le système nous laisserait-il prendre cette combinaison ? On la prend et on la rend
+    /// aussitôt. Une combinaison déjà à nous est libre ; sans gestionnaire, on ne sait pas et
+    /// on répond oui.
+    pub fn libre(&self, combinaison: &Combinaison) -> bool {
+        let Some(gestionnaire) = &self.gestionnaire else {
+            return true;
+        };
+        let Some(h) = hotkey(combinaison) else {
+            return false;
+        };
+        if self.touches.contains_key(&h.id()) {
+            return true;
+        }
+        let libre = gestionnaire.register(h).is_ok();
+        if libre {
+            let _ = gestionnaire.unregister(h);
+        }
+        libre
+    }
+
+    /// Regarde si les touches de réponse et les jeux proposés sont libres, sans rien garder.
+    pub fn sonder(&mut self) {
+        self.jeux_pris = JeuDeTouches::TOUS.map(|jeu| {
+            let mut touches = jeu.touches().to_vec();
+            touches.retain(|c| !self.libre(c));
+            touches
+        });
+        if self.test_pris || self.suspendus {
             return;
         }
         for touche in TOUCHES_DE_TEST {
@@ -299,13 +368,16 @@ impl Raccourcis {
         }
     }
 
-    /// Prend F6 à F10 quand un test attend des réponses, les rend sinon. Rend les actions
+    /// Prend les touches de réponse quand un test en attend, les rend sinon. Rend les actions
     /// à exécuter au passage (arrêt d'une réécoute restée en cours).
     pub fn regler_touches_de_test(&mut self, actives: bool) -> Vec<Action> {
         if actives == self.test_pris {
             return Vec::new();
         }
         self.test_pris = actives;
+        if self.suspendus {
+            return Vec::new();
+        }
         if actives {
             for touche in TOUCHES_DE_TEST {
                 self.enregistrer(touche);
@@ -326,7 +398,7 @@ impl Raccourcis {
             return actions;
         }
         while let Ok(evenement) = GlobalHotKeyEvent::receiver().try_recv() {
-            let Some(&touche) = self.touches.get(&evenement.id) else {
+            let Some(&(touche, _)) = self.touches.get(&evenement.id) else {
                 continue;
             };
             let action = match evenement.state {
@@ -344,38 +416,42 @@ impl Raccourcis {
         self.gestionnaire.is_some() || self.inertes
     }
 
-    /// Les noms des raccourcis déjà pris par une autre appli.
-    pub fn conflits(&self) -> Vec<String> {
-        self.conflits.iter().map(|t| t.nom()).collect()
+    /// Les combinaisons choisies qu'une autre appli garde pour elle.
+    pub fn conflits(&self) -> Vec<Combinaison> {
+        let combinaison = |t: &Touche| t.combinaison(&self.choix);
+        self.conflits.iter().map(combinaison).collect()
     }
 
-    /// Les touches de réponse (F6 à F10) qu'une autre appli garde pour elle **pendant un
-    /// test** : nous les avons demandées au système et il a refusé. Hors test, la liste est
-    /// vide : rien n'est réservé, donc rien n'est mort (ticket 30).
-    pub fn touches_de_test_mortes(&self) -> Vec<String> {
+    /// Les touches de réponse qu'une autre appli garde pour elle **pendant un test** : nous
+    /// les avons demandées au système et il a refusé. Hors test, la liste est vide : rien
+    /// n'est réservé, donc rien n'est mort (ticket 30).
+    pub fn touches_de_test_mortes(&self) -> Vec<Combinaison> {
         if !self.test_pris {
             return Vec::new();
         }
         touches_de_test_parmi(&self.conflits)
+            .into_iter()
+            .map(|t| t.combinaison(&self.choix))
+            .collect()
     }
 
-    /// Pour chaque ligne du tableau des raccourcis : y a-t-il un conflit ?
-    pub fn conflits_par_ligne(&self) -> [bool; 8] {
-        let mut lignes = [false; 8];
-        for touche in &self.conflits {
-            lignes[touche.ligne()] = true;
-        }
-        lignes
+    /// Cette commande a-t-elle une touche prise par une autre appli ?
+    pub fn en_conflit(&self, commande: Commande) -> bool {
+        self.conflits.iter().any(|t| t.commande() == commande)
+    }
+
+    /// Pour chaque jeu proposé, ses touches déjà prises par une autre appli.
+    pub fn jeux_pris(&self) -> &[Vec<Combinaison>; 3] {
+        &self.jeux_pris
     }
 }
 
-/// Les noms des touches de réponse présentes dans `conflits`, dans l'ordre F6 à F10 (l'ordre
-/// des conflits, lui, dépend de l'ordre des refus). Les raccourcis permanents sont ignorés.
-fn touches_de_test_parmi(conflits: &[Touche]) -> Vec<String> {
+/// Les touches de réponse présentes dans `conflits`, dans l'ordre de l'écran (l'ordre des
+/// conflits, lui, dépend de l'ordre des refus). Les raccourcis permanents sont ignorés.
+fn touches_de_test_parmi(conflits: &[Touche]) -> Vec<Touche> {
     TOUCHES_DE_TEST
-        .iter()
+        .into_iter()
         .filter(|t| conflits.contains(t))
-        .map(|t| t.nom())
         .collect()
 }
 
@@ -384,14 +460,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seules_les_touches_de_reponse_comptent_dans_l_ordre_f6_a_f10() {
+    fn seules_les_touches_de_reponse_comptent_dans_l_ordre_de_l_ecran() {
         let conflits = [
             Touche::Annuler,
             Touche::Demarrer,
             Touche::A,
             Touche::Profil(2),
         ];
-        assert_eq!(touches_de_test_parmi(&conflits), vec!["F6", "F10"]);
+        assert_eq!(
+            touches_de_test_parmi(&conflits),
+            vec![Touche::A, Touche::Annuler]
+        );
         assert!(touches_de_test_parmi(&[Touche::Egaliseur]).is_empty());
     }
 
@@ -492,14 +571,18 @@ mod tests {
     }
 
     #[test]
-    fn chaque_touche_a_une_combinaison_distincte() {
-        let mut ids: Vec<u32> = TOUCHES_DE_TEST
-            .iter()
-            .chain(&TOUCHES_PERMANENTES)
-            .map(|t| t.combinaison().id())
-            .collect();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), 11);
+    fn chaque_jeu_donne_onze_combinaisons_que_le_systeme_comprend() {
+        for jeu in JeuDeTouches::TOUS {
+            let mut choix = Touches::default();
+            choix.prendre_jeu(jeu).unwrap();
+            let mut ids: Vec<u32> = TOUCHES_DE_TEST
+                .iter()
+                .chain(&TOUCHES_PERMANENTES)
+                .map(|t| hotkey(&t.combinaison(&choix)).expect("nom W3C connu").id())
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            assert_eq!(ids.len(), 11, "{jeu:?}");
+        }
     }
 }

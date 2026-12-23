@@ -6,7 +6,7 @@ import "polices/Anton-Regular.ttf";
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore } from "etat.slint";
+import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier } from "etat.slint";
 import { Logo, Platine, Touche, Bouton, GenreBouton, Segments, Format, Signe } from "composants.slint";
 import { Demarrage } from "ecrans/demarrage.slint";
 import { Accueil } from "ecrans/accueil.slint";
@@ -23,7 +23,7 @@ import { APropos } from "ecrans/a_propos.slint";
 import { EcranEssai } from "ecrans/essai.slint";
 import { EcranVerification } from "ecrans/verification.slint";
 
-export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore }
+export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier }
 
 // Un onglet de la barre de titre ou une entrée du rail.
 component Onglet {
@@ -339,7 +339,7 @@ export component MiniFenetre inherits Window {
                 Text { text: Test.essai ? @tr("DUEL D’ESSAI") : Verification.en-cours ? @tr("ESSAI {} / {}", Test.duel, Test.total) : @tr("DUEL {} / {}", Test.duel, Test.total); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.texte; vertical-alignment: center; }
                 Rectangle { }
                 Text {
-                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Verification.en-cours ? (Test.reponse-possible ? @tr("X, c’est A ou B ?") : @tr("Maintiens F6 ou F8 pour écouter")) : Test.compte-a-rebours;
+                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Verification.en-cours ? (Test.reponse-possible ? @tr("X, c’est A ou B ?") : @tr("Maintiens {} ou {} pour écouter", Clavier.a, Clavier.b)) : Test.compte-a-rebours;
                     font-family: Test.etat == EtatTest.ecoute && Test.retour == "" && !Verification.en-cours ? Theme.chiffres : Theme.courant;
                     font-weight: 600;
                     font-size: 16px;
@@ -359,7 +359,7 @@ export component MiniFenetre inherits Window {
             }
             // 40 minutes d'écoute : le conseil de pause, visible aussi en jeu (ticket 29).
             if Test.touches-mortes == "" && Test.pause-conseillee: Text {
-                text: @tr("Plus de 40 min d’écoute : F9 pour faire une pause");
+                text: @tr("Plus de 40 min d’écoute : {} pour faire une pause", Clavier.plus-tard);
                 font-size: 14px;
                 font-weight: 600;
                 color: Theme.texte;
@@ -369,17 +369,18 @@ export component MiniFenetre inherits Window {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Touche { texte: "F6"; }
+                if Clavier.mini-prefixe != "": Text { text: Clavier.mini-prefixe; font-family: Theme.chiffres; font-size: 14px; color: Theme.discret; vertical-alignment: center; }
+                Touche { texte: Clavier.mini[0]; }
                 Text { text: "A"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 1 || Verification.joue == 1 ? Theme.a : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F7"; }
+                Touche { texte: Clavier.mini[1]; }
                 Text { text: Verification.en-cours ? "X" : @tr("Pareil"); font-weight: 600; font-size: 15px; color: Verification.joue == 3 ? Theme.ambre : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F8"; }
+                Touche { texte: Clavier.mini[2]; }
                 Text { text: "B"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 2 || Verification.joue == 2 ? Theme.b : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
-                Touche { texte: "F9"; }
-                Text { text: @tr("Plus tard"); font-size: 15px; color: Theme.discret; vertical-alignment: center; }
+                Touche { texte: Clavier.mini[3]; }
+                if Clavier.mini-prefixe == "": Text { text: @tr("Plus tard"); font-size: 15px; color: Theme.discret; vertical-alignment: center; }
             }
         }
     }

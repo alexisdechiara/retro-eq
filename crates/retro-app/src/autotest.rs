@@ -43,6 +43,7 @@ pub struct Contexte<'a> {
     pub moteur_autorise: bool,
     /// Le dossier `config` d'Equalizer APO, s'il est connu.
     pub dossier_moteur: Option<&'a Path>,
+    pub touches: &'a retro_core::Touches,
     pub conflits: &'a [String],
     pub raccourcis_disponibles: bool,
     /// La langue des phrases.
@@ -129,6 +130,7 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
     let raccourcis_bons = contexte.raccourcis_disponibles && contexte.conflits.is_empty();
     liste.push(ligne(
         textes::controle_raccourcis(
+            contexte.touches,
             contexte.conflits,
             contexte.raccourcis_disponibles,
             contexte.langue,
@@ -182,6 +184,7 @@ mod tests {
             etat_moteur: etat,
             moteur_autorise: autorise,
             dossier_moteur: dossier,
+            touches: Box::leak(Box::default()),
             conflits: &[],
             raccourcis_disponibles: true,
             langue: Langue::Fr,
@@ -247,6 +250,7 @@ mod tests {
         let conflits = vec!["F10".to_string()];
         let (liste, bilan) = controles(&Contexte {
             sortie: None,
+            touches: &Default::default(),
             conflits: &conflits,
             ..contexte(None, 0, false)
         });

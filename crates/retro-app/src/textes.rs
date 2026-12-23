@@ -17,11 +17,13 @@ use crate::http::ErreurReseau;
 use retro_core::autoeq_base::ErreurBase;
 use retro_core::formats::{ErreurFormat, RaisonIgnoree};
 use retro_core::{
-    BilanControles, BilanDuels, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot, ErreurProfil,
-    ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet, Zone,
-    BANDES_HZ,
+    BilanControles, BilanDuels, Commande, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot,
+    ErreurProfil, ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet,
+    Touches, Zone, BANDES_HZ,
 };
 use retro_engine::ErreurMoteur;
+
+pub mod touches;
 
 #[cfg(test)]
 mod tests;
@@ -1814,51 +1816,7 @@ fn erreur_reprise(e: &ErreurReprise, l: Langue) -> String {
     }
 }
 
-// ----- Raccourcis et menus -----
-
-/// Les lignes du tableau des raccourcis : (touches, action).
-pub fn raccourcis(l: Langue) -> Vec<(&'static str, &'static str)> {
-    vec![
-        (
-            "F6",
-            choisir(
-                l,
-                "Je préfère A (maintenir : réécouter A)",
-                "I prefer A (hold: listen to A again)",
-            ),
-        ),
-        ("F7", choisir(l, "Pareil", "Same")),
-        (
-            "F8",
-            choisir(
-                l,
-                "Je préfère B (maintenir : réécouter B)",
-                "I prefer B (hold: listen to B again)",
-            ),
-        ),
-        ("F9", choisir(l, "Plus tard", "Later")),
-        (
-            "F10",
-            choisir(l, "Annuler ma dernière réponse", "Undo my last answer"),
-        ),
-        (
-            choisir(l, "Ctrl+Alt+Entrée", "Ctrl+Alt+Enter"),
-            choisir(l, "Démarrer ou reprendre un test", "Start or resume a test"),
-        ),
-        (
-            choisir(l, "Ctrl+Alt+1 à 4", "Ctrl+Alt+1 to 4"),
-            choisir(l, "Choisir un profil", "Pick a profile"),
-        ),
-        (
-            "Ctrl+Alt+0",
-            choisir(
-                l,
-                "Couper ou remettre l’égaliseur",
-                "Turn the equalizer off or on",
-            ),
-        ),
-    ]
-}
+// ----- Menus -----
 
 /// Le menu de l'icône dans la barre des tâches : (ouvrir, égaliseur actif, quitter).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -1983,7 +1941,13 @@ pub fn controle_moteur(
     }
 }
 
-pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) -> TexteControle {
+/// `touches` : les combinaisons choisies, pour dire lesquelles sont prises et quand.
+pub fn controle_raccourcis(
+    touches: &Touches,
+    conflits: &[String],
+    disponibles: bool,
+    l: Langue,
+) -> TexteControle {
     if !disponibles {
         controle(
             choisir(
@@ -2001,11 +1965,21 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
     } else if conflits.is_empty() {
         controle(
             choisir(l, "Raccourcis libres", "Shortcuts available"),
-            choisir(
-                l,
-                "Ctrl+Alt+Entrée, Ctrl+Alt+0 à 4. F6 à F10 ne sont pris que pendant un test.",
-                "Ctrl+Alt+Enter, Ctrl+Alt+0 to 4. F6 to F10 are only taken during a test.",
-            ),
+            {
+                let noms = |commandes: &[Commande]| {
+                    commandes
+                        .iter()
+                        .map(|c| touches::nom_commande(touches, *c, l))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let toujours = noms(&[Commande::Demarrer, Commande::Profils, Commande::Egaliseur]);
+                let en_test = noms(&Commande::REPONSES);
+                match l {
+                    Langue::Fr => format!("{toujours}. Pendant un test seulement : {en_test}."),
+                    Langue::En => format!("{toujours}. Only during a test: {en_test}."),
+                }
+            },
             "",
         )
     } else {
@@ -2015,13 +1989,12 @@ pub fn controle_raccourcis(conflits: &[String], disponibles: bool, l: Langue) ->
             match l {
                 Langue::Fr => {
                     format!(
-                        "Une autre appli utilise déjà : {liste}. Ferme-la ou libère ces touches."
+                        "Une autre appli utilise déjà : {liste}. Ferme-la, ou change ces touches dans Réglages."
                     )
                 }
-                Langue::En => format!(
-                    "Another app already uses: {}. Close it or free those keys.",
-                    liste.replace("Entrée", "Enter")
-                ),
+                Langue::En => {
+                    format!("Another app already uses: {liste}. Close it, or change those keys in Settings.")
+                }
             },
             "",
         )

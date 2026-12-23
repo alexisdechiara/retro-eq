@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, EtatTest, LigneMode, Verification } from "../etat.slint";
+import { Test, Appli, Ecran, EtatTest, LigneMode, Verification, Clavier } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Touche, Segments } from "../composants.slint";
 
 // Une bobine de cassette : couronne claire, moyeu sombre.
@@ -333,9 +333,7 @@ export component Tester inherits VerticalLayout {
                         spacing: 8px;
                         alignment: start;
                         Text { text: @tr("Ou lance-le de n’importe où :"); font-family: Theme.courant; font-size: 14px; color: Theme.discret; vertical-alignment: center; }
-                        Touche { texte: "Ctrl"; }
-                        Touche { texte: "Alt"; }
-                        Touche { texte: @tr("Entrée"); }
+                        Touche { texte: Clavier.demarrer; }
                     }
                 }
             }

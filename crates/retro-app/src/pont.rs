@@ -36,6 +36,8 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+mod touches;
+
 /// Nombre de barres du visualiseur.
 const BANDES: usize = 32;
 /// Le minuteur de l'interface : 30 images par seconde.
@@ -84,6 +86,7 @@ struct Modeles {
     applis: Rc<VecModel<LigneAppli>>,
     controles: Rc<VecModel<LigneControle>>,
     raccourcis: Rc<VecModel<LigneRaccourci>>,
+    jeux: Rc<VecModel<LigneJeu>>,
     autoeq: Rc<VecModel<LigneAutoEq>>,
 }
 
@@ -147,6 +150,8 @@ pub struct Pont {
     pub controleur: Controleur,
     systeme: Systeme,
     raccourcis: Raccourcis,
+    /// La touche en train d'être choisie dans les Réglages.
+    saisie: Option<touches::Saisie>,
     barre: Option<Barre>,
     mini: Option<Mini>,
     modeles: Modeles,
@@ -194,6 +199,7 @@ impl Pont {
             controleur,
             systeme,
             raccourcis,
+            saisie: None,
             barre,
             mini,
             modeles: Modeles {
@@ -208,6 +214,7 @@ impl Pont {
                 applis: Rc::new(VecModel::default()),
                 controles: Rc::new(VecModel::default()),
                 raccourcis: Rc::new(VecModel::default()),
+                jeux: Rc::new(VecModel::default()),
                 autoeq: Rc::new(VecModel::default()),
             },
             mesure: Mesure::new(BANDES),
@@ -475,19 +482,7 @@ impl Pont {
         vue_maj.set_installateur(maj_vue.installateur.as_str().into());
         vue_maj.set_probleme(maj_vue.probleme.as_str().into());
         vue_maj.set_disponible(maj_vue.disponible());
-        let conflits = self.raccourcis.conflits_par_ligne();
-        maj(
-            &self.modeles.raccourcis,
-            textes::raccourcis(langue)
-                .into_iter()
-                .zip(conflits)
-                .map(|((touches, action), conflit)| LigneRaccourci {
-                    touches: touches.into(),
-                    action: action.into(),
-                    conflit,
-                })
-                .collect(),
-        );
+        self.synchroniser_touches(fenetre);
 
         self.synchroniser_nouveau_test(fenetre);
         self.synchroniser_test(fenetre, t);
@@ -642,13 +637,15 @@ impl Pont {
     /// Refait l'autotest et l'affiche.
     pub fn autotester(&mut self, fenetre: &FenetrePrincipale) {
         let sortie = self.systeme.sorties.sortie_par_defaut();
-        self.raccourcis.sonder_touches_de_test();
-        let conflits = self.raccourcis.conflits();
+        self.raccourcis.sonder();
+        let langue = self.controleur.langue();
+        let conflits = textes::touches::noms_touches(&self.raccourcis.conflits(), langue);
         let (controles, bilan) = autotest::controles(&autotest::Contexte {
             sortie: sortie.as_ref().map(|s| s.nom.as_str()),
             etat_moteur: self.controleur.etat_moteur().code(),
             moteur_autorise: self.controleur.moteur_autorise(),
             dossier_moteur: self.dossier_moteur.as_deref(),
+            touches: self.controleur.touches(),
             conflits: &conflits,
             raccourcis_disponibles: self.raccourcis.disponibles(),
             langue: self.controleur.langue(),
@@ -768,8 +765,11 @@ impl Pont {
             .regler_touches_de_test(self.controleur.touches_de_test_actives());
         // Une touche de réponse refusée par le système au moment où le test la réserve : le
         // contrôleur le dit, une fois par test (ticket 30).
+        let langue = self.controleur.langue();
+        let mortes = self.raccourcis.touches_de_test_mortes();
         self.controleur
-            .signaler_touches_mortes(self.raccourcis.touches_de_test_mortes());
+            .signaler_touches_mortes(textes::touches::noms_touches(&mortes, langue));
+        self.veiller_sur_la_saisie(fenetre);
         actions.extend(
             self.raccourcis
                 .actions(t, self.controleur.reecoute_possible()),
@@ -1007,6 +1007,16 @@ impl Pont {
                             self.controleur.jeter_profil(&copie, t);
                         }
                     }
+                }
+                // « touche:2:Numpad1 » essaie une touche ; « touche:2 » laisse la saisie ouverte.
+                "touche" => {
+                    self.commencer_saisie(a.parse().unwrap_or(0));
+                    if let Ok(essayee) = b.parse() {
+                        self.proposer_touche(essayee);
+                    }
+                }
+                "jeu" => {
+                    self.prendre_jeu(a.parse().unwrap_or(0));
                 }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
@@ -1329,6 +1339,7 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         fenetre
             .global::<Reglages>()
             .set_raccourcis(m.raccourcis.clone().into());
+        fenetre.global::<Reglages>().set_jeux(m.jeux.clone().into());
         let vue = pont.controleur.vue_reglages();
         fenetre.global::<Appli>().set_rail(vue.rail);
         fenetre
@@ -1672,6 +1683,24 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         f.global::<Test>()
             .set_intervalle_s(p.controleur.vue_reglages().intervalle_s as i32);
     }));
+    // La fin commune (`finir_changement`) arrête une réécoute que l'ancienne touche tenait.
+    reglages.on_changer_touche(agir!(|p, f, rang| {
+        let actions = p.commencer_saisie(rang.max(0) as usize);
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_annuler_saisie(agir!(|p, f| {
+        let actions = p.annuler_saisie();
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_prendre_jeu(agir!(|p, f, rang| {
+        let actions = p.prendre_jeu(rang.max(0) as usize);
+        p.finir_changement(f, actions);
+    }));
+    reglages.on_remettre_touches(agir!(|p, f| {
+        let actions = p.touches_d_origine();
+        p.finir_changement(f, actions);
+    }));
+    touches::ecouter_clavier(fenetre, &pont);
     reglages.on_importer(agir!(|p, f| {
         importer(p, f);
     }));

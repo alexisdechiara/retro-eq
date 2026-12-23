@@ -423,9 +423,15 @@ fn chaque_langue_donne_des_phrases_non_vides_et_differentes() {
             ("profil par défaut", profil_par_defaut(l).to_string()),
             ("sortie", controle_sortie(Some("S"), l).titre),
             ("moteur", controle_moteur(0, false, None, l).detail),
-            ("raccourcis", controle_raccourcis(&[], true, l).detail),
+            (
+                "raccourcis",
+                controle_raccourcis(&Touches::default(), &[], true, l).detail,
+            ),
             ("bilan autotest", bilan_autotest(3, 2, 1, l)),
-            ("raccourci F10", raccourcis(l)[4].1.to_string()),
+            (
+                "raccourci annuler",
+                touches::action(Commande::Annuler, l).to_string(),
+            ),
             ("mode", modes(l)[0].description.to_string()),
             ("menu", menu_barre(l).0.to_string()),
         ]

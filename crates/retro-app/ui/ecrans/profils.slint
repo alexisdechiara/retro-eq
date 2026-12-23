@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Profils, LigneProfil, LigneRangee, AutoEq } from "../etat.slint";
+import { Appli, Ecran, Profils, LigneProfil, LigneRangee, AutoEq, Clavier } from "../etat.slint";
 import { PanneauAutoEq } from "autoeq.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, EcranCourbe, Confiance, ChampTexte, Touche } from "../composants.slint";
 
@@ -7,7 +7,7 @@ import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBout
 component Cassette inherits Rectangle {
     in property <LigneProfil> p;
     in property <bool> choisie;
-    in property <int> rang;                      // place dans la liste, à partir de 1 : Ctrl+Alt+rang l'active
+    in property <int> rang;                      // place dans la liste, à partir de 1 : le raccourci du même rang l'active
     callback choisit();
     min-height: 250px;
     background: choisie ? Theme.selection : Theme.surface;
@@ -40,7 +40,7 @@ component Cassette inherits Rectangle {
             alignment: start;
             if p.actif: Pastille { texte: @tr("✓ Actif"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
             if choisie: Pastille { texte: @tr("Ouvert"); couleur: Theme.doux; taille: 14px; }
-            if !p.actif && rang <= 4: Touche { texte: "Ctrl+Alt+" + rang; }
+            if !p.actif && rang <= 4: Touche { texte: Clavier.profils + rang; }
         }
         Paragraphe { text: p.resume; font-size: 14px; }
         EcranCourbe { height: 54px; mini: true; courbe: p.courbe; }

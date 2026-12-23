@@ -8,7 +8,7 @@ use crate::controleur::Options;
 use retro_audio::simule::{
     BipMuet, CaptureSimulee, DetecteurAppelSimule, PleinEcranFixe, SortiesFixes,
 };
-use retro_core::{Entree, LectureJournal};
+use retro_core::{Commande, Entree, LectureJournal, Refus};
 use retro_engine::MoteurSimule;
 use std::sync::Mutex;
 use tempfile::TempDir;
@@ -68,7 +68,13 @@ impl Banc {
             bip: Box::new(BipMuet::default()),
         };
         let fenetre = FenetrePrincipale::new().unwrap();
-        let pont = Pont::nouveau(controleur, systeme, Raccourcis::inertes(), None, None);
+        let pont = Pont::nouveau(
+            controleur,
+            systeme,
+            Raccourcis::inertes(Default::default()),
+            None,
+            None,
+        );
         let (pont, minuteur) = brancher(&fenetre, pont);
         Banc {
             dossier,
@@ -166,4 +172,65 @@ fn une_bascule_note_l_appli_au_premier_plan_a_cet_instant() {
     banc.pont.borrow_mut().avance_ms += 121_000;
     banc.pont.borrow_mut().image(&banc.fenetre);
     assert_eq!(banc.dernier_passage_note().as_deref(), Some("Jeu"));
+}
+
+fn essaie(banc: &Banc, rang: usize, combinaison: &str) -> String {
+    let mut pont = banc.pont.borrow_mut();
+    pont.commencer_saisie(rang);
+    let actions = pont.proposer_touche(combinaison.parse().unwrap());
+    pont.finir_changement(&banc.fenetre, actions);
+    banc.fenetre
+        .global::<Reglages>()
+        .get_saisie_message()
+        .to_string()
+}
+
+#[test]
+fn une_nouvelle_touche_est_gardee_et_nommee_partout() {
+    let banc = Banc::nouveau();
+    let reglages = banc.fenetre.global::<Reglages>();
+    assert_eq!(essaie(&banc, 0, "Numpad1"), "");
+    assert_eq!(reglages.get_saisie(), -1);
+    assert_eq!(banc.fenetre.global::<Clavier>().get_a(), "Num 1");
+    assert_eq!(
+        reglages.get_raccourcis().row_data(0).unwrap().touches,
+        "Num 1"
+    );
+    // Une touche changée à la main : plus aucun jeu n'est « choisi ».
+    assert!(!reglages.get_jeux().iter().any(|j| j.choisi));
+    let fichier = std::fs::read_to_string(banc.dossier.path().join("donnees/reglages.json"));
+    assert!(fichier.unwrap().contains("Numpad1"));
+}
+
+#[test]
+fn une_touche_refusee_laisse_la_saisie_ouverte_avec_la_raison() {
+    let banc = Banc::nouveau();
+    let reglages = banc.fenetre.global::<Reglages>();
+    let l = banc.pont.borrow().controleur.langue();
+    let raison = essaie(&banc, 0, "F7");
+    assert_eq!(
+        raison,
+        textes::touches::refus("F7", Refus::Deja(Commande::Pareil), l)
+    );
+    assert_eq!(reglages.get_saisie(), 0);
+    // Aller ailleurs abandonne la saisie : la prochaine touche n'est plus pour elle.
+    banc.fenetre.global::<Appli>().set_ecran(Ecran::Accueil);
+    banc.une_seconde();
+    assert_eq!(reglages.get_saisie(), -1);
+    assert_eq!(banc.fenetre.global::<Clavier>().get_a(), "F6");
+}
+
+#[test]
+fn prendre_un_jeu_change_les_cinq_reponses_et_se_defait() {
+    let banc = Banc::nouveau();
+    let clavier = banc.fenetre.global::<Clavier>();
+    let reglages = banc.fenetre.global::<Reglages>();
+    reglages.invoke_prendre_jeu(2);
+    assert_eq!(clavier.get_annuler(), "Ctrl+Alt+Z");
+    assert_eq!(clavier.get_mini_prefixe(), "Ctrl+Alt+");
+    assert_eq!(clavier.get_mini().row_data(0).unwrap(), "A");
+    assert!(reglages.get_jeux().row_data(2).unwrap().choisi);
+    reglages.invoke_remettre_touches();
+    assert_eq!(clavier.get_annuler(), "F10");
+    assert!(reglages.get_touches_origine());
 }

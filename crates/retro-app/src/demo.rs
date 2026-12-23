@@ -8,8 +8,9 @@ use crate::pont::{lignes_archives, lignes_corbeille, modeles_de_modes, pousser_c
 use crate::textes;
 use crate::*;
 use retro_core::{
-    courbe_10_bandes, BilanControles, ComptesSens, Confiance, Cote, DuelClos, DuelFini, GoutsAppli,
-    Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet, TendanceAppli, Zone,
+    courbe_10_bandes, BilanControles, Commande, ComptesSens, Confiance, Cote, DuelClos, DuelFini,
+    GoutsAppli, JeuDeTouches, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet,
+    TendanceAppli, Touches, Zone,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -367,7 +368,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         controle(spatial, EtatControle::Attention, true),
         controle(ameliorations, EtatControle::Attention, true),
         controle(
-            textes::controle_raccourcis(&["F10".to_string()], true, l),
+            textes::controle_raccourcis(&Default::default(), &["F10".to_string()], true, l),
             EtatControle::Erreur,
             false,
         ),
@@ -376,21 +377,54 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
     let reglages = fenetre.global::<Reglages>();
     reglages.set_sorties(textes(&["INZONE H9 II – Game", "INZONE H9 II – Chat"]));
     reglages.set_sortie("INZONE H9 II – Game".into());
-    reglages.set_raccourcis(modele(
-        textes::raccourcis(l)
-            .into_iter()
-            .enumerate()
-            .map(|(i, (touches, action))| LigneRaccourci {
-                touches: touches.into(),
-                action: action.into(),
-                // F10 est déjà pris par une autre appli : de quoi voir l'état « conflit ».
-                conflit: i == 4,
-            })
-            .collect(),
-    ));
+    remplir_touches(&reglages, l);
 
     remplir_autoeq(fenetre, l);
     remplir_mise_a_jour(fenetre, l);
+}
+
+/// Les raccourcis des Réglages. F10 est déjà prise par une autre appli : de quoi voir l'état
+/// « conflit », et une saisie en cours sur sa ligne.
+fn remplir_touches(reglages: &Reglages, l: Langue) {
+    use textes::touches as t;
+    let choix = Touches::default();
+    let prise = choix.de(Commande::Annuler).clone();
+    reglages.set_raccourcis(modele(
+        Commande::TOUTES
+            .into_iter()
+            .map(|c| LigneRaccourci {
+                touches: t::nom_commande(&choix, c, l).into(),
+                action: t::action(c, l).into(),
+                conflit: c == Commande::Annuler,
+                note: t::note_altgr(&choix, c, l).into(),
+            })
+            .collect(),
+    ));
+    reglages.set_saisie(4);
+    reglages.set_saisie_message(t::consigne_saisie("F10", true, l).into());
+    reglages.set_jeux(modele(
+        JeuDeTouches::TOUS
+            .into_iter()
+            .enumerate()
+            .map(|(i, jeu)| {
+                let prises = if i == 0 { vec![prise.clone()] } else { vec![] };
+                let (titre, note) = t::jeu(jeu, l);
+                LigneJeu {
+                    titre: titre.into(),
+                    note: note.into(),
+                    etat: t::etat_jeu(&prises, l).into(),
+                    libre: prises.is_empty(),
+                    choisi: i == 0,
+                    touches: modele(
+                        t::noms_touches(&jeu.touches(), l)
+                            .into_iter()
+                            .map(Into::into)
+                            .collect(),
+                    ),
+                }
+            })
+            .collect(),
+    ));
 }
 
 /// L'écart de volume mesuré de l'écran Résultat (ticket 26) : 10 duels mesurés, dont un

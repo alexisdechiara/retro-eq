@@ -40,7 +40,7 @@ use retro_core::{
     EtatTest, Evenement, EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel,
     HistoriquePlan, Journal, Langue, Mode, Navigation, Origine, ParametresTest, Profil,
     RaisonPause, ReglagesAppli, ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, Stimulus,
-    Version, Zone,
+    Touches, Version, Zone,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -1457,6 +1457,26 @@ impl Controleur {
 
     pub fn regler_bip(&mut self, valeur: bool) {
         self.reglages.bip = valeur;
+        self.sauver_reglages();
+    }
+
+    /// Les combinaisons des raccourcis globaux (ADR-0015).
+    pub fn touches(&self) -> &Touches {
+        &self.reglages.touches
+    }
+
+    /// Une phrase à montrer un instant, décidée hors du contrôleur (la saisie d'un raccourci
+    /// demande au système, que le contrôleur ne connaît pas).
+    pub fn montrer_annonce(&mut self, texte: String, erreur: bool) {
+        self.annonce = Some(Annonce {
+            texte,
+            erreur,
+            annuler: None,
+        });
+    }
+
+    pub fn regler_touches(&mut self, touches: Touches) {
+        self.reglages.touches = touches;
         self.sauver_reglages();
     }
 
