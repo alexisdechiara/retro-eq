@@ -177,8 +177,10 @@ pub(crate) fn decoder(chemin: &Path) -> Result<Son, ErreurAudio> {
                 tampon.Lock(&mut octets, None, Some(&mut taille))?;
                 let lus = std::slice::from_raw_parts(octets, taille as usize);
                 echantillons.extend(
-                    lus.chunks_exact(2)
-                        .map(|o| i16::from_le_bytes([o[0], o[1]])),
+                    lus.as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|o| i16::from_le_bytes(*o)),
                 );
                 tampon.Unlock()?;
             }

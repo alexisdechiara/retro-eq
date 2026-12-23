@@ -624,7 +624,7 @@ mod tests {
     fn puissances(s: &[f32]) -> [f32; 7] {
         let mut analyseur = Analyseur::new(16_384, FE);
         let mut p = [0f32; 7];
-        for bloc in s.chunks_exact(16_384) {
+        for bloc in s.as_chunks::<16_384>().0 {
             for (i, db) in analyseur.spectre(bloc).into_iter().enumerate() {
                 let f = f64::from(analyseur.frequence_bin(i));
                 let zone = Zone::TOUTES.iter().position(|z| {

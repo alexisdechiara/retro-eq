@@ -192,8 +192,10 @@ pub fn lire_wav(octets: &[u8]) -> Result<Son, ErreurAudio> {
                     return Err(refus("WAV qui n'est pas en PCM 16 bits"));
                 };
                 let echantillons: Vec<i16> = contenu
-                    .chunks_exact(2)
-                    .map(|o| i16::from_le_bytes([o[0], o[1]]))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|o| i16::from_le_bytes(*o))
                     .collect();
                 return Son::depuis_entrelace(&echantillons, usize::from(canaux), frequence);
             }
