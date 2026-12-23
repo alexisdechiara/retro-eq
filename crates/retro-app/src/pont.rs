@@ -712,6 +712,9 @@ impl Pont {
                 .actions(t, self.controleur.reecoute_possible()),
         );
         let agi = !actions.is_empty();
+        if agi || self.controleur.test_en_cours() {
+            self.relever_premier_plan(fenetre, t);
+        }
         for action in actions {
             self.executer(fenetre, action, t);
         }
@@ -799,13 +802,13 @@ impl Pont {
         }
     }
 
-    /// Ce qu'on regarde une fois par seconde : appli au premier plan, appel, plein écran,
-    /// spectre pour la compensation de volume, sorties audio.
-    fn observer(&mut self, fenetre: &FenetrePrincipale, t: u64) {
-        self.controleur
-            .signaler_plein_ecran(self.systeme.plein_ecran.exclusif());
-        // L'appli au premier plan est relevée test ou pas : un test qui démarre reçoit tout de
-        // suite la dernière connue, et son premier passage la note (ticket 28).
+    /// Relève l'appli au premier plan et la donne au contrôleur si elle a changé.
+    ///
+    /// Un passage note l'appli connue au moment où il commence. Relevée seulement une fois
+    /// par seconde, elle pouvait être celle d'avant : cliquer dans Retro EQ juste après un
+    /// jeu notait encore le jeu (ticket 28, vu sur le PC). On la relève donc aussi avant tout
+    /// ce qui peut lancer un passage : une action dans la fenêtre, un raccourci, une bascule.
+    fn relever_premier_plan(&mut self, fenetre: &FenetrePrincipale, t: u64) {
         let appli = self.systeme.premier_plan.appli();
         if appli != self.dernier_premier_plan {
             fenetre
@@ -814,6 +817,14 @@ impl Pont {
             self.controleur.signaler_premier_plan(appli.clone(), t);
             self.dernier_premier_plan = appli;
         }
+    }
+
+    /// Ce qu'on regarde une fois par seconde : appli au premier plan, appel, plein écran,
+    /// spectre pour la compensation de volume, sorties audio.
+    fn observer(&mut self, fenetre: &FenetrePrincipale, t: u64) {
+        self.controleur
+            .signaler_plein_ecran(self.systeme.plein_ecran.exclusif());
+        self.relever_premier_plan(fenetre, t);
         if self.controleur.test_en_cours() {
             // Le volume perçu de ce qui joue, pour l'écart mesuré de chaque duel (ticket 26) :
             // le même chiffre que le « volume » du visualiseur. Le silence est écarté par le
@@ -1156,6 +1167,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
                 };
                 let $p: &mut Pont = &mut emprunt;
                 let $f: &FenetrePrincipale = &$f;
+                let t = $p.maintenant();
+                $p.relever_premier_plan($f, t);
                 $corps
                 $p.synchroniser($f);
                 $p.relever_annonce($f);
@@ -1496,3 +1509,6 @@ fn importer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
