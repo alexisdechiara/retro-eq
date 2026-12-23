@@ -7,6 +7,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod abx;
 pub mod autoeq_base;
 pub mod confiance;
 pub mod depot;
@@ -25,6 +26,10 @@ pub mod reglages;
 pub mod resultat;
 pub mod zone;
 
+pub use abx::{
+    Abx, BilanAbx, EffetAbx, EtatAbx, EvenementAbx, ScoreAbx, Stimulus, SujetAbx, VueAbx,
+    ESSAIS_PAR_SUJET,
+};
 pub use confiance::{risque_hasard, Confiance};
 pub use depot::{Depot, ErreurDepot, EtatMoteurSauve, FichierIgnore, ProfilsListes};
 pub use deroulement::{
@@ -44,7 +49,7 @@ pub use presets::{presets, Preset};
 pub use profil::{ErreurProfil, Origine, Profil, Version};
 pub use reglages::{Langue, Navigation, ReglagesAppli, ReglagesTest};
 pub use resultat::{
-    calculer_resultat, BilanControles, BilanDuels, ComptesSens, PreferenceAppli, ResultatTest,
-    ResultatZone,
+    calculer_resultat, courbe_avec_zones, BilanControles, BilanDuels, ComptesSens, PreferenceAppli,
+    ResultatTest, ResultatZone,
 };
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};
