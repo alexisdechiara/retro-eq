@@ -1,0 +1,233 @@
+import { Theme } from "../theme.slint";
+import { Test, Appli, Ecran, EtatTest, Verification, LigneScore } from "../etat.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Segments, Separateur, Signe } from "../composants.slint";
+import { Reponse, Raccourci, Bandeau } from "duels.slint";
+
+// Un des trois sons à écouter. A et B sont connus ; X est l'un des deux, tiré au hasard.
+component CarteEcoute inherits Rectangle {
+    in property <string> lettre;
+    in property <string> legende;
+    in property <string> raccourci;
+    in property <color> couleur;
+    in property <color> encre;
+    in property <bool> joue: false;
+    in property <bool> entendu: false;
+    in property <bool> actif: true;
+    callback ecouter();
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    min-width: 0px;
+    height: 176px;
+    border-radius: Theme.rayon-carte;
+    background: touche.has-hover && actif ? Theme.doux : Theme.surface;
+    border-width: joue ? 3px : 1.5px;
+    border-color: joue || (touche.has-hover && actif) ? couleur : Theme.trait;
+    accessible-role: button;
+    accessible-label: joue ? @tr("{} joue", lettre) : @tr("Écouter {}", lettre);
+    accessible-enabled: actif;
+    accessible-action-default => { if (actif) { root.ecouter(); } }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 6px;
+        HorizontalLayout {
+            Text { text: lettre; font-family: Theme.titres; font-weight: 700; font-size: 56px; color: couleur; vertical-alignment: center; }
+            Rectangle { }
+            VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                Pastille {
+                    texte: joue ? @tr("LECTURE") : entendu ? @tr("✓ Écouté") : @tr("À écouter");
+                    couleur: joue ? root.couleur : Theme.doux;
+                    encre: joue ? root.encre : Theme.discret;
+                    taille: 13px;
+                }
+            }
+        }
+        Text { text: legende; font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; overflow: elide; }
+        Text { text: raccourci; font-family: Theme.chiffres; font-size: 13px; color: Theme.discret; overflow: elide; }
+    }
+    touche := TouchArea {
+        enabled: actif;
+        mouse-cursor: actif ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { portee.focus(); root.ecouter(); }
+    }
+    // `focus-on-click: false` : voir le commentaire de `Bouton` (composants.slint).
+    portee := FocusScope {
+        property <bool> au-clavier;
+        focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+        focus-on-click: false;
+        enabled: actif;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.ecouter(); return accept; }
+            return reject;
+        }
+    }
+    if (portee.has-focus && portee.au-clavier): Rectangle {
+        x: -5px;
+        y: -5px;
+        width: parent.width + 10px;
+        height: parent.height + 10px;
+        border-radius: Theme.rayon-carte + 4px;
+        border-width: 3px;
+        border-color: Theme.ambre;
+    }
+}
+
+component LigneScoreVue inherits VerticalLayout {
+    in property <LigneScore> score;
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 16px;
+        Text { text: score.nom; font-family: Theme.courant; font-weight: 700; font-size: 18px; color: Theme.texte; wrap: word-wrap; vertical-alignment: center; }
+        VerticalLayout { alignment: center; horizontal-stretch: 0; Chiffres { text: @tr("{}/{}", score.bonnes, score.essais); font-size: 22px; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Pastille {
+                // Un signe accompagne la couleur, qui ne porte jamais seule l'information.
+                texte: (score.entendu ? "✓ " : "= ") + score.detail;
+                couleur: score.entendu ? Theme.fond-ok : Theme.doux;
+                encre: score.entendu ? Theme.ok : Theme.discret;
+                taille: 14px;
+            }
+        }
+    }
+    Segments { total: score.essais; faits: score.bonnes; couleur: score.entendu ? Theme.ok : Theme.discret; }
+}
+
+export component EcranVerification inherits VerticalLayout {
+    alignment: start;
+    spacing: 24px;
+
+    property <bool> en-cours: Verification.en-cours;
+    property <bool> en-pause: Test.etat == EtatTest.pause || Test.etat == EtatTest.pause-appel;
+    property <bool> fini: !en-cours && Verification.scores.length > 0;
+
+    VerticalLayout {
+        spacing: 8px;
+        Titre { contenu: fini ? @tr("Ce que tu entends vraiment") : @tr("Test à l’aveugle"); }
+        if !fini: Paragraphe { font-size: 18px; text: @tr("X est A ou B, tiré au hasard à chaque essai. À toi de dire lequel."); }
+        if fini: Paragraphe { font-size: 18px; text: @tr("En répondant au hasard, on obtient 8 bonnes réponses sur 10 ou plus moins de 6 fois sur 100."); }
+    }
+
+    if !en-cours && !fini: Carte {
+        TitreSection { contenu: @tr("Pas de test à l’aveugle en cours"); }
+        HorizontalLayout {
+            alignment: start;
+            Bouton { texte: @tr("Choisir un test"); genre: GenreBouton.principal; active => { Appli.aller(Ecran.tester); } }
+        }
+    }
+
+    if en-cours: VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 16px;
+            Text { text: @tr("Essai {} sur 10", Verification.essai).to-uppercase(); font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.texte; vertical-alignment: center; }
+            Rectangle { }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Pastille { texte: Verification.nom; taille: 15px; }
+                    if Verification.sujets > 1: Pastille { texte: @tr("Changement {} sur {}", Verification.sujet, Verification.sujets); taille: 15px; }
+                }
+            }
+        }
+        Segments { total: Test.total; faits: max(0, Test.duel - 1); en-cours: true; avancement: 1; epaisseur: 12px; }
+    }
+
+    if en-cours && Test.etat == EtatTest.pause-appel: Bandeau {
+        signe: "II";
+        titre: @tr("En pause · appel Discord");
+        texte: @tr("Ton profil est remis pendant l’appel. Le test reprend tout seul à la fin de l’appel.");
+    }
+    if en-cours && Test.etat == EtatTest.pause: Bandeau {
+        signe: "II";
+        titre: Test.pause-sans-reponse ? @tr("En pause : pas de réponse") : @tr("Test en pause");
+        texte: @tr("Ton profil est remis. À la reprise, tu retrouves cet essai et tes réponses.");
+        Bouton { texte: @tr("Reprendre"); prefixe: "▶"; genre: GenreBouton.principal; active => { Test.reprendre(); } }
+    }
+
+    if en-cours: HorizontalLayout {
+        spacing: 20px;
+        opacity: en-pause ? 0.4 : 1;
+        CarteEcoute { lettre: "A"; legende: Verification.legende-a; raccourci: @tr("maintenir F6"); couleur: Theme.a; encre: Theme.sur-a; actif: !en-pause; joue: Verification.joue == 1; entendu: Verification.entendu-a; ecouter => { Verification.ecouter(1); } }
+        CarteEcoute { lettre: "B"; legende: Verification.legende-b; raccourci: @tr("maintenir F8"); couleur: Theme.b; encre: Theme.sur-b; actif: !en-pause; joue: Verification.joue == 2; entendu: Verification.entendu-b; ecouter => { Verification.ecouter(2); } }
+        CarteEcoute { lettre: "X"; legende: @tr("A ou B, à toi de trouver"); raccourci: "F7"; couleur: Theme.ambre; encre: Theme.sur-ambre; actif: !en-pause; joue: Verification.joue == 3; entendu: Verification.entendu-x; ecouter => { Verification.ecouter(3); } }
+    }
+
+    if en-cours && !en-pause: VerticalLayout {
+        spacing: 14px;
+        Text { text: Test.retour != "" ? Test.retour : @tr("X, c’est…"); font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Test.retour != "" ? Theme.ambre : Theme.texte; }
+        HorizontalLayout {
+            spacing: 20px;
+            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("X, c’est A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
+            Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("X, c’est B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
+        }
+        Paragraphe { text: Test.reponse-possible ? @tr("Réécoute autant que tu veux. Si tu hésites, réponds au hasard : c’est aussi une information.") : @tr("Écoute A, B et X pour pouvoir répondre."); }
+    }
+
+    if en-cours: VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 22px;
+            alignment: start;
+            Raccourci { touche: "F6"; action: @tr("X = A"); }
+            Raccourci { touche: "F7"; action: @tr("Écouter X"); }
+            Raccourci { touche: "F8"; action: @tr("X = B"); }
+            Raccourci { touche: "F9"; action: @tr("Pause"); }
+            Raccourci { touche: "F10"; action: @tr("Annuler"); }
+        }
+        if Test.touches-mortes != "": Paragraphe {
+            text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
+            color: Theme.erreur;
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Bouton { texte: @tr("Arrêter le test…"); genre: GenreBouton.lien; active => { Test.arreter(); } }
+            }
+        }
+        Paragraphe { text: @tr("Laisse jouer le même son pendant tout le test : une musique, un jeu ou une vidéo. Ton score s’affiche seulement à la fin."); }
+    }
+
+    if fini: Carte {
+        remplissage: 28px;
+        TitreSection { contenu: @tr("Ton score"); }
+        for score[i] in Verification.scores: VerticalLayout {
+            spacing: 14px;
+            if i > 0: Separateur { }
+            LigneScoreVue { score: score; }
+        }
+    }
+    if fini: Carte {
+        remplissage: 28px;
+        TitreSection { contenu: @tr("Et maintenant ?"); }
+        if Verification.applique: HorizontalLayout {
+            alignment: start;
+            Pastille { texte: @tr("✓ C’est fait"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 15px; }
+        }
+        if !Verification.applique: Paragraphe {
+            text: Verification.proposition == 1 ? @tr("Tu entends tout ce que le test a changé : ta nouvelle version a de quoi te plaire.")
+                : Verification.proposition == 2 ? @tr("Retro EQ peut créer une version qui garde seulement ce que tu entends, et laisse le reste comme dans ta référence.")
+                : Verification.proposition == 3 ? @tr("Rien ne se distingue du hasard : ta référence te va aussi bien.")
+                : @tr("Un score faible ne veut pas dire que rien ne change, seulement que ce test ne le montre pas. Le son qui jouait compte aussi.");
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            if !Verification.applique && Verification.proposition != 0: Bouton {
+                texte: Verification.proposition == 1 ? @tr("Activer la nouvelle version") : Verification.proposition == 2 ? @tr("Garder ce que j’entends") : @tr("Garder ma référence");
+                prefixe: "✓";
+                genre: GenreBouton.principal;
+                active => { Verification.appliquer(); }
+            }
+            Bouton { texte: @tr("Refaire un test à l’aveugle"); active => { Test.mode-choisi = "abx"; Appli.aller(Ecran.nouveau-test); } }
+        }
+    }
+}

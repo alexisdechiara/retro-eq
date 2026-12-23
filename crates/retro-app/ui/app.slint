@@ -6,7 +6,7 @@ import "polices/Anton-Regular.ttf";
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai } from "etat.slint";
+import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore } from "etat.slint";
 import { Logo, Platine, Touche, Bouton, GenreBouton, Segments, Format, Signe } from "composants.slint";
 import { Demarrage } from "ecrans/demarrage.slint";
 import { Accueil } from "ecrans/accueil.slint";
@@ -21,8 +21,9 @@ import { EcranReglages } from "ecrans/reglages.slint";
 import { EcranDiagnostic } from "ecrans/diagnostic.slint";
 import { APropos } from "ecrans/a_propos.slint";
 import { EcranEssai } from "ecrans/essai.slint";
+import { EcranVerification } from "ecrans/verification.slint";
 
-export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai }
+export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore }
 
 // Un onglet de la barre de titre ou une entrée du rail.
 component Onglet {
@@ -156,7 +157,7 @@ component Navigation {
     ];
     function courant(e: Ecran) -> bool {
         return Appli.ecran == e
-            || (e == Ecran.tester && (Appli.ecran == Ecran.nouveau-test || Appli.ecran == Ecran.duels || Appli.ecran == Ecran.resultat))
+            || (e == Ecran.tester && (Appli.ecran == Ecran.nouveau-test || Appli.ecran == Ecran.duels || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.resultat))
             || (e == Ecran.reglages && (Appli.ecran == Ecran.diagnostic || Appli.ecran == Ecran.a-propos));
     }
     if !vertical: HorizontalLayout {
@@ -272,6 +273,7 @@ export component FenetrePrincipale inherits Window {
                     if Appli.ecran == Ecran.diagnostic: EcranDiagnostic { }
                     if Appli.ecran == Ecran.a-propos: APropos { }
                     if Appli.ecran == Ecran.essai: EcranEssai { }
+                    if Appli.ecran == Ecran.verification: EcranVerification { }
                     }
                     Rectangle { width: root.marge-laterale; }
                 }
@@ -309,11 +311,11 @@ export component MiniFenetre inherits Window {
             spacing: 10px;
             HorizontalLayout {
                 spacing: 10px;
-                Text { text: Test.essai ? @tr("DUEL D’ESSAI") : @tr("DUEL {} / {}", Test.duel, Test.total); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.texte; vertical-alignment: center; }
+                Text { text: Test.essai ? @tr("DUEL D’ESSAI") : Verification.en-cours ? @tr("ESSAI {} / {}", Test.duel, Test.total) : @tr("DUEL {} / {}", Test.duel, Test.total); font-family: Theme.titres; font-weight: 700; font-size: 22px; color: Theme.texte; vertical-alignment: center; }
                 Rectangle { }
                 Text {
-                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Test.compte-a-rebours;
-                    font-family: Test.etat == EtatTest.ecoute && Test.retour == "" ? Theme.chiffres : Theme.courant;
+                    text: Test.etat == EtatTest.attente-reponse ? (Test.essai ? @tr("Laquelle a plus de graves ?") : @tr("Laquelle préfères-tu ?")) : Test.etat == EtatTest.pause-appel ? @tr("En pause pendant l’appel") : Test.etat == EtatTest.pause ? @tr("En pause") : Test.retour != "" ? Test.retour : Verification.en-cours ? (Test.reponse-possible ? @tr("X, c’est A ou B ?") : @tr("Maintiens F6 ou F8 pour écouter")) : Test.compte-a-rebours;
+                    font-family: Test.etat == EtatTest.ecoute && Test.retour == "" && !Verification.en-cours ? Theme.chiffres : Theme.courant;
                     font-weight: 600;
                     font-size: 16px;
                     color: Test.etat == EtatTest.attente-reponse ? Theme.ambre : Theme.discret;
@@ -343,13 +345,13 @@ export component MiniFenetre inherits Window {
                 spacing: 8px;
                 alignment: start;
                 Touche { texte: "F6"; }
-                Text { text: "A"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 1 ? Theme.a : Theme.texte; vertical-alignment: center; }
+                Text { text: "A"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 1 || Verification.joue == 1 ? Theme.a : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
                 Touche { texte: "F7"; }
-                Text { text: @tr("Pareil"); font-weight: 600; font-size: 15px; color: Theme.texte; vertical-alignment: center; }
+                Text { text: Verification.en-cours ? "X" : @tr("Pareil"); font-weight: 600; font-size: 15px; color: Verification.joue == 3 ? Theme.ambre : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
                 Touche { texte: "F8"; }
-                Text { text: "B"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 2 ? Theme.b : Theme.texte; vertical-alignment: center; }
+                Text { text: "B"; font-weight: 700; font-size: 15px; color: Test.cote-actif == 2 || Verification.joue == 2 ? Theme.b : Theme.texte; vertical-alignment: center; }
                 Rectangle { width: 6px; }
                 Touche { texte: "F9"; }
                 Text { text: @tr("Plus tard"); font-size: 15px; color: Theme.discret; vertical-alignment: center; }

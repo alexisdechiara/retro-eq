@@ -161,6 +161,40 @@ pub struct VueEssai {
     pub diagnostic: bool,
 }
 
+/// L'écran du test à l'aveugle (ABX), en cours ou fini.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct VueVerification {
+    pub en_cours: bool,
+    /// Essai en cours dans ce changement, à partir de 1.
+    pub essai: u32,
+    /// Changement en cours, à partir de 1, et leur nombre.
+    pub sujet: u32,
+    pub sujets: u32,
+    /// Ce qu'on vérifie : « Présence · +3 dB ».
+    pub nom: String,
+    pub legende_a: String,
+    pub legende_b: String,
+    /// 0 rien, 1 A, 2 B, 3 X.
+    pub joue: i32,
+    /// A, B et X déjà entendus.
+    pub entendus: [bool; 3],
+    /// Vide tant que le test n'est pas fini.
+    pub scores: Vec<VueScore>,
+    pub proposition: super::Proposition,
+    /// La proposition a été acceptée.
+    pub applique: bool,
+}
+
+/// Le score d'un changement vérifié.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VueScore {
+    pub nom: String,
+    pub bonnes: u32,
+    pub essais: u32,
+    pub entendu: bool,
+    pub detail: String,
+}
+
 /// Le résumé de l'écran « Nouveau test ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VueNouveauTest {
@@ -171,6 +205,8 @@ pub struct VueNouveauTest {
     pub zones: Vec<String>,
     /// Les autres profils, pour « profil contre profil ».
     pub profils: Vec<String>,
+    /// Ce qu'on peut vérifier avec le « Test à l'aveugle ».
+    pub verifications: Vec<String>,
     /// La réduction de bruit du casque : le choix en cours, sinon ce que le profil actif a
     /// retenu. `None` : jamais répondu, aucune option n'est cochée (ticket 24).
     pub reduction_bruit: Option<bool>,

@@ -72,6 +72,7 @@ fn ecran_depuis(nom: &str) -> Option<Ecran> {
         "diagnostic" => Ecran::Diagnostic,
         "a-propos" => Ecran::APropos,
         "essai" => Ecran::Essai,
+        "verification" => Ecran::Verification,
         _ => return None,
     })
 }

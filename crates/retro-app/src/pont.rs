@@ -12,7 +12,9 @@
 
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
-use crate::controleur::{ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueDuels};
+use crate::controleur::{
+    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueDuels, VueVerification,
+};
 use crate::courbes::chemin_svg;
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
 use crate::mini::Mini;
@@ -24,7 +26,7 @@ use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
-use retro_core::{IssueEssai, Langue, Reponse};
+use retro_core::{IssueEssai, Langue, Reponse, Stimulus};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -544,6 +546,11 @@ impl Pont {
         if !memes(test.get_zones(), &vue.zones) {
             test.set_zones(textes_modele(vue.zones));
         }
+        if !memes(test.get_verifications(), &vue.verifications) {
+            // La liste a changé (un test vient de finir…) : l'ancien rang ne veut plus rien dire.
+            test.set_verification_choisie(0);
+            test.set_verifications(textes_modele(vue.verifications));
+        }
         if !memes(test.get_profils(), &vue.profils) {
             test.set_profils(textes_modele(vue.profils));
         }
@@ -577,8 +584,11 @@ impl Pont {
             Some(IssueEssai::Pareil | IssueEssai::Passe) => 3,
         });
         global.set_detail(essai.detail.into());
+        let verification = self.controleur.vue_verification();
+        pousser_verification(&fenetre.global::<Verification>(), &verification);
         if let Some(mini) = &mut self.mini {
             pousser_duels(&mini.fenetre().global::<Test>(), &vue);
+            pousser_verification(&mini.fenetre().global::<Verification>(), &verification);
             mini.montrer(self.controleur.mini_fenetre_voulue());
         }
     }
@@ -861,6 +871,7 @@ impl Pont {
             intervalle_s: test.get_intervalle_s().max(0) as u32,
             zone: test.get_zone_choisie().max(0) as usize,
             autre_profil: test.get_autre_profil().into(),
+            verification: test.get_verification_choisie().max(0) as usize,
         };
         if self.choix.as_ref() != Some(&choix) {
             self.controleur.choisir_test(choix.clone());
@@ -892,6 +903,8 @@ impl Pont {
     fn ecran_du_test(&self) -> Ecran {
         if self.controleur.essai_en_cours() {
             Ecran::Essai
+        } else if self.controleur.verification_en_cours() {
+            Ecran::Verification
         } else {
             Ecran::Duels
         }
@@ -948,6 +961,14 @@ impl Pont {
                     };
                     self.controleur.repondre(reponse, t);
                 }
+                "ecouter" if self.controleur.verification_en_cours() => {
+                    let code = match a {
+                        "a" => 1,
+                        "b" => 2,
+                        _ => 3,
+                    };
+                    self.controleur.ecouter_stimulus(stimulus(code), t);
+                }
                 "ecouter" => {
                     let cote = if a == "a" {
                         retro_core::Cote::A
@@ -959,6 +980,15 @@ impl Pont {
                 "pause" => self.controleur.mettre_en_pause(t),
                 "reprendre" => self.controleur.reprendre(t),
                 "arreter" => self.controleur.arreter_test(t),
+                // Le test à l'aveugle : toujours « X, c'est A », donc environ une sur deux.
+                "finir" if self.controleur.verification_en_cours() => {
+                    for i in 0..200 {
+                        for code in 1..=3 {
+                            self.controleur.ecouter_stimulus(stimulus(code), t + i);
+                        }
+                        self.controleur.repondre(Reponse::A, t + i);
+                    }
+                }
                 "finir" => {
                     let limite: u32 = a.parse().unwrap_or(u32::MAX);
                     let mut duels = 0;
@@ -1084,6 +1114,43 @@ fn pousser_duels(test: &Test, vue: &VueDuels) {
     test.set_reponse_possible(vue.reponse_possible);
     test.set_retour(vue.retour.as_str().into());
     test.set_mode_en_cours(vue.mode.into());
+}
+
+fn pousser_verification(global: &Verification, vue: &VueVerification) {
+    global.set_en_cours(vue.en_cours);
+    global.set_essai(vue.essai as i32);
+    global.set_sujet(vue.sujet as i32);
+    global.set_sujets(vue.sujets as i32);
+    global.set_nom(vue.nom.as_str().into());
+    global.set_legende_a(vue.legende_a.as_str().into());
+    global.set_legende_b(vue.legende_b.as_str().into());
+    global.set_joue(vue.joue);
+    let [a, b, x] = vue.entendus;
+    global.set_entendu_a(a);
+    global.set_entendu_b(b);
+    global.set_entendu_x(x);
+    // Appelé à chaque image : on ne remplace la liste que si sa taille ou son début change.
+    let scores: Vec<LigneScore> = vue
+        .scores
+        .iter()
+        .map(|s| LigneScore {
+            nom: s.nom.as_str().into(),
+            bonnes: s.bonnes as i32,
+            essais: s.essais as i32,
+            entendu: s.entendu,
+            detail: s.detail.as_str().into(),
+        })
+        .collect();
+    if !global.get_scores().iter().eq(scores.iter().cloned()) {
+        global.set_scores(ModelRc::new(VecModel::from(scores)));
+    }
+    global.set_proposition(match vue.proposition {
+        Proposition::Aucune => 0,
+        Proposition::Activer => 1,
+        Proposition::GarderEntendu => 2,
+        Proposition::GarderReference => 3,
+    });
+    global.set_applique(vue.applique);
 }
 
 /// Ramène la fenêtre principale devant, depuis l'icône de la barre des tâches.
@@ -1397,6 +1464,16 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         p.controleur.annuler_reponse(t);
     }));
 
+    let verification = fenetre.global::<Verification>();
+    verification.on_ecouter(agir!(|p, f, quoi| {
+        let t = p.maintenant();
+        p.controleur.ecouter_stimulus(stimulus(quoi), t);
+    }));
+    verification.on_appliquer(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.appliquer_verification(t);
+    }));
+
     let resultat = fenetre.global::<Resultat>();
     resultat.on_activer(agir!(|p, f| {
         p.controleur.activer_resultat();
@@ -1497,6 +1574,14 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         });
     }
     (pont, minuteur)
+}
+
+fn stimulus(code: i32) -> Stimulus {
+    match code {
+        1 => Stimulus::A,
+        2 => Stimulus::B,
+        _ => Stimulus::X,
+    }
 }
 
 /// Le bouton ✕ : réduire dans la barre des tâches si c'est le réglage (et qu'une icône

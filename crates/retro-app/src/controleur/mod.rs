@@ -18,12 +18,14 @@ mod mises_a_jour;
 mod tests;
 #[cfg(test)]
 mod tests_mises_a_jour;
+mod verification;
 mod vues;
 
 pub use autoeq::EtatBaseAutoEq;
 // Seul l'essai réel (`http.rs`) nomme ce type : le pont, lui, le fait voyager sans le nommer.
 #[cfg(test)]
 pub use mises_a_jour::DemandeVerification;
+pub use verification::Proposition;
 pub use vues::*;
 
 use crate::http::ErreurReseau;
@@ -33,10 +35,10 @@ use retro_core::formats::{self, ErreurFormat, Format};
 use retro_core::{
     duel_verification, duels_clos_du_journal, duels_pour_empreinte, empreinte,
     plan_avec_historique, ContexteReprise, Cote, Depot, Deroulement, DuelClos, Effet, Entree,
-    ErreurDepot, ErreurProfil, ErreurReprise, EtatMoteurSauve, EtatTest, Evenement,
-    FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal, Langue, Mode,
-    Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli, ReglagesTest,
-    ReglagesVariantes, Reponse, ResultatTest, Version, Zone,
+    ErreurDepot, ErreurProfil, ErreurReprise, EtatAbx, EtatMoteurSauve, EtatTest, Evenement,
+    EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal,
+    Langue, Mode, Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli,
+    ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, Stimulus, Version, Zone,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -82,6 +84,8 @@ pub enum ErreurControleur {
     ModeIndisponible,
     #[error("Choisis l’autre profil à comparer.")]
     AutreProfilManquant,
+    #[error("Rien à vérifier pour l’instant : fais d’abord un test, ou règle ton égaliseur.")]
+    RienAVerifier,
     #[error("Choisis une autre version que la version active à comparer.")]
     VersionAComparerInvalide,
     #[error("Format de fichier non reconnu.")]
@@ -160,6 +164,8 @@ pub struct ChoixTest {
     pub zone: usize,
     /// Nom de l'autre profil (mode « profil contre profil »).
     pub autre_profil: String,
+    /// Rang de ce qu'il faut vérifier (mode « abx »), dans la liste de `vue_nouveau_test`.
+    pub verification: usize,
 }
 
 /// L'égaliseur en cours de réglage, pas encore enregistré.
@@ -285,6 +291,9 @@ pub struct Controleur {
     touches_mortes_annoncees: Option<String>,
     /// Le bilan du dernier duel d'essai, gardé le temps de la session (voir `essai.rs`).
     bilan_essai: Option<retro_core::BilanEssai>,
+    /// Le test à l'aveugle en cours, et le bilan du dernier (voir `verification.rs`).
+    verification: Option<verification::VerificationEnCours>,
+    bilan_verification: Option<verification::DernierBilan>,
 }
 
 impl Controleur {
@@ -351,6 +360,7 @@ impl Controleur {
             intervalle_s: reglages.intervalle_ms / 1000,
             zone: 1,
             autre_profil: String::new(),
+            verification: 0,
         };
         let mut c = Controleur {
             depot,
@@ -380,6 +390,8 @@ impl Controleur {
             touches_mortes: Vec::new(),
             touches_mortes_annoncees: None,
             bilan_essai: None,
+            verification: None,
+            bilan_verification: None,
         };
         c.charger_mises_a_jour();
         c.retrouver_profil_actif(maintenant_ms)?;
@@ -1364,6 +1376,11 @@ impl Controleur {
 
     /// Un test est commencé et pas fini.
     pub fn test_en_cours(&self) -> bool {
+        self.verification_en_cours() || self.duels_en_cours()
+    }
+
+    /// Un test par duels (ou le duel d'essai) est commencé et pas fini.
+    fn duels_en_cours(&self) -> bool {
         self.test.as_ref().is_some_and(|t| {
             !matches!(
                 t.deroulement.vue(0).etat,
@@ -1380,6 +1397,12 @@ impl Controleur {
     /// arriver : en écoute, en attente, ou pendant un appel (le test repart tout seul).
     /// En pause voulue ou une fois fini, elles sont rendues aux jeux (ADR-0008).
     pub fn touches_de_test_actives(&self) -> bool {
+        if let Some(etat) = self.etat_verification() {
+            return matches!(
+                etat,
+                EtatAbx::EnEssai | EtatAbx::EnPause(RaisonPause::Appel)
+            );
+        }
         matches!(
             self.etat_test(),
             Some(
@@ -1394,6 +1417,9 @@ impl Controleur {
 
     /// Maintenir F6 ou F8 fait-il écouter ce côté ? Pendant tout un duel (ticket 34).
     pub fn reecoute_possible(&self) -> bool {
+        if let Some(etat) = self.etat_verification() {
+            return etat == EtatAbx::EnEssai;
+        }
         matches!(
             self.etat_test(),
             Some(EtatTest::EnEcoute { .. } | EtatTest::AttenteReponse)
@@ -1479,6 +1505,10 @@ impl Controleur {
         // Une comparaison de versions demandée depuis Mes profils ne vaut que pour ce
         // démarrage-ci : on la prend tout de suite, qu'il réussisse ou non.
         let version_a_comparer = self.version_a_comparer.take();
+        if self.verification_en_cours() {
+            self.envoyer_verification(EvenementAbx::Reprendre, t);
+            return true;
+        }
         if self.test_en_cours() {
             // « Commencer » sur un test prêt ou repris : on le lance, on n'en crée pas un second.
             match self.etat_test() {
@@ -1497,6 +1527,11 @@ impl Controleur {
             }
             if c.brouillon.is_some() {
                 return Err(ErreurControleur::BrouillonEnCours);
+            }
+            if version_a_comparer.is_none() && c.choix.mode == "abx" {
+                c.creer_verification()?;
+                c.mettre_egaliseur_en_marche();
+                return Ok(None);
             }
             let (mode, autre, autre_version) = match version_a_comparer {
                 Some(numero) => (c.mode_version(numero)?, None, Some(numero)),
@@ -1528,12 +1563,9 @@ impl Controleur {
                 spectre: c.spectre.clone(),
                 verification,
             });
-            // Un test se fait égaliseur en marche.
-            if c.reglages.egaliseur_coupe {
-                c.reglages.egaliseur_coupe = false;
-                c.sauver_reglages();
-            }
+            c.mettre_egaliseur_en_marche();
             c.resultat = None;
+            c.bilan_verification = None;
             c.test = Some(TestEnCours {
                 deroulement,
                 journal: Some(journal),
@@ -1548,11 +1580,23 @@ impl Controleur {
             });
             Ok(None)
         });
+        if self.verification_en_cours() {
+            self.envoyer_verification(EvenementAbx::Demarrer, t);
+            return true;
+        }
         self.donner_premier_plan_au_test();
         if self.etat_test() == Some(EtatTest::Pret) {
             self.envoyer(Evenement::Demarrer, t);
         }
         self.test_en_cours()
+    }
+
+    /// Un test se fait égaliseur en marche.
+    fn mettre_egaliseur_en_marche(&mut self) {
+        if self.reglages.egaliseur_coupe {
+            self.reglages.egaliseur_coupe = false;
+            self.sauver_reglages();
+        }
     }
 
     /// Le mode qui oppose la version active du profil actif à sa version `numero` : le test
@@ -1740,6 +1784,9 @@ impl Controleur {
     /// Retente aussi de remettre une référence refusée, test en cours ou non.
     pub fn tic(&mut self, t: u64) {
         self.retenter_reference(t, false);
+        if self.verification_en_cours() {
+            return self.tic_verification(t);
+        }
         if !self.test_en_cours() {
             return;
         }
@@ -1759,6 +1806,9 @@ impl Controleur {
     /// retour visible, on croit que le passage qui jouait a été rallongé (ticket 34). On dit
     /// donc que la réponse est notée, ou pourquoi elle ne l'est pas.
     pub fn repondre(&mut self, reponse: Reponse, t: u64) {
+        if self.verification_en_cours() {
+            return self.repondre_verification(reponse, t);
+        }
         let l = self.reglages.langue;
         let retour = self.test.as_ref().and_then(|test| {
             let vue = test.deroulement.vue(t);
@@ -1775,10 +1825,16 @@ impl Controleur {
     }
 
     pub fn mettre_en_pause(&mut self, t: u64) {
+        if self.verification_en_cours() {
+            return self.envoyer_verification(EvenementAbx::Pause, t);
+        }
         self.envoyer(Evenement::Pause, t);
     }
 
     pub fn reprendre(&mut self, t: u64) {
+        if self.verification_en_cours() {
+            return self.envoyer_verification(EvenementAbx::Reprendre, t);
+        }
         self.envoyer(Evenement::Reprendre, t);
     }
 
@@ -1791,21 +1847,40 @@ impl Controleur {
     }
 
     pub fn plus_tard(&mut self, t: u64) {
+        if self.verification_en_cours() {
+            return self.envoyer_verification(EvenementAbx::Pause, t);
+        }
         self.envoyer(Evenement::PlusTard, t);
     }
 
     pub fn annuler_reponse(&mut self, t: u64) {
+        if self.verification_en_cours() {
+            return self.envoyer_verification(EvenementAbx::Annuler, t);
+        }
         self.envoyer(Evenement::Annuler, t);
     }
 
     /// Écoute d'un côté choisi : platine cliquée, ou F6 / F8 maintenue puis relâchée.
     pub fn reecouter(&mut self, cote: Cote, appuye: bool, t: u64) {
+        if self.verification_en_cours() {
+            if appuye {
+                let stimulus = match cote {
+                    Cote::A => Stimulus::A,
+                    Cote::B => Stimulus::B,
+                };
+                self.ecouter_stimulus(stimulus, t);
+            }
+            return;
+        }
         self.envoyer(Evenement::Reecouter { cote, appuye }, t);
     }
 
     /// Arrête le test : la référence est remise, aucun résultat n'est calculé. Le journal
     /// garde les réponses déjà données.
     pub fn arreter_test(&mut self, t: u64) {
+        if self.verification_en_cours() {
+            return self.arreter_verification(t);
+        }
         if !self.test_en_cours() {
             return;
         }
@@ -1826,7 +1901,7 @@ impl Controleur {
     /// retentée. Sans effet sinon, et sans risque si on l'appelle deux fois.
     pub fn avant_de_quitter(&mut self, t: u64) {
         if self.test_en_cours() {
-            self.envoyer(Evenement::Pause, t);
+            self.mettre_en_pause(t);
         }
         // Une dernière chance pour une référence que le moteur avait refusée.
         self.retenter_reference(t, true);
@@ -1835,6 +1910,7 @@ impl Controleur {
     /// Un appel vocal commence ou se termine. Sans effet si le réglage est coupé.
     pub fn signaler_appel(&mut self, en_cours: bool, t: u64) {
         if self.reglages.pause_appels || !en_cours {
+            self.envoyer_verification(EvenementAbx::AppelEnCours(en_cours), t);
             self.envoyer(Evenement::AppelEnCours(en_cours), t);
         }
     }
@@ -1872,6 +1948,9 @@ impl Controleur {
         let spectre = capte.divise_par(&self.courbe_moteur);
         if let Some(test) = self.test.as_mut() {
             test.deroulement.maj_spectre(spectre.clone());
+        }
+        if let Some(v) = self.verification.as_mut() {
+            v.maj_spectre(spectre.clone());
         }
         self.spectre = spectre;
     }
@@ -2018,6 +2097,7 @@ impl Controleur {
     pub fn vue_nouveau_test(&self) -> VueNouveauTest {
         let l = self.reglages.langue;
         let zone = Zone::TOUTES.get(self.choix.zone).copied();
+        let abx = self.choix.mode == "abx";
         let duels = match self.choix.mode.as_str() {
             "duels-en-jeu" if self.choix.precis => 30,
             "duels-en-jeu" => 12,
@@ -2034,7 +2114,12 @@ impl Controleur {
                 .unwrap_or_default(),
             source: textes::source_pc(l).to_string(),
             mode: textes::nom_mode(&self.choix.mode, zone, &self.choix.autre_profil, l),
-            duree: textes::duree_test(duels, intervalle_s, l),
+            duree: if abx {
+                textes::duree_verification(self.essais_choisis(), l)
+            } else {
+                textes::duree_test(duels, intervalle_s, l)
+            },
+            verifications: self.noms_verification(),
             zones: textes::noms_zones(l),
             profils: self
                 .profils
@@ -2050,6 +2135,9 @@ impl Controleur {
     /// montrer : ni le sujet du duel en cours, ni qui y joue la référence.
     pub fn vue_duels(&self, t: u64) -> VueDuels {
         let l = self.reglages.langue;
+        if let Some(v) = &self.verification {
+            return self.duels_de_verification(v, t);
+        }
         let Some(test) = self.test.as_ref() else {
             return VueDuels::default();
         };
@@ -2113,12 +2201,7 @@ impl Controleur {
             touches_mortes: self.touches_mortes_affichees(),
             essai: test.essai,
             reponse_possible: vue.reponse_possible,
-            retour: test
-                .retour
-                .as_ref()
-                .filter(|(_, depuis)| t.saturating_sub(*depuis) < DUREE_RETOUR_MS)
-                .map(|(texte, _)| texte.clone())
-                .unwrap_or_default(),
+            retour: retour_visible(&test.retour, t),
             mode: if test.essai {
                 ""
             } else {
@@ -2357,4 +2440,13 @@ impl retro_core::Hasard for HasardSource {
             HasardSource::Graine(h) => h.entier(borne),
         }
     }
+}
+
+/// Le mot affiché juste après une réponse, tant qu'il est récent ; vide sinon.
+fn retour_visible(retour: &Option<(String, u64)>, t: u64) -> String {
+    retour
+        .as_ref()
+        .filter(|(_, depuis)| t.saturating_sub(*depuis) < DUREE_RETOUR_MS)
+        .map(|(texte, _)| texte.clone())
+        .unwrap_or_default()
 }

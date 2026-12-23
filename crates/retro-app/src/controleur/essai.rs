@@ -29,7 +29,7 @@ const INTERVALLE_ESSAI_MS: u32 = 10_000;
 impl Controleur {
     /// Le duel d'essai est-il lancé et pas fini ?
     pub fn essai_en_cours(&self) -> bool {
-        self.test_en_cours() && self.test.as_ref().is_some_and(|t| t.essai)
+        self.duels_en_cours() && self.test.as_ref().is_some_and(|t| t.essai)
     }
 
     /// Lance le duel d'essai sur la version active du profil actif. Rend vrai si l'essai
@@ -74,10 +74,7 @@ impl Controleur {
                 verification,
             });
             // Comme un vrai test, l'essai se fait égaliseur en marche.
-            if c.reglages.egaliseur_coupe {
-                c.reglages.egaliseur_coupe = false;
-                c.sauver_reglages();
-            }
+            c.mettre_egaliseur_en_marche();
             c.bilan_essai = None;
             c.test = Some(TestEnCours {
                 deroulement,

@@ -18,6 +18,9 @@ mod debut;
 // un sous-module voit les outils privés de celui-ci (`Banc`, `jouer`…).
 mod mesures_versions_empreinte;
 
+// Le test à l’aveugle (ABX).
+mod verification;
+
 /// 24 novembre 2025, 20:40 UTC.
 const T0: u64 = 1_764_016_800_000;
 /// L'intervalle le plus court permis : 10 s par passage.
@@ -125,6 +128,7 @@ fn choix(mode: &str) -> ChoixTest {
         intervalle_s: 10,
         zone: 1,
         autre_profil: String::new(),
+        verification: 0,
     }
 }
 

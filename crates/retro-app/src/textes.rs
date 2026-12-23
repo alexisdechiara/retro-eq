@@ -324,10 +324,10 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A, B, puis X au hasard : sais-tu vraiment reconnaître ton profil ?",
                 "A, B, then a random X: can you really tell your profile apart?",
             ),
-            choisir(l, "Au choix", "Your choice"),
+            pc,
             "10",
-            "10 min",
-            false,
+            "5 min",
+            true,
         ),
         m(
             "audition",
@@ -405,6 +405,12 @@ pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> 
                 format!("{titre} · {autre_profil}")
             }
         }
+        "abx" => choisir(
+            l,
+            "Test à l’aveugle · retrouver qui est X",
+            "Blind test · find out which one X is",
+        )
+        .to_string(),
         _ => choisir(
             l,
             "Duels en jeu · une zone change à chaque duel",
@@ -412,6 +418,90 @@ pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> 
         )
         .to_string(),
     }
+}
+
+// ----- Le test à l'aveugle (ABX) -----
+
+/// Un essai prend une trentaine de secondes : écouter A, B, X, et y revenir une fois.
+pub fn duree_verification(essais: u32, l: Langue) -> String {
+    let minutes = essais.div_ceil(2);
+    match l {
+        Langue::Fr => format!("{essais} essais · environ {minutes} min · à ton rythme"),
+        Langue::En => format!("{essais} trials · about {minutes} min · at your own pace"),
+    }
+}
+
+/// « +4 dB », « −2,5 dB ».
+fn gain_signe(gain_db: f64, l: Langue) -> String {
+    let signe = if gain_db < 0.0 { "−" } else { "+" };
+    let valeur = gain_db.abs();
+    let valeur = if valeur.fract().abs() < 0.05 {
+        format!("{valeur:.0}")
+    } else {
+        format!("{valeur:.1}").replace('.', choisir(l, ",", "."))
+    };
+    format!("{signe}{valeur} dB")
+}
+
+/// Ce qu'on vérifie : « Présence · +3 dB », ou le profil entier.
+pub fn sujet_abx(zone: Option<Zone>, gain_db: f64, l: Langue) -> String {
+    match zone {
+        Some(zone) => format!("{} · {}", nom_zone(zone, l), gain_signe(gain_db, l)),
+        None => choisir(
+            l,
+            "Ton profil contre le son sans égaliseur",
+            "Your profile against the sound without equalizer",
+        )
+        .to_string(),
+    }
+}
+
+pub fn tout_le_dernier_test(changements: u32, l: Langue) -> String {
+    match l {
+        Langue::Fr => format!("Les {changements} changements de ton dernier test"),
+        Langue::En => format!("All {changements} changes from your last test"),
+    }
+}
+
+/// Ce que jouent A et B : ils sont connus, seul X est secret.
+pub fn legendes_abx(zone: Option<Zone>, gain_db: f64, l: Langue) -> (String, String) {
+    match zone {
+        Some(_) => (
+            choisir(l, "Sans le changement", "Without the change").to_string(),
+            match l {
+                Langue::Fr => format!("Avec {}", gain_signe(gain_db, l)),
+                Langue::En => format!("With {}", gain_signe(gain_db, l)),
+            },
+        ),
+        None => (
+            choisir(l, "Sans égaliseur", "Without equalizer").to_string(),
+            choisir(l, "Ton profil", "Your profile").to_string(),
+        ),
+    }
+}
+
+pub fn detail_score(entendu: bool, l: Langue) -> &'static str {
+    if entendu {
+        choisir(l, "tu l’entends", "you can hear it")
+    } else {
+        choisir(l, "peut être dû au hasard", "could be down to chance")
+    }
+}
+
+pub fn annonce_verification_sans_reponse(l: Langue) -> &'static str {
+    choisir(
+        l,
+        "Pas de réponse depuis un moment : test en pause, ton profil est remis.",
+        "No answer for a while: test paused, your profile is back.",
+    )
+}
+
+pub fn annonce_verification_arretee(l: Langue) -> &'static str {
+    choisir(
+        l,
+        "Test arrêté. Ton profil est remis.",
+        "Test stopped. Your profile is back.",
+    )
 }
 
 /// Temps restant avant la bascule : « 0:12 ». Arrondi à la seconde supérieure, pour ne pas
@@ -841,6 +931,7 @@ pub fn origine(origine: &Origine, l: Langue) -> String {
         )
         .to_string(),
         Origine::Test { .. } => choisir(l, "Issue d’un test", "From a test").to_string(),
+        Origine::Verification => choisir(l, "Vérifiée à l’aveugle", "Verified blind").to_string(),
     }
 }
 
@@ -862,6 +953,7 @@ pub fn resume_profil(origine_active: &Origine, l: Langue) -> String {
         },
         Origine::Manuel => choisir(l, "Réglé à la main", "Set by hand").to_string(),
         Origine::Test { .. } => choisir(l, "Issu d’un test", "From a test").to_string(),
+        Origine::Verification => choisir(l, "Vérifié à l’aveugle", "Verified blind").to_string(),
     }
 }
 
@@ -1088,6 +1180,10 @@ pub fn ecouter_les_deux(l: Langue) -> &'static str {
     choisir(l, "Écoute d’abord A et B", "Listen to both A and B first")
 }
 
+pub fn ecouter_les_trois(l: Langue) -> &'static str {
+    choisir(l, "Écoute d’abord A, B et X", "Listen to A, B and X first")
+}
+
 pub fn annonce_sans_reponse(l: Langue) -> &'static str {
     choisir(
         l,
@@ -1247,6 +1343,12 @@ pub fn erreur(erreur: &ErreurControleur, l: Langue) -> String {
             l,
             "Choisis l’autre profil à comparer.",
             "Pick the other profile to compare.",
+        )
+        .to_string(),
+        ErreurControleur::RienAVerifier => choisir(
+            l,
+            "Rien à vérifier pour l’instant : fais d’abord un test, ou règle ton égaliseur.",
+            "Nothing to check yet: run a test first, or set your equalizer.",
         )
         .to_string(),
         ErreurControleur::VersionAComparerInvalide => choisir(
