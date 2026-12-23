@@ -83,6 +83,7 @@ impl Controleur {
                 deroulement,
                 journal: None,
                 essai: true,
+                retour: None,
                 test_id,
                 profil_id,
                 reference,

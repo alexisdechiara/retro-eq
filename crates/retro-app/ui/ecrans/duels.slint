@@ -11,7 +11,9 @@ export component Reponse inherits Rectangle {
     in property <string> raccourci;
     in property <color> couleur;
     in property <color> encre;
+    in property <bool> actif: true;
     callback choisit();
+    opacity: actif ? 1 : 0.35;
     min-height: 84px;
     preferred-width: 100px;
     horizontal-stretch: 1;
@@ -23,7 +25,8 @@ export component Reponse inherits Rectangle {
     drop-shadow-color: Theme.ombre-bouton;
     accessible-role: button;
     accessible-label: mot;
-    accessible-action-default => { root.choisit(); }
+    accessible-enabled: actif;
+    accessible-action-default => { if (actif) { root.choisit(); } }
     HorizontalLayout {
         alignment: center;
         spacing: 14px;
@@ -37,7 +40,8 @@ export component Reponse inherits Rectangle {
         }
     }
     touche := TouchArea {
-        mouse-cursor: pointer;
+        enabled: actif;
+        mouse-cursor: actif ? MouseCursor.pointer : MouseCursor.default;
         clicked => { portee.focus(); root.choisit(); }
     }
     // `focus-on-click: false` : voir le commentaire de `Bouton` (composants.slint).
@@ -47,6 +51,7 @@ export component Reponse inherits Rectangle {
         property <bool> au-clavier;
         focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
         focus-on-click: false;
+        enabled: actif;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) { root.choisit(); return accept; }
             return reject;
@@ -107,6 +112,58 @@ export component Bandeau inherits Rectangle {
     }
 }
 
+// Le cœur d'un duel, commun aux vrais duels et au duel d'essai : le compte à rebours ou la
+// question, puis les trois réponses. Les réponses sont là pendant tout le duel, à la même
+// place, pour répondre à la souris sans attendre la fin (ticket 34).
+export component CentreDuel inherits VerticalLayout {
+    in property <string> question;
+    spacing: 14px;
+    HorizontalLayout {
+        height: 72px;
+        spacing: 14px;
+        alignment: start;
+        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: @tr("Prochaine bascule dans"); font-family: Theme.courant; font-size: 20px; color: Theme.discret; vertical-alignment: center; horizontal-stretch: 0; }
+        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: Test.compte-a-rebours; font-family: Theme.chiffres; font-weight: 500; font-size: 56px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 0; }
+        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: Test.suite != "" ? "· " + Test.suite : ""; font-family: Theme.courant; font-size: 18px; color: Theme.discret; vertical-alignment: center; }
+        if Test.etat == EtatTest.ecoute && Test.retour != "": Text { text: Test.retour; font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.ambre; vertical-alignment: center; }
+        if Test.etat == EtatTest.attente-reponse: Text { text: question; font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.texte; vertical-alignment: center; }
+    }
+    HorizontalLayout {
+        spacing: 20px;
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: "F7"; couleur: Theme.texte; encre: Theme.fond; actif: Test.reponse-possible; choisit => { Test.repondre(0); } } }
+        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
+    }
+    Paragraphe {
+        text: !Test.reponse-possible ? @tr("Écoute les deux versions pour pouvoir répondre.")
+            : Test.etat == EtatTest.ecoute ? @tr("Déjà un avis ? Réponds sans attendre la fin.")
+            : @tr("Prends ton temps : passe de A à B autant que tu veux, puis réponds.");
+    }
+}
+
+// Les deux platines d'un duel. Un clic fait jouer ce côté, autant de fois qu'on veut.
+export component PlatinesDuel inherits HorizontalLayout {
+    in property <bool> actives: true;            // faux : aucun duel en cours sur cet écran
+    property <bool> en-cours: actives && (Test.etat == EtatTest.ecoute || Test.etat == EtatTest.attente-reponse);
+    spacing: 22px;
+    Platine {
+        est-a: true;
+        lecture: en-cours && Test.cote-actif == 1;
+        cliquable: en-cours;
+        passages: actives ? Test.passages-a : 0;
+        avancement: Test.avancement;
+        ecouter => { Test.ecouter(1); }
+    }
+    Platine {
+        est-a: false;
+        lecture: en-cours && Test.cote-actif == 2;
+        cliquable: en-cours;
+        passages: actives ? Test.passages-b : 0;
+        avancement: Test.avancement;
+        ecouter => { Test.ecouter(2); }
+    }
+}
+
 export component Duels inherits VerticalLayout {
     alignment: start;
     spacing: 0px;
@@ -164,25 +221,7 @@ export component Duels inherits VerticalLayout {
             titre: @tr("Une petite pause ?");
             texte: @tr("Tu écoutes depuis plus de 40 minutes. Quelques minutes de silence reposent les oreilles et rendent les réponses plus fiables.");
         }
-        if Test.etat == EtatTest.ecoute: HorizontalLayout {
-            spacing: 14px;
-            alignment: start;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            Text { text: @tr("Prochaine bascule dans"); font-family: Theme.courant; font-size: 20px; color: Theme.discret; vertical-alignment: center; horizontal-stretch: 0; }
-            Text { text: Test.compte-a-rebours; font-family: Theme.chiffres; font-weight: 500; font-size: 56px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 0; }
-            Text { text: Test.suite != "" ? "· " + Test.suite : ""; font-family: Theme.courant; font-size: 18px; color: Theme.discret; vertical-alignment: center; wrap: word-wrap; }
-        }
-        if Test.etat == EtatTest.attente-reponse: VerticalLayout {
-            spacing: 14px;
-            Text { text: @tr("Laquelle préfères-tu ?"); font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.texte; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: 20px;
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; choisit => { Test.repondre(1); } } }
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: "F7"; couleur: Theme.texte; encre: Theme.fond; choisit => { Test.repondre(0); } } }
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; choisit => { Test.repondre(2); } } }
-            }
-        }
+        if en-cours: CentreDuel { question: @tr("Laquelle préfères-tu ?"); }
         if Test.etat == EtatTest.pause-appel: Bandeau {
             signe: "II";
             titre: @tr("En pause · appel Discord");
@@ -208,23 +247,7 @@ export component Duels inherits VerticalLayout {
         }
     }
 
-    // Les deux platines.
-    HorizontalLayout {
-        spacing: 22px;
-        opacity: en-pause ? 0.4 : 1;
-        Platine {
-            est-a: true;
-            lecture: Test.etat == EtatTest.ecoute && Test.cote-actif == 1;
-            passages: Test.passages-a;
-            avancement: Test.avancement;
-        }
-        Platine {
-            est-a: false;
-            lecture: Test.etat == EtatTest.ecoute && Test.cote-actif == 2;
-            passages: Test.passages-b;
-            avancement: Test.avancement;
-        }
-    }
+    PlatinesDuel { opacity: en-pause ? 0.4 : 1; }
 
     // Les raccourcis et les actions, tant que le test n'est ni prêt ni terminé.
     if actif: VerticalLayout {
@@ -245,7 +268,7 @@ export component Duels inherits VerticalLayout {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
             color: Theme.erreur;
         }
-        Paragraphe { text: @tr("Maintiens F6 ou F8 pour réécouter A ou B avant de répondre."); }
+        Paragraphe { text: @tr("Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."); }
         HorizontalLayout {
             padding-top: 10px;
             spacing: 14px;

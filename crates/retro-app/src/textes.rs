@@ -1070,6 +1070,24 @@ pub fn annonce_moteur_autorise(l: Langue) -> &'static str {
     )
 }
 
+/// Juste après une réponse : elle est enregistrée et le duel suivant commence.
+pub fn reponse_notee(reponse: Reponse, l: Langue) -> String {
+    let lettre = match reponse {
+        Reponse::A => "A",
+        Reponse::B => "B",
+        Reponse::Pareil => choisir(l, "Pareil", "Same"),
+    };
+    match l {
+        Langue::Fr => format!("{lettre} : réponse notée"),
+        Langue::En => format!("{lettre}: answer saved"),
+    }
+}
+
+/// Une réponse donnée avant d'avoir entendu les deux côtés n'est pas prise en compte.
+pub fn ecouter_les_deux(l: Langue) -> &'static str {
+    choisir(l, "Écoute d’abord A et B", "Listen to both A and B first")
+}
+
 pub fn annonce_sans_reponse(l: Langue) -> &'static str {
     choisir(
         l,

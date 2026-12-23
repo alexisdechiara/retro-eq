@@ -948,6 +948,14 @@ impl Pont {
                     };
                     self.controleur.repondre(reponse, t);
                 }
+                "ecouter" => {
+                    let cote = if a == "a" {
+                        retro_core::Cote::A
+                    } else {
+                        retro_core::Cote::B
+                    };
+                    self.controleur.reecouter(cote, true, t);
+                }
                 "pause" => self.controleur.mettre_en_pause(t),
                 "reprendre" => self.controleur.reprendre(t),
                 "arreter" => self.controleur.arreter_test(t),
@@ -1073,6 +1081,9 @@ fn pousser_duels(test: &Test, vue: &VueDuels) {
     test.set_pause_sans_reponse(vue.pause_sans_reponse);
     test.set_touches_mortes(vue.touches_mortes.as_str().into());
     test.set_essai(vue.essai);
+    test.set_reponse_possible(vue.reponse_possible);
+    test.set_retour(vue.retour.as_str().into());
+    test.set_mode_en_cours(vue.mode.into());
 }
 
 /// Ramène la fenêtre principale devant, depuis l'icône de la barre des tâches.
@@ -1367,6 +1378,15 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             _ => Reponse::Pareil,
         };
         p.controleur.repondre(reponse, t);
+    }));
+    test.on_ecouter(agir!(|p, f, cote| {
+        let t = p.maintenant();
+        let cote = if cote == 1 {
+            retro_core::Cote::A
+        } else {
+            retro_core::Cote::B
+        };
+        p.controleur.reecouter(cote, true, t);
     }));
     test.on_plus_tard(agir!(|p, f| {
         let t = p.maintenant();

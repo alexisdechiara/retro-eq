@@ -65,7 +65,9 @@ pub struct DuelPrevu {
     pub sujet: Sujet,
     /// Vrai si la référence est le côté A (tiré à pile ou face, pour que A ne trahisse rien).
     pub reference_est_a: bool,
-    /// Côté joué à chacun des 6 passages : 3 A et 3 B, jamais 3 fois de suite le même.
+    /// Côté joué à chacun des 6 passages : A et B en alternance, premier côté tiré au
+    /// hasard. (Un journal d'avant le ticket 34 peut contenir deux passages de suite du même
+    /// côté : il se relit et se joue tel quel.)
     pub ordre_passages: [Cote; 6],
 }
 
@@ -271,21 +273,14 @@ fn inserer_controles(reels: Vec<Sujet>, controles: usize, hasard: &mut impl Hasa
         .collect()
 }
 
-/// Les ordres de passages possibles : 3 A et 3 B, jamais trois fois de suite le même côté.
-fn ordres_possibles() -> Vec<[Cote; 6]> {
-    (0u32..64)
-        .filter(|m| m.count_ones() == 3)
-        .map(|m| {
-            let mut ordre = [Cote::A; 6];
-            for (i, c) in ordre.iter_mut().enumerate() {
-                if m >> i & 1 == 1 {
-                    *c = Cote::B;
-                }
-            }
-            ordre
-        })
-        .filter(|o| !o.windows(3).any(|w| w[0] == w[1] && w[1] == w[2]))
-        .collect()
+/// Les ordres de passages possibles : A et B alternent, en commençant par l'un ou l'autre.
+///
+/// Deux passages de suite du même côté sonnaient comme un seul passage deux fois plus long,
+/// alors que l'écran annonçait une bascule (ticket 34). L'aveugle n'y perd rien : il tient au
+/// tirage de `reference_est_a`, pas à l'ordre de A et B, que l'écran montre de toute façon.
+fn ordres_possibles() -> [[Cote; 6]; 2] {
+    use Cote::{A, B};
+    [[A, B, A, B, A, B], [B, A, B, A, B, A]]
 }
 
 fn duel(sujet: Sujet, ordres: &[[Cote; 6]], hasard: &mut impl Hasard) -> DuelPrevu {
@@ -435,25 +430,17 @@ mod tests {
     }
 
     #[test]
-    fn chaque_ordre_de_passages_a_3_a_3_b_et_pas_trois_de_suite() {
+    fn chaque_passage_change_de_cote() {
         for mode in modes_a_tester() {
             for graine in 0..100 {
                 for d in plan_de(&mode, graine, &[]) {
-                    let a = d.ordre_passages.iter().filter(|&&c| c == Cote::A).count();
-                    assert_eq!(a, 3);
-                    assert!(!d
-                        .ordre_passages
-                        .windows(3)
-                        .any(|w| w[0] == w[1] && w[1] == w[2]));
+                    let retire = retirer_duel(&d, &mut HasardGraine::new(graine));
+                    for ordre in [d.ordre_passages, retire.ordre_passages] {
+                        assert!(ordre.windows(2).all(|w| w[0] != w[1]), "{ordre:?}");
+                    }
                 }
             }
         }
-    }
-
-    #[test]
-    fn il_y_a_14_ordres_possibles() {
-        // C(6,3) = 20 arrangements, moins 6 qui contiennent AAA ou BBB.
-        assert_eq!(ordres_possibles().len(), 14);
     }
 
     #[test]
@@ -470,7 +457,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(ordres.len(), 14);
+        assert_eq!(ordres.len(), 2);
         let part = a as f64 / total as f64;
         assert!((0.45..0.55).contains(&part), "{part}");
     }

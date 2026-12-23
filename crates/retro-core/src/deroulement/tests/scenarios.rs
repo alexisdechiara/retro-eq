@@ -442,17 +442,67 @@ fn reecouter_fait_entendre_un_cote_qui_reste_en_place_au_relachement() {
 }
 
 #[test]
-fn la_reecoute_est_ignoree_pendant_l_ecoute() {
+fn demander_l_autre_cote_pendant_l_ecoute_donne_la_main() {
+    // Le premier passage (ORDRE[0]) est A, qui joue ici la référence.
+    let mut b = Banc::nouveau(vec![graves_plus(true), controle()]);
+    let (_, cote_var) = cotes_zone(Zone::Graves, Sens::Plus, &spectre());
+    b.demarrer();
+    b.avancer(3_000);
+    let e = b.envoyer(E::Reecouter {
+        cote: Cote::B,
+        appuye: true,
+    });
+    assert_eq!(
+        e,
+        vec![
+            Effet::Appliquer {
+                cote: Some(Cote::B),
+                courbe: cote_var
+            },
+            Effet::DemanderReponse
+        ]
+    );
+    assert_eq!(b.etat(), EtatTest::AttenteReponse);
+    assert_eq!((b.vue().passages_a, b.vue().passages_b), (0, 0));
+
+    // Plus rien ne bascule tout seul, et on va et vient autant qu'on veut.
+    assert!(b.ecouter_un_passage().is_empty());
+    for cote in [Cote::A, Cote::B, Cote::A] {
+        let e = b.envoyer(E::Reecouter { cote, appuye: true });
+        assert_eq!(e.len(), 1, "une bascule, et la question n'est pas reposée");
+        assert_eq!(b.vue().cote_actif, Some(cote));
+    }
+    b.envoyer(E::Reponse(Reponse::B));
+    assert_eq!(b.etat(), en_ecoute(1, 0));
+}
+
+#[test]
+fn demander_le_cote_qui_joue_deja_n_allonge_pas_son_passage() {
     let mut b = Banc::nouveau(vec![graves_plus(true)]);
     b.demarrer();
-    for appuye in [true, false] {
-        let e = b.envoyer(E::Reecouter {
-            cote: Cote::B,
-            appuye,
-        });
-        assert!(e.is_empty());
-    }
+    b.avancer(INTERVALLE - 1_000);
+    let e = b.envoyer(E::Reecouter {
+        cote: Cote::A,
+        appuye: true,
+    });
+    assert!(e.is_empty());
     assert_eq!(b.etat(), en_ecoute(0, 0));
+    assert_eq!(b.vue().ms_avant_bascule, Some(1_000));
+    b.tic_apres(1_000);
+    assert_eq!(b.etat(), en_ecoute(0, 1));
+}
+
+#[test]
+fn on_ne_repond_pas_avant_d_avoir_entendu_les_deux_cotes() {
+    let mut b = Banc::nouveau(vec![graves_plus(true), controle()]);
+    b.demarrer();
+    assert!(!b.vue().reponse_possible);
+    assert!(b.envoyer(E::Reponse(Reponse::A)).is_empty());
+    assert_eq!(b.etat(), en_ecoute(0, 0), "le duel suivant n'est pas lancé");
+    b.ecouter_un_passage();
+    assert!(b.vue().reponse_possible);
+    b.envoyer(E::Reponse(Reponse::A));
+    assert_eq!(b.etat(), en_ecoute(1, 0));
 }
 
 #[test]
@@ -1294,7 +1344,7 @@ fn un_duel_rejoue_est_compte_selon_son_nouveau_tirage() {
         (15..=65).contains(&orientations_changees),
         "{orientations_changees}"
     );
-    assert!(ordres.len() >= 10, "{}", ordres.len());
+    assert_eq!(ordres.len(), 2, "le premier côté est tiré lui aussi");
 }
 
 #[test]
