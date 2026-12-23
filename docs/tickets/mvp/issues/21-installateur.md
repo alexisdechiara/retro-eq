@@ -22,3 +22,7 @@ Ce que le désinstalleur appelle a tourné sur le vrai Equalizer APO d'Alexis (`
 À savoir pour le script de l'installateur : l'appli est compilée sans console. Lancée telle quelle depuis PowerShell (`& retro-eq.exe --rendre-son-origine`), la commande rend la main tout de suite, sans code de sortie ; il faut attendre le processus (`Start-Process -Wait -PassThru`). `retro-eq.iss` le fait déjà : `RendreSonOrigine` appelle `Exec` avec `ewWaitUntilTerminated` et lit le code de sortie.
 
 Pas essayé : l'installateur lui-même, l'installation d'Equalizer APO par l'installateur, la désinstallation complète. Aucun installeur n'a été exécuté.
+
+### 2026-12-23 : première installation sur le PC (commit 288ff3c, installateur de la CI)
+
+Code de sortie 0, sans redémarrage. Appli dans `C:\Program Files\Retro EQ`, raccourci dans le menu Démarrer. La configuration d'Equalizer APO, déjà installé, n'a pas changé (96 fichiers comparés). Pas encore essayé : l'installation d'Equalizer APO par l'installateur, et la désinstallation.
