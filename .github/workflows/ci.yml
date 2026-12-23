@@ -36,6 +36,16 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --release -p retro-app
+      # SignPath refuse de signer un exécutable sans nom de produit ni version.
+      - name: Informations de l'exécutable
+        shell: pwsh
+        run: |
+          $infos = (Get-Item target/release/retro-eq.exe).VersionInfo
+          $ligne = Select-String -Path Cargo.toml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+          $version = $ligne.Matches[0].Groups[1].Value
+          $infos | Format-List ProductName, ProductVersion, FileVersion
+          if ($infos.ProductName -ne 'Retro EQ') { throw "Nom de produit : $($infos.ProductName)" }
+          if ($infos.ProductVersion -ne $version) { throw "Version : $($infos.ProductVersion), attendue $version" }
       - uses: actions/upload-artifact@v4
         with:
           name: retro-eq-windows-x64

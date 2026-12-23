@@ -7,6 +7,11 @@ use i_slint_backend_winit::WinitWindowAccessor;
 use slint::ComponentHandle;
 use std::time::Duration;
 
+#[cfg(windows)]
+mod systeme;
+#[cfg(windows)]
+pub use systeme::{corriger, Relais};
+
 /// La taille de la fenêtre quand elle n'est pas agrandie, en pixels logiques (ceux de Slint).
 const LARGEUR: f32 = 1280.0;
 const HAUTEUR: f32 = 800.0;
@@ -60,16 +65,45 @@ pub fn brancher(fenetre: &FenetrePrincipale) -> slint::Timer {
 
     let veille = slint::Timer::default();
     let faible = fenetre.as_weak();
+    #[cfg(windows)]
+    let mut corrigee = false;
     veille.start(
         slint::TimerMode::Repeated,
         Duration::from_millis(200),
         move || {
             if let Some(fenetre) = faible.upgrade() {
+                // La vraie fenêtre n'existe qu'une fois la boucle lancée : on essaie ici
+                // jusqu'à ce que ça prenne.
+                #[cfg(windows)]
+                if !corrigee {
+                    corrigee = poignee(fenetre.window()).is_some_and(corriger);
+                }
                 figer_la_taille(&fenetre);
+                // Windows peut aussi agrandir la fenêtre sans passer par nous : le signe du
+                // bouton suit la fenêtre, pas nos demandes.
+                if !fenetre.window().is_minimized() {
+                    fenetre
+                        .global::<Appli>()
+                        .set_plein_cadre(fenetre.window().is_maximized());
+                }
             }
         },
     );
     veille
+}
+
+/// La poignée Win32 d'une fenêtre Slint, une fois que Slint l'a créée.
+#[cfg(windows)]
+pub fn poignee(fenetre: &slint::Window) -> Option<windows::Win32::Foundation::HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    fenetre
+        .with_winit_window(|w| match w.window_handle().ok()?.as_raw() {
+            RawWindowHandle::Win32(h) => Some(windows::Win32::Foundation::HWND(
+                h.hwnd.get() as *mut core::ffi::c_void
+            )),
+            _ => None,
+        })
+        .flatten()
 }
 
 /// Retire à Windows le droit de redimensionner la fenêtre : plus de bords étirables, plus

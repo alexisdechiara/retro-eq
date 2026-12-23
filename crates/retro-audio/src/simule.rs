@@ -155,6 +155,17 @@ fn boucle_simulee(tx: SyncSender<Trame>, arret: Arc<AtomicBool>) {
     }
 }
 
+/// Lecture factice : la boucle avance en temps réel, le son ne va nulle part.
+pub fn sortie_simulee(partage: crate::lecteur::Partage) {
+    let mut bloc = [[0i16; 2]; 480];
+    let mut echeance = Instant::now();
+    while !partage.arret_demande() {
+        partage.boucle().remplir(&mut bloc);
+        echeance += Duration::from_millis(10);
+        thread::sleep(echeance.saturating_duration_since(Instant::now()));
+    }
+}
+
 /// Appli au premier plan fixée d'avance.
 pub struct PremierPlanFixe(pub Option<String>);
 

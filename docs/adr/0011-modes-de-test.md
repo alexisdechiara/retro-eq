@@ -7,3 +7,11 @@ Un mode est une donnée (source du son + plan de duels) : en ajouter un ne chang
 ## Conséquence
 
 La maquette marque « Parcours complet » comme recommandé pour commencer. En v1, cette place revient à « Duels en jeu », et les cassettes des autres modes sont affichées avec la mention « Bientôt ».
+
+## Note du 23/12/2026 : quatre modes de plus avant la première version publiée
+
+Après son premier essai, Alexis a choisi d'ajouter avant la 0.1.0 le Test à l'aveugle (ABX), Sur une musique, Échantillons ciblés et Parcours complet. Seul le test d'audition garde la mention « Bientôt ». Les raisons d'attendre sont levées ainsi :
+
+- **Décoder** : Media Foundation, livré avec Windows, plutôt qu'une bibliothèque de plus.
+- **Droits des échantillons** : aucun enregistrement n'est distribué. Les sons sont fabriqués par le programme.
+- **Boucler et caler la bascule** : le lecteur boucle sur un passage, et l'intervalle de bascule peut être la durée de ce passage.

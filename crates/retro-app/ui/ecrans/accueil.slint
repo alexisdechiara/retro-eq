@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Test, Egaliseur } from "../etat.slint";
+import { Appli, Ecran, Test, Egaliseur, Verification } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Interrupteur, EcranCourbe, Format } from "../composants.slint";
 
 export component Accueil inherits VerticalLayout {
@@ -46,13 +46,14 @@ export component Accueil inherits VerticalLayout {
         }
         Paragraphe {
             text: Appli.test-en-cours
-                ? @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total)
+                ? Verification.en-cours ? @tr("Essai {} sur {}. Tes réponses sont gardées : tu reprends là où tu t’es arrêté.", Test.duel, Test.total)
+                : @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total)
                 : @tr("Des duels A contre B pendant que tu joues ou écoutes : le son bascule tout seul, tu réponds, et Retro EQ garde ce que tes oreilles préfèrent.");
         }
         HorizontalLayout {
             spacing: 14px;
             alignment: start;
-            if Appli.test-en-cours: Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Ecran.duels); } }
+            if Appli.test-en-cours: Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Verification.en-cours ? Ecran.verification : Ecran.duels); } }
             Bouton {
                 texte: @tr("Lancer un test");
                 prefixe: Appli.test-en-cours ? "" : "▶";

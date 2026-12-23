@@ -15,6 +15,231 @@ msgstr "Home"
 msgid "Tester"
 msgstr "Test"
 
+msgid "A ou B, à toi de trouver"
+msgstr "A or B, up to you to find out"
+
+msgid "Activer la nouvelle version"
+msgstr "Activate the new version"
+
+msgid "Ce que tu entends vraiment"
+msgstr "What you really hear"
+
+msgid "Changement {} sur {}"
+msgstr "Change {} of {}"
+
+msgid "Choisir un test"
+msgstr "Choose a test"
+
+msgid "Dix essais par changement. Après un test, tu peux vérifier un à un les changements qu’il propose."
+msgstr "Ten trials per change. After a test, you can check the changes it suggests one by one."
+
+msgid "ESSAI {} / {}"
+msgstr "TRIAL {} / {}"
+
+msgid "Essai {} sur 10"
+msgstr "Trial {} of 10"
+
+msgid "Essai {} sur {}. Le test continue pendant que tu es ici."
+msgstr "Trial {} of {}. The test keeps running while you are here."
+
+msgid "Essai {} sur {}. Tes réponses sont gardées : tu reprends là où tu t’es arrêté."
+msgstr "Trial {} of {}. Your answers are kept: you pick up where you left off."
+
+msgid "Essai {} sur {}. Ton profil est remis ; tes réponses sont gardées."
+msgstr "Trial {} of {}. Your profile is back; your answers are kept."
+
+msgid "Essais"
+msgstr "Trials"
+
+msgid "Et maintenant ?"
+msgstr "What now?"
+
+msgid "Garder ce que j’entends"
+msgstr "Keep what I can hear"
+
+msgid "Garder ma référence"
+msgstr "Keep my reference"
+
+msgid "Laisse jouer le même son pendant tout le test : une musique, un jeu ou une vidéo. Ton score s’affiche seulement à la fin."
+msgstr "Keep the same sound playing throughout the test: music, a game or a video. Your score only shows at the end."
+
+msgid "Le test"
+msgstr "The test"
+
+msgid "Maintiens F6 ou F8 pour écouter"
+msgstr "Hold F6 or F8 to listen"
+
+msgid "Pas de test à l’aveugle en cours"
+msgstr "No blind test in progress"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Refaire un test à l’aveugle"
+msgstr "Run another blind test"
+
+msgid "Retro EQ peut créer une version qui garde seulement ce que tu entends, et laisse le reste comme dans ta référence."
+msgstr "Retro EQ can create a version that keeps only what you can hear and leaves the rest as in your reference."
+
+msgid "Rien ne se distingue du hasard : ta référence te va aussi bien."
+msgstr "Nothing stands out from chance: your reference suits you just as well."
+
+msgid "Rien à vérifier pour l’instant : fais d’abord un test, ou règle ton égaliseur."
+msgstr "Nothing to check yet: run a test first, or set your equalizer."
+
+msgid "Réécoute autant que tu veux. Si tu hésites, réponds au hasard : c’est aussi une information."
+msgstr "Listen again as much as you like. If you hesitate, guess: that tells us something too."
+
+msgid "Test à l’aveugle"
+msgstr "Blind test"
+
+msgid "Ton profil est remis pendant l’appel. Le test reprend tout seul à la fin de l’appel."
+msgstr "Your profile is back during the call. The test resumes by itself when the call ends."
+
+msgid "Ton profil est remis. À la reprise, tu retrouves cet essai et tes réponses."
+msgstr "Your profile is back. When you resume, you get this trial and your answers back."
+
+msgid "Ton score"
+msgstr "Your score"
+
+msgid "Tu entends tout ce que le test a changé : ta nouvelle version a de quoi te plaire."
+msgstr "You can hear everything the test changed: your new version is worth keeping."
+
+msgid "Tu entends vraiment la différence ?"
+msgstr "Can you really hear the difference?"
+
+msgid "Un score faible ne veut pas dire que rien ne change, seulement que ce test ne le montre pas. Le son qui jouait compte aussi."
+msgstr "A low score doesn’t mean nothing changes, only that this test doesn’t show it. The sound that was playing matters too."
+
+msgid "Vérifier à l’aveugle"
+msgstr "Check it blind"
+
+msgid "X = A"
+msgstr "X = A"
+
+msgid "X = B"
+msgstr "X = B"
+
+msgid "X est A ou B, tiré au hasard à chaque essai. À toi de dire lequel."
+msgstr "X is A or B, drawn at random for each trial. Tell which one it is."
+
+msgid "X, c’est A"
+msgstr "X is A"
+
+msgid "X, c’est A ou B ?"
+msgstr "Is X A or B?"
+
+msgid "X, c’est B"
+msgstr "X is B"
+
+msgid "X, c’est…"
+msgstr "X is…"
+
+msgid "maintenir F6"
+msgstr "hold F6"
+
+msgid "maintenir F8"
+msgstr "hold F8"
+
+msgid "{} essais · {}"
+msgstr "{} trials · {}"
+
+msgid "{} joue"
+msgstr "{} is playing"
+
+msgid "{}/{}"
+msgstr "{}/{}"
+
+msgid "En répondant au hasard, on obtient 8 bonnes réponses sur 10 ou plus moins de 6 fois sur 100."
+msgstr "Someone guessing at random gets 8 or more out of 10 right less than 6 times in 100."
+
+msgid "À vérifier"
+msgstr "What to check"
+
+msgid "À écouter"
+msgstr "To hear"
+
+msgid "Écoute A, B et X pour pouvoir répondre."
+msgstr "Listen to A, B and X to be able to answer."
+
+msgid "Écouter X"
+msgstr "Listen to X"
+
+msgid "Écouter {}"
+msgstr "Listen to {}"
+
+msgid "✓ C’est fait"
+msgstr "✓ Done"
+
+msgid "✓ Écouté"
+msgstr "✓ Heard"
+
+msgid "Changer de morceau…"
+msgstr "Change track…"
+
+msgid "Changer de son"
+msgstr "Change sound"
+
+msgid "Chaque son fait ressortir une zone : les six duels ne règlent que celle-là."
+msgstr "Each sound brings out one zone: the six duels only adjust that one."
+
+msgid "Choisir le passage le plus riche pour moi"
+msgstr "Pick the richest passage for me"
+
+msgid "Choisir un morceau…"
+msgstr "Pick a track…"
+
+msgid "Dernière vérification"
+msgstr "Final check"
+
+msgid "Glisse le passage ou ses bords, de 10 secondes à 2 minutes. Il tournera en boucle pendant tout le test."
+msgstr "Drag the passage or its edges, from 10 seconds to 2 minutes. It will loop for the whole test."
+
+msgid "Le son ne sort pas : la sortie audio ne répond pas. Vérifie ton casque, la lecture reprendra toute seule."
+msgstr "No sound is coming out: the audio output isn’t responding. Check your headphones, playback will resume on its own."
+
+msgid "Le son à écouter"
+msgstr "The sound to listen to"
+
+msgid "Lecture du fichier…"
+msgstr "Reading the file…"
+
+msgid "Les sept étapes"
+msgstr "The seven steps"
+
+msgid "Passage joué : {}"
+msgstr "Passage played: {}"
+
+msgid "Passer cette étape"
+msgstr "Skip this step"
+
+msgid "Ton morceau"
+msgstr "Your track"
+
+msgid "Trois duels par étape, des graves profonds jusqu’à l’air. Tu peux faire une pause quand tu veux, et passer une étape."
+msgstr "Three duels per step, from deep bass up to air. You can pause whenever you like, and skip a step."
+
+msgid "Un morceau que tu connais par cœur révèle mieux les différences. MP3, M4A, FLAC ou WAV, 15 minutes au plus. Le fichier reste sur ton PC."
+msgstr "A track you know by heart reveals differences better. MP3, M4A, FLAC or WAV, 15 minutes at most. The file stays on your PC."
+
+msgid "À chaque tour de boucle"
+msgstr "On each loop"
+
+msgid "À écouter : {}"
+msgstr "Listen for: {}"
+
+msgid "Écouter le passage"
+msgstr "Play the passage"
+
+msgid "Étape {} sur 7"
+msgstr "Step {} of 7"
+
+msgid "Arrêter"
+msgstr "Stop"
+
+msgid "Arrêter {}"
+msgstr "Stop {}"
+
 msgid "Mes profils"
 msgstr "My profiles"
 
@@ -367,8 +592,8 @@ msgstr "B"
 msgid "Annuler"
 msgstr "Undo"
 
-msgid "Maintiens F6 ou F8 pour réécouter A ou B avant de répondre."
-msgstr "Hold F6 or F8 to listen to A or B again before answering."
+msgid "Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."
+msgstr "Click a cassette, or hold F6 or F8, to listen to A or B whenever you like. Automatic switching then stops for this duel."
 
 msgid "Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre."
 msgstr "Shortcuts with no effect during this test: {}. Another app is holding them: close it, or answer from this window."
@@ -1096,3 +1321,36 @@ msgstr "Check for updates at startup"
 
 msgid "Au plus une fois par jour, Retro EQ demande à GitHub si une version plus récente existe. Désactivé, il ne se connecte jamais à Internet de lui-même."
 msgstr "At most once a day, Retro EQ asks GitHub whether a newer version exists. When turned off, it never connects to the Internet on its own."
+
+msgid "Duel {} sur {}. Le test continue pendant que tu es ici."
+msgstr "Duel {} of {}. The test keeps running while you are here."
+
+msgid "Duel {} sur {}. Ta référence est remise ; ce duel sera rejoué depuis le début."
+msgstr "Duel {} of {}. Your reference is back; this duel will be replayed from the start."
+
+msgid "Déjà un avis ? Réponds sans attendre la fin."
+msgstr "Already sure? Answer without waiting for the end."
+
+msgid "Pour changer de cassette, termine ou arrête d’abord ce test."
+msgstr "To change cassette, finish or stop this test first."
+
+msgid "Prends ton temps : passe de A à B autant que tu veux, puis réponds."
+msgstr "Take your time: switch between A and B as much as you like, then answer."
+
+msgid "Revenir au test"
+msgstr "Back to the test"
+
+msgid "Test en cours"
+msgstr "Test running"
+
+msgid "ÉCOUTER"
+msgstr "LISTEN"
+
+msgid "Écoute les deux versions pour pouvoir répondre."
+msgstr "Listen to both versions before answering."
+
+msgid "Écouter la version A"
+msgstr "Listen to version A"
+
+msgid "Écouter la version B"
+msgstr "Listen to version B"

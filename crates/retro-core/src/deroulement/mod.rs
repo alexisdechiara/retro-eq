@@ -34,11 +34,13 @@ pub use vue::{DuelFini, EtatTest, VueTest};
 
 use crate::hasard::HasardGraine;
 use crate::journal::{Entree, RaisonPause};
-use crate::plan::{retirer_duel, Cote, DuelPrevu, Mode, Reponse, Sujet};
+use crate::plan::{
+    retirer_duel, sujet_du_troisieme, Cote, DuelPrevu, Mode, Reponse, Sujet, DUELS_PAR_ETAPE,
+};
 use crate::profil::Version;
 use crate::reglages::ReglagesTest;
 use crate::resultat::{calculer_resultat, ResultatTest};
-use crate::zone::{variante, ReglagesVariantes};
+use crate::zone::{variante, ReglagesVariantes, Zone};
 use retro_dsp::{egaliser_volumes, Courbe, Spectre, VolumeIntegre};
 
 /// Une mesure de volume prise moins de ce délai après le début d'un passage ne compte pas :
@@ -80,6 +82,8 @@ pub enum Evenement {
     Reprendre,
     /// Le duel en cours est noté « passé », sans réponse.
     PasserDuel,
+    /// Parcours complet : passe ce qui reste de l'étape (la zone) en cours.
+    PasserEtape,
     /// Le duel en cours recommence depuis son premier passage, avec un nouveau tirage.
     RecommencerDuel,
     /// Touche de réécoute enfoncée (`appuye: true`) ou relâchée, pendant l'attente de la
@@ -161,11 +165,14 @@ enum Phase {
         passage: usize,
         debut_ms: u64,
     },
-    /// La question est posée. `applique` est le côté en place ; `depuis_ms` le début du
-    /// délai de réponse (relancé par chaque réécoute).
+    /// La question est posée : les passages sont finis, ou l'utilisateur a pris la main en
+    /// choisissant lui-même le côté à écouter. `applique` est le côté en place ;
+    /// `depuis_ms` le début du délai de réponse (relancé par chaque réécoute) ;
+    /// `passages_finis` le nombre de passages joués jusqu'au bout.
     Attente {
         applique: Cote,
         depuis_ms: u64,
+        passages_finis: usize,
     },
     /// À la reprise, le duel courant repart toujours de son premier passage.
     Pause {
@@ -199,6 +206,8 @@ pub struct Deroulement {
     reglages: ReglagesTest,
     variantes: ReglagesVariantes,
     spectre: Spectre,
+    /// Les spectres des sons que l'appli joue elle-même (voir [`Deroulement::fixer_spectres`]).
+    spectres_fixes: Vec<Spectre>,
     /// L'issue de chaque duel clos : `Some(réponse)` ou `None` s'il a été passé. Sa
     /// longueur est l'indice du duel courant.
     issues: Vec<Option<Reponse>>,
@@ -251,6 +260,7 @@ impl Deroulement {
             reglages,
             variantes,
             spectre,
+            spectres_fixes: Vec::new(),
             issues: Vec::new(),
             applis: Vec::new(),
             phase: Phase::Pret,
@@ -272,6 +282,38 @@ impl Deroulement {
     /// comparables d'un passage à l'autre.
     pub fn maj_spectre(&mut self, spectre: Spectre) {
         self.spectre = spectre;
+    }
+
+    /// Quand l'appli joue elle-même le son du test, elle connaît son spectre d'avance : pas
+    /// besoin de l'avoir capté, ni de craindre celui du son précédent. Un spectre par zone
+    /// pour un parcours, un seul sinon. Remplace [`Deroulement::maj_spectre`].
+    pub fn fixer_spectres(&mut self, spectres: Vec<Spectre>) {
+        self.spectres_fixes = spectres;
+    }
+
+    fn spectre_du_duel(&self) -> &Spectre {
+        let rang = match self.mode {
+            Mode::Parcours => self.zone_ecoutee().index(),
+            _ => 0,
+        };
+        self.spectres_fixes.get(rang).unwrap_or(&self.spectre)
+    }
+
+    /// Parcours complet : la zone dont on joue le son. La vérification, qui juge toute la
+    /// courbe, se fait sur le son des médiums.
+    fn zone_ecoutee(&self) -> Zone {
+        self.etape().unwrap_or(Zone::Mediums)
+    }
+
+    /// L'étape (la zone) en cours d'un parcours ; `None` pendant la vérification.
+    fn etape(&self) -> Option<Zone> {
+        self.duel_courant()
+            .filter(|d| self.mode == Mode::Parcours && d.sujet != Sujet::Verification)
+            .and_then(|_| {
+                Zone::TOUTES
+                    .get(self.indice_courant() / DUELS_PAR_ETAPE)
+                    .copied()
+            })
     }
 
     /// Traite un événement arrivé à `maintenant_ms` et rend les effets à exécuter, dans
@@ -298,6 +340,7 @@ impl Deroulement {
                 }
             }
             Evenement::PasserDuel => self.passer_duel(t, &mut effets),
+            Evenement::PasserEtape => self.passer_etape(t, &mut effets),
             Evenement::RecommencerDuel => self.recommencer_duel(t, &mut effets),
             Evenement::Reecouter { cote, appuye } => self.reecouter(cote, appuye, t, &mut effets),
             Evenement::AppelEnCours(en_cours) => self.appel_en_cours(en_cours, t, &mut effets),
@@ -330,9 +373,44 @@ impl Deroulement {
         self.plan.get(self.indice_courant()).copied()
     }
 
+    /// Le sujet que le duel courant doit avoir. C'est celui du plan, sauf au troisième duel
+    /// d'une étape du parcours, que les réponses aux deux premiers décident.
+    fn sujet_a_jouer(&self) -> Option<Sujet> {
+        let duel = self.duel_courant()?;
+        let i = self.indice_courant();
+        let troisieme = i % DUELS_PAR_ETAPE == DUELS_PAR_ETAPE - 1;
+        if self.mode != Mode::Parcours || !troisieme || duel.sujet == Sujet::Verification {
+            return Some(duel.sujet);
+        }
+        let debut = i + 1 - DUELS_PAR_ETAPE;
+        let deux: Vec<_> = (debut..i)
+            .filter_map(|j| Some((*self.plan.get(j)?, *self.issues.get(j)?)))
+            .collect();
+        Some(sujet_du_troisieme(&deux))
+    }
+
     /// Vrai pendant l'écoute ou l'attente de la réponse : un duel est « sur la table ».
     fn en_duel(&self) -> bool {
         matches!(self.phase, Phase::Ecoute { .. } | Phase::Attente { .. })
+    }
+
+    /// Peut-on répondre maintenant ? Pendant un duel, dès que les deux côtés ont été
+    /// entendus : avant, il n'y a rien à comparer, et l'appui était en général une demande
+    /// d'écoute (« je veux A ») comptée par erreur comme un avis (ticket 34).
+    pub(super) fn reponse_possible(&self) -> bool {
+        let Some(duel) = self.duel_courant() else {
+            return false;
+        };
+        match self.phase {
+            Phase::Ecoute { passage, .. } => {
+                let entendus = duel.ordre_passages.iter().take(passage + 1);
+                let premier = duel.ordre_passages.first();
+                entendus.into_iter().any(|c| Some(c) != premier)
+            }
+            // On y arrive après tous les passages, ou en demandant l'autre côté.
+            Phase::Attente { .. } => true,
+            _ => false,
+        }
     }
 
     fn en_attente(&self) -> bool {
@@ -372,7 +450,7 @@ impl Deroulement {
             Sujet::Controle => {
                 // Les deux côtés sont la même courbe, à l'octet près : on ne laisse pas un
                 // arrondi du calcul de volume créer une différence qui n'existe pas.
-                let (r, _) = egaliser_volumes(reference, reference, &self.spectre);
+                let (r, _) = egaliser_volumes(reference, reference, self.spectre_du_duel());
                 return (r.clone(), r);
             }
             Sujet::AutreProfil => match &self.mode {
@@ -382,7 +460,7 @@ impl Deroulement {
             },
             Sujet::Verification => self.resultat().nouvelle_courbe,
         };
-        egaliser_volumes(reference, &autre, &self.spectre)
+        egaliser_volumes(reference, &autre, self.spectre_du_duel())
     }
 
     /// La courbe à faire entendre pour `cote` dans ce duel.
@@ -513,10 +591,12 @@ impl Deroulement {
         let Some(duel) = self.duel_courant() else {
             return self.fin_de_plan(t, effets);
         };
-        if std::mem::take(&mut self.a_retirer) {
+        let sujet = self.sujet_a_jouer().unwrap_or(duel.sujet);
+        if std::mem::take(&mut self.a_retirer) || sujet != duel.sujet {
             // Le duel a été interrompu et la référence entendue : ce qu'on a pu deviner
             // ne doit plus servir. Même sujet, nouveau tirage, noté au journal.
-            let prevu = self.tirer(&duel);
+            // (Ou bien c'est le troisième duel d'une étape, dont le sujet vient d'être décidé.)
+            let prevu = self.tirer(&DuelPrevu { sujet, ..duel });
             if let Some(place) = self.plan.get_mut(self.issues.len()) {
                 *place = prevu;
             }
@@ -570,13 +650,11 @@ impl Deroulement {
     /// Les passages sont finis : la question est posée, et le dernier côté entendu reste
     /// en place. Remettre la référence ici dirait si ce dernier côté était la variante.
     fn attendre_reponse(&mut self, t: u64, effets: &mut Vec<Effet>) {
-        let dernier = self
-            .duel_courant()
-            .and_then(|d| d.ordre_passages.last().copied())
-            .unwrap_or(Cote::A);
+        let ordre = self.duel_courant().map(|d| d.ordre_passages);
         self.phase = Phase::Attente {
-            applique: dernier,
+            applique: ordre.and_then(|o| o.last().copied()).unwrap_or(Cote::A),
             depuis_ms: t,
+            passages_finis: ordre.map_or(0, |o| o.len()),
         };
         effets.push(Effet::DemanderReponse);
     }
@@ -614,7 +692,7 @@ impl Deroulement {
     fn fin_de_plan(&mut self, t: u64, effets: &mut Vec<Effet>) {
         let mode_verifie = matches!(
             self.mode,
-            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. }
+            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. } | Mode::Parcours
         );
         if mode_verifie && !self.verification_ajoutee && self.resultat().a_des_changements() {
             let duel = DuelPrevu {
@@ -715,7 +793,7 @@ impl Deroulement {
     }
 
     fn repondre(&mut self, reponse: Reponse, t: u64, effets: &mut Vec<Effet>) {
-        if !self.en_duel() || self.duel_courant().is_none() {
+        if !self.reponse_possible() {
             return;
         }
         // La réponse d'abord : elle doit être sur le disque avant toute autre conséquence.
@@ -853,6 +931,30 @@ impl Deroulement {
         self.clore_duel(None, None, t, effets);
     }
 
+    /// Passe tous les duels qui restent dans l'étape du parcours.
+    fn passer_etape(&mut self, t: u64, effets: &mut Vec<Effet>) {
+        let duel_de_parcours = self
+            .duel_courant()
+            .is_some_and(|d| d.sujet != Sujet::Verification);
+        if self.mode != Mode::Parcours || !self.en_duel() || !duel_de_parcours {
+            return;
+        }
+        let courant = self.indice_courant();
+        let dernier = courant - courant % DUELS_PAR_ETAPE + DUELS_PAR_ETAPE - 1;
+        for duel in courant..dernier {
+            effets.push(Effet::Journaliser(Entree::DuelPasse {
+                duel: duel as u32,
+                horodatage_ms: t,
+            }));
+            self.applis.push(self.appli_majoritaire());
+            self.issues.push(None);
+            self.ecarts.push(None);
+            self.applis_duel.clear();
+        }
+        // Le dernier se passe comme n'importe quel duel, et lance l'étape suivante.
+        self.passer_duel(t, effets);
+    }
+
     fn recommencer_duel(&mut self, t: u64, effets: &mut Vec<Effet>) {
         if !self.en_duel() {
             return;
@@ -870,27 +972,54 @@ impl Deroulement {
         self.demarrer_duel(t, effets);
     }
 
+    /// Fait entendre un côté choisi par l'utilisateur (platine cliquée, F6 ou F8 maintenue).
+    ///
+    /// Pendant l'écoute, demander l'autre côté donne la main à l'utilisateur : la bascule
+    /// automatique s'arrête pour ce duel et la question est posée, il passe de A à B autant
+    /// qu'il veut puis répond. Demander le côté qui joue déjà ne change rien : le passage
+    /// n'est ni relancé ni allongé (ticket 34). On reste à l'aveugle, puisque la référence
+    /// n'est jamais remise.
     fn reecouter(&mut self, cote: Cote, appuye: bool, t: u64, effets: &mut Vec<Effet>) {
-        let Phase::Attente { applique, .. } = self.phase else {
-            return;
-        };
-        let Some(duel) = self.duel_courant() else {
-            return;
-        };
         if !appuye {
             return; // au relâchement, le côté reste : on ne repasse pas par la référence
         }
+        let Some(duel) = self.duel_courant() else {
+            return;
+        };
+        let (en_place, passages_finis) = match self.phase {
+            Phase::Ecoute { passage, .. } => {
+                let Some(&en_place) = duel.ordre_passages.get(passage) else {
+                    return;
+                };
+                if en_place == cote {
+                    return;
+                }
+                self.fermer_passage(t);
+                (en_place, passage)
+            }
+            Phase::Attente {
+                applique,
+                passages_finis,
+                ..
+            } => (applique, passages_finis),
+            _ => return,
+        };
+        let deja_posee = self.en_attente();
         // Chaque appui relance le délai de réponse.
         self.phase = Phase::Attente {
             applique: cote,
             depuis_ms: t,
+            passages_finis,
         };
-        if applique != cote {
+        if en_place != cote {
             let courbe = self.courbe_du_cote(&duel, cote);
             effets.push(Effet::Appliquer {
                 cote: Some(cote),
                 courbe,
             });
+        }
+        if !deja_posee {
+            effets.push(Effet::DemanderReponse);
         }
     }
 

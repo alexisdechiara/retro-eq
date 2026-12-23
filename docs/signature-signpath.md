@@ -15,8 +15,8 @@ D'après les conditions officielles (<https://signpath.org/terms>, page marquée
 - Pas d'outil de piratage ; respect de la vie privée ; **les changements de configuration du système doivent être annoncés** (Retro EQ le fait : accord demandé au premier lancement, désinstalleur qui explique) ; **une désinstallation doit exister** (c'est l'objet de l'installateur).
 - Authentification à deux facteurs pour SignPath et pour le dépôt, pour toute l'équipe.
 - Rôles de signature définis : auteurs, relecteurs, approbateurs (pour un projet à une personne, Alexis tient les trois rôles : à indiquer tel quel).
-- Le **site ou le dépôt doit avoir une section « Code signing policy »** (ce terme exact, sur l'accueil et sur la page de téléchargement), contenant : la phrase « Free code signing provided by SignPath.io, certificate by SignPath Foundation », les rôles et leurs membres, et une politique de confidentialité ou un lien vers elle. À écrire dans le `README.md` du dépôt avant de postuler.
-- Métadonnées des binaires signés : le nom du produit doit être celui du projet et la version identique à chaque build. Les fichiers `.exe` doivent donc porter ces informations (nom de produit « Retro EQ », version de `Cargo.toml`) **[non vérifié : Retro EQ n'écrit pas encore ces métadonnées dans l'exécutable ; il faudra les ajouter, par exemple avec une ressource Windows dans `build.rs`]**.
+- Le **site ou le dépôt doit avoir une section « Code signing policy »** (ce terme exact, sur l'accueil et sur la page de téléchargement), contenant : la phrase « Free code signing provided by SignPath.io, certificate by SignPath Foundation », les rôles et leurs membres, et une politique de confidentialité ou un lien vers elle. Écrite dans le `README.md` et rappelée dans les notes de version (`docs/notes/`).
+- Métadonnées des binaires signés : le nom du produit doit être celui du projet et la version identique à chaque build. Les fichiers `.exe` doivent donc porter ces informations (nom de produit « Retro EQ », version de `Cargo.toml`) Fait dans `crates/retro-app/build.rs`, et vérifié à chaque passage de la CI Windows.
 - Un dépôt public n'est pas cité dans les conditions lues, mais le ticket 21 le suppose et la vérification « construit depuis le dépôt » le rend pratiquement nécessaire **[non vérifié]**.
 
 La page d'inscription (<https://signpath.org/apply>) n'a pas pu être lue en détail (son contenu ne s'est pas affiché) : les champs du formulaire et le délai de réponse sont **[non vérifiés]**.
@@ -24,7 +24,7 @@ La page d'inscription (<https://signpath.org/apply>) n'a pas pu être lue en dé
 ## Ce qu'Alexis doit faire
 
 1. Publier la première version (étiquette `v0.1.0`, `release.yml` fait un brouillon : le relire et le publier).
-2. Ajouter au `README.md` la section « Code signing policy » décrite ci-dessus, et une page de téléchargement qui décrit l'appli.
+2. Une fois accepté, retirer du `README.md` la ligne « Current status » de la section « Code signing policy ».
 3. Activer l'authentification à deux facteurs sur son compte GitHub.
 4. Déposer la demande : <https://signpath.org/apply>. Pages utiles : conditions <https://signpath.org/terms>, présentation <https://signpath.org/>.
 5. Une fois accepté, dans SignPath (documentation : <https://docs.signpath.io/trusted-build-systems/github>) :

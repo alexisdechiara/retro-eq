@@ -2,6 +2,7 @@
 //! fait avancer une fausse horloge, garde les effets, et vérifie après **chaque**
 //! événement les règles qui doivent toujours tenir (voir `verifier_invariants`).
 
+mod parcours;
 mod proprietes;
 mod reprise;
 mod scenarios;
@@ -187,14 +188,21 @@ impl Banc {
 
     pub fn envoyer(&mut self, evt: Evenement) -> Vec<Effet> {
         let avant = self.etat();
+        let acceptee = self.vue().reponse_possible;
         let effets = self.d.traiter(evt.clone(), self.t);
         self.executer(&effets);
-        self.verifier_invariants(&evt, avant, &effets);
+        self.verifier_invariants(&evt, avant, acceptee, &effets);
         effets
     }
 
     /// Ce qui doit être vrai après n'importe quel événement, dans n'importe quel état.
-    fn verifier_invariants(&self, evt: &Evenement, avant: EtatTest, effets: &[Effet]) {
+    fn verifier_invariants(
+        &self,
+        evt: &Evenement,
+        avant: EtatTest,
+        acceptee: bool,
+        effets: &[Effet],
+    ) {
         let vue = self.vue();
         let contexte = format!("après {evt:?} depuis {avant:?} → {:?}", vue.etat);
 
@@ -249,16 +257,16 @@ impl Banc {
         // 3. Une réponse acceptée est journalisée avant tout autre effet ; refusée, elle
         //    ne produit rien.
         if let Evenement::Reponse(r) = evt {
-            let acceptee = matches!(avant, EtatTest::EnEcoute { .. } | EtatTest::AttenteReponse);
             if acceptee {
                 assert!(
                     matches!(effets.first(), Some(Effet::Journaliser(Entree::ReponseDonnee { reponse, .. })) if reponse == r),
                     "réponse pas journalisée en premier {contexte} : {effets:?}"
                 );
             } else {
+                // Le conseil de pause ne dépend que du temps écoulé : il peut tomber là.
                 assert!(
-                    effets.is_empty(),
-                    "réponse hors duel {contexte} : {effets:?}"
+                    effets.iter().all(|e| *e == Effet::ConseillerPause),
+                    "réponse refusée {contexte} : {effets:?}"
                 );
             }
         }
@@ -302,7 +310,12 @@ impl Banc {
         derniers
     }
 
+    /// Répond, après avoir écouté ce qu'il faut pour que la réponse soit acceptée (les
+    /// deux côtés entendus). Hors écoute, la réponse part tout de suite.
     pub fn repondre(&mut self, r: Reponse) -> Vec<Effet> {
+        while matches!(self.etat(), EtatTest::EnEcoute { .. }) && !self.vue().reponse_possible {
+            self.ecouter_un_passage();
+        }
         self.envoyer(Evenement::Reponse(r))
     }
 

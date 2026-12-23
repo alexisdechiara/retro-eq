@@ -21,6 +21,8 @@ pub enum Origine {
     Manuel,
     /// Issue d'un test.
     Test { test_id: String },
+    /// Un résultat de test dont on n'a gardé que ce qu'un test à l'aveugle (ABX) a confirmé.
+    Verification,
 }
 
 /// Un état figé d'un profil.

@@ -12,19 +12,23 @@
 
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
-use crate::controleur::{ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, VueDuels};
+use crate::controleur::{
+    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueDuels, VueVerification,
+};
 use crate::courbes::chemin_svg;
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
+use crate::lecture::Lecture;
 use crate::mini::Mini;
 use crate::niveaux::SuiviNiveau;
 use crate::raccourcis::{Action, Raccourcis};
 use crate::textes;
 use crate::*;
+use retro_audio::lecteur::Lecteur;
 use retro_audio::{
     Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
-use retro_core::{IssueEssai, Langue, Reponse};
+use retro_core::{IssueEssai, Langue, Reponse, Stimulus};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -66,6 +70,8 @@ impl Systeme {
     }
 }
 
+mod sons;
+
 /// Les listes affichées. On garde les mêmes modèles d'un bout à l'autre et on ne change
 /// que les lignes qui diffèrent : remplacer tout un modèle recréerait ses éléments à
 /// l'écran, et un fader en train d'être glissé serait lâché.
@@ -80,6 +86,9 @@ struct Modeles {
     controles: Rc<VecModel<LigneControle>>,
     raccourcis: Rc<VecModel<LigneRaccourci>>,
     autoeq: Rc<VecModel<LigneAutoEq>>,
+    barres: Rc<VecModel<f32>>,
+    parcours: Rc<VecModel<i32>>,
+    echantillons: Rc<VecModel<LigneEchantillon>>,
 }
 
 fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>) {
@@ -137,6 +146,8 @@ type ReponseMaj = Result<ReponseApi, ErreurHttp>;
 pub struct Pont {
     pub controleur: Controleur,
     systeme: Systeme,
+    /// Les sons que l'appli joue elle-même (voir `lecture.rs` et `pont/sons.rs`).
+    lecture: Lecture,
     raccourcis: Raccourcis,
     barre: Option<Barre>,
     mini: Option<Mini>,
@@ -168,15 +179,18 @@ impl Pont {
     pub fn nouveau(
         controleur: Controleur,
         systeme: Systeme,
+        lecteur: Lecteur,
         raccourcis: Raccourcis,
         mini: Option<Mini>,
         dossier_moteur: Option<PathBuf>,
     ) -> Pont {
         let modele = || Rc::new(VecModel::default());
         let barre = Barre::nouvelle(controleur.vue_appli().egaliseur_actif, controleur.langue());
+        let lecture = Lecture::nouvelle(lecteur);
         Pont {
             controleur,
             systeme,
+            lecture,
             raccourcis,
             barre,
             mini,
@@ -191,6 +205,9 @@ impl Pont {
                 controles: Rc::new(VecModel::default()),
                 raccourcis: Rc::new(VecModel::default()),
                 autoeq: Rc::new(VecModel::default()),
+                barres: Rc::new(VecModel::default()),
+                parcours: Rc::new(VecModel::default()),
+                echantillons: Rc::new(VecModel::default()),
             },
             mesure: Mesure::new(BANDES),
             // 30 images par seconde pendant 30 secondes.
@@ -525,6 +542,7 @@ impl Pont {
     }
 
     fn synchroniser_nouveau_test(&self, fenetre: &FenetrePrincipale) {
+        self.synchroniser_sons(fenetre);
         let vue = self.controleur.vue_nouveau_test();
         let test = fenetre.global::<Test>();
         test.set_reference(vue.reference.into());
@@ -544,6 +562,11 @@ impl Pont {
         if !memes(test.get_zones(), &vue.zones) {
             test.set_zones(textes_modele(vue.zones));
         }
+        if !memes(test.get_verifications(), &vue.verifications) {
+            // La liste a changé (un test vient de finir…) : l'ancien rang ne veut plus rien dire.
+            test.set_verification_choisie(0);
+            test.set_verifications(textes_modele(vue.verifications));
+        }
         if !memes(test.get_profils(), &vue.profils) {
             test.set_profils(textes_modele(vue.profils));
         }
@@ -553,6 +576,7 @@ impl Pont {
     fn synchroniser_test(&mut self, fenetre: &FenetrePrincipale, t: u64) {
         let vue = self.controleur.vue_duels(t);
         pousser_duels(&fenetre.global::<Test>(), &vue);
+        self.synchroniser_son_du_test(fenetre);
         fenetre
             .global::<Appli>()
             .set_test_en_cours(self.controleur.test_en_cours());
@@ -577,8 +601,11 @@ impl Pont {
             Some(IssueEssai::Pareil | IssueEssai::Passe) => 3,
         });
         global.set_detail(essai.detail.into());
+        let verification = self.controleur.vue_verification();
+        pousser_verification(&fenetre.global::<Verification>(), &verification);
         if let Some(mini) = &mut self.mini {
             pousser_duels(&mini.fenetre().global::<Test>(), &vue);
+            pousser_verification(&mini.fenetre().global::<Verification>(), &verification);
             mini.montrer(self.controleur.mini_fenetre_voulue());
         }
     }
@@ -698,6 +725,7 @@ impl Pont {
         let t = self.maintenant();
         self.ecouter(fenetre);
         self.recevoir_mises_a_jour(fenetre);
+        self.suivre_sons(fenetre);
 
         // Les raccourcis globaux.
         let mut actions = self
@@ -712,6 +740,9 @@ impl Pont {
                 .actions(t, self.controleur.reecoute_possible()),
         );
         let agi = !actions.is_empty();
+        if agi || self.controleur.test_en_cours() {
+            self.relever_premier_plan(fenetre, t);
+        }
         for action in actions {
             self.executer(fenetre, action, t);
         }
@@ -799,13 +830,13 @@ impl Pont {
         }
     }
 
-    /// Ce qu'on regarde une fois par seconde : appli au premier plan, appel, plein écran,
-    /// spectre pour la compensation de volume, sorties audio.
-    fn observer(&mut self, fenetre: &FenetrePrincipale, t: u64) {
-        self.controleur
-            .signaler_plein_ecran(self.systeme.plein_ecran.exclusif());
-        // L'appli au premier plan est relevée test ou pas : un test qui démarre reçoit tout de
-        // suite la dernière connue, et son premier passage la note (ticket 28).
+    /// Relève l'appli au premier plan et la donne au contrôleur si elle a changé.
+    ///
+    /// Un passage note l'appli connue au moment où il commence. Relevée seulement une fois
+    /// par seconde, elle pouvait être celle d'avant : cliquer dans Retro EQ juste après un
+    /// jeu notait encore le jeu (ticket 28, vu sur le PC). On la relève donc aussi avant tout
+    /// ce qui peut lancer un passage : une action dans la fenêtre, un raccourci, une bascule.
+    fn relever_premier_plan(&mut self, fenetre: &FenetrePrincipale, t: u64) {
         let appli = self.systeme.premier_plan.appli();
         if appli != self.dernier_premier_plan {
             fenetre
@@ -814,6 +845,14 @@ impl Pont {
             self.controleur.signaler_premier_plan(appli.clone(), t);
             self.dernier_premier_plan = appli;
         }
+    }
+
+    /// Ce qu'on regarde une fois par seconde : appli au premier plan, appel, plein écran,
+    /// spectre pour la compensation de volume, sorties audio.
+    fn observer(&mut self, fenetre: &FenetrePrincipale, t: u64) {
+        self.controleur
+            .signaler_plein_ecran(self.systeme.plein_ecran.exclusif());
+        self.relever_premier_plan(fenetre, t);
         if self.controleur.test_en_cours() {
             // Le volume perçu de ce qui joue, pour l'écart mesuré de chaque duel (ticket 26) :
             // le même chiffre que le « volume » du visualiseur. Le silence est écarté par le
@@ -850,9 +889,11 @@ impl Pont {
             intervalle_s: test.get_intervalle_s().max(0) as u32,
             zone: test.get_zone_choisie().max(0) as usize,
             autre_profil: test.get_autre_profil().into(),
+            verification: test.get_verification_choisie().max(0) as usize,
         };
         if self.choix.as_ref() != Some(&choix) {
             self.controleur.choisir_test(choix.clone());
+            self.preparer_sons_du_mode(&choix.mode);
             self.choix = Some(choix);
             self.synchroniser_nouveau_test(fenetre);
         }
@@ -881,6 +922,8 @@ impl Pont {
     fn ecran_du_test(&self) -> Ecran {
         if self.controleur.essai_en_cours() {
             Ecran::Essai
+        } else if self.controleur.verification_en_cours() {
+            Ecran::Verification
         } else {
             Ecran::Duels
         }
@@ -900,6 +943,8 @@ impl Pont {
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
+    /// - `musique:<chemin>` : choisit un morceau et attend qu'il soit lu ; `etape` passe
+    ///   l'étape du parcours en cours ;
     /// - `activer`, `revenir` : l'écran Résultat ;
     /// - `importer:<chemin>`, `exporter:<format>` ;
     /// - `langue:fr|en` : change la langue comme le fait le choix des Réglages (les textes sont
@@ -937,9 +982,34 @@ impl Pont {
                     };
                     self.controleur.repondre(reponse, t);
                 }
+                "ecouter" if self.controleur.verification_en_cours() => {
+                    let code = match a {
+                        "a" => 1,
+                        "b" => 2,
+                        _ => 3,
+                    };
+                    self.controleur.ecouter_stimulus(stimulus(code), t);
+                }
+                "ecouter" => {
+                    let cote = if a == "a" {
+                        retro_core::Cote::A
+                    } else {
+                        retro_core::Cote::B
+                    };
+                    self.controleur.reecouter(cote, true, t);
+                }
                 "pause" => self.controleur.mettre_en_pause(t),
                 "reprendre" => self.controleur.reprendre(t),
                 "arreter" => self.controleur.arreter_test(t),
+                // Le test à l'aveugle : toujours « X, c'est A », donc environ une sur deux.
+                "finir" if self.controleur.verification_en_cours() => {
+                    for i in 0..200 {
+                        for code in 1..=3 {
+                            self.controleur.ecouter_stimulus(stimulus(code), t + i);
+                        }
+                        self.controleur.repondre(Reponse::A, t + i);
+                    }
+                }
                 "finir" => {
                     let limite: u32 = a.parse().unwrap_or(u32::MAX);
                     let mut duels = 0;
@@ -955,6 +1025,14 @@ impl Pont {
                         duels += 1;
                     }
                 }
+                "musique" => {
+                    self.controleur.choisir_musique(a.into());
+                    while self.controleur.vue_sons().chargement {
+                        self.suivre_sons(fenetre);
+                        std::thread::sleep(PERIODE);
+                    }
+                }
+                "etape" => self.controleur.passer_etape(t),
                 "activer" => self.controleur.activer_resultat(),
                 "revenir" => self.controleur.revenir_reference(),
                 "importer" => {
@@ -1062,6 +1140,46 @@ fn pousser_duels(test: &Test, vue: &VueDuels) {
     test.set_pause_sans_reponse(vue.pause_sans_reponse);
     test.set_touches_mortes(vue.touches_mortes.as_str().into());
     test.set_essai(vue.essai);
+    test.set_reponse_possible(vue.reponse_possible);
+    test.set_retour(vue.retour.as_str().into());
+    test.set_mode_en_cours(vue.mode.into());
+}
+
+fn pousser_verification(global: &Verification, vue: &VueVerification) {
+    global.set_en_cours(vue.en_cours);
+    global.set_essai(vue.essai as i32);
+    global.set_sujet(vue.sujet as i32);
+    global.set_sujets(vue.sujets as i32);
+    global.set_nom(vue.nom.as_str().into());
+    global.set_legende_a(vue.legende_a.as_str().into());
+    global.set_legende_b(vue.legende_b.as_str().into());
+    global.set_joue(vue.joue);
+    let [a, b, x] = vue.entendus;
+    global.set_entendu_a(a);
+    global.set_entendu_b(b);
+    global.set_entendu_x(x);
+    // Appelé à chaque image : on ne remplace la liste que si sa taille ou son début change.
+    let scores: Vec<LigneScore> = vue
+        .scores
+        .iter()
+        .map(|s| LigneScore {
+            nom: s.nom.as_str().into(),
+            bonnes: s.bonnes as i32,
+            essais: s.essais as i32,
+            entendu: s.entendu,
+            detail: s.detail.as_str().into(),
+        })
+        .collect();
+    if !global.get_scores().iter().eq(scores.iter().cloned()) {
+        global.set_scores(ModelRc::new(VecModel::from(scores)));
+    }
+    global.set_proposition(match vue.proposition {
+        Proposition::Aucune => 0,
+        Proposition::Activer => 1,
+        Proposition::GarderEntendu => 2,
+        Proposition::GarderReference => 3,
+    });
+    global.set_applique(vue.applique);
 }
 
 /// Ramène la fenêtre principale devant, depuis l'icône de la barre des tâches.
@@ -1115,6 +1233,10 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .set_bandes(m.bandes.clone().into());
         let test = fenetre.global::<Test>();
         test.set_journal(m.journal.clone().into());
+        let sons = fenetre.global::<Sons>();
+        sons.set_barres(m.barres.clone().into());
+        sons.set_parcours(m.parcours.clone().into());
+        sons.set_echantillons(m.echantillons.clone().into());
         let profils = fenetre.global::<Profils>();
         profils.set_liste(m.profils.clone().into());
         profils.set_versions(m.versions.clone().into());
@@ -1156,6 +1278,8 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
                 };
                 let $p: &mut Pont = &mut emprunt;
                 let $f: &FenetrePrincipale = &$f;
+                let t = $p.maintenant();
+                $p.relever_premier_plan($f, t);
                 $corps
                 $p.synchroniser($f);
                 $p.relever_annonce($f);
@@ -1355,6 +1479,15 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         };
         p.controleur.repondre(reponse, t);
     }));
+    test.on_ecouter(agir!(|p, f, cote| {
+        let t = p.maintenant();
+        let cote = if cote == 1 {
+            retro_core::Cote::A
+        } else {
+            retro_core::Cote::B
+        };
+        p.controleur.reecouter(cote, true, t);
+    }));
     test.on_plus_tard(agir!(|p, f| {
         let t = p.maintenant();
         p.controleur.plus_tard(t);
@@ -1362,6 +1495,18 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
     test.on_annuler_reponse(agir!(|p, f| {
         let t = p.maintenant();
         p.controleur.annuler_reponse(t);
+    }));
+
+    sons::brancher(fenetre, &pont);
+
+    let verification = fenetre.global::<Verification>();
+    verification.on_ecouter(agir!(|p, f, quoi| {
+        let t = p.maintenant();
+        p.controleur.ecouter_stimulus(stimulus(quoi), t);
+    }));
+    verification.on_appliquer(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.appliquer_verification(t);
     }));
 
     let resultat = fenetre.global::<Resultat>();
@@ -1466,11 +1611,21 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
     (pont, minuteur)
 }
 
+fn stimulus(code: i32) -> Stimulus {
+    match code {
+        1 => Stimulus::A,
+        2 => Stimulus::B,
+        _ => Stimulus::X,
+    }
+}
+
 /// Le bouton ✕ : réduire dans la barre des tâches si c'est le réglage (et qu'une icône
 /// existe pour revenir), sinon quitter. Réduite, l'appli continue le test ; en quittant,
 /// un test en plein duel est mis en pause et la référence remise.
 fn fermer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
     if pont.peut_se_reduire() {
+        // Fenêtre cachée, on ne saurait plus d'où vient le son.
+        pont.controleur.arreter_ecoute();
         let _ = fenetre.hide();
     } else {
         pont.quitter();
@@ -1496,3 +1651,6 @@ fn importer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

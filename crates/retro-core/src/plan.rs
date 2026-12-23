@@ -65,7 +65,9 @@ pub struct DuelPrevu {
     pub sujet: Sujet,
     /// Vrai si la référence est le côté A (tiré à pile ou face, pour que A ne trahisse rien).
     pub reference_est_a: bool,
-    /// Côté joué à chacun des 6 passages : 3 A et 3 B, jamais 3 fois de suite le même.
+    /// Côté joué à chacun des 6 passages : A et B en alternance, premier côté tiré au
+    /// hasard. (Un journal d'avant le ticket 34 peut contenir deux passages de suite du même
+    /// côté : il se relit et se joue tel quel.)
     pub ordre_passages: [Cote; 6],
 }
 
@@ -109,7 +111,13 @@ pub enum Mode {
     UneSeuleZone { zone: Zone, duels: u32 },
     /// Un autre profil contre la référence.
     ProfilContreProfil { autre: Courbe, duels: u32 },
+    /// Les 7 zones l'une après l'autre, des graves à l'air, trois duels chacune.
+    Parcours,
 }
+
+/// Duels de chaque étape du parcours complet : un vers le haut, un vers le bas, puis un
+/// troisième décidé par les deux premiers (voir [`sujet_du_troisieme`]).
+pub const DUELS_PAR_ETAPE: usize = 3;
 
 impl Mode {
     /// Nombre de duels du plan, contrôles compris. Il appartient au mode, pas au nombre de zones.
@@ -118,6 +126,7 @@ impl Mode {
             Mode::DuelsEnJeu { precis: false } => 12,
             Mode::DuelsEnJeu { precis: true } => 30,
             Mode::UneSeuleZone { duels, .. } | Mode::ProfilContreProfil { duels, .. } => *duels,
+            Mode::Parcours => (Zone::TOUTES.len() * DUELS_PAR_ETAPE) as u32,
         }
     }
 }
@@ -226,6 +235,47 @@ fn sujets_reels(
                 .collect()
         }
         Mode::ProfilContreProfil { .. } => vec![Sujet::AutreProfil; nombre],
+        // Le parcours a son propre plan, voir `sujets_du_parcours`.
+        Mode::Parcours => Vec::new(),
+    }
+}
+
+/// Les sujets du parcours complet : pour chaque zone, les deux sens dans un ordre tiré au
+/// hasard, puis un duel de contrôle, que le déroulement remplace s'il y a mieux à faire.
+fn sujets_du_parcours(hasard: &mut impl Hasard) -> Vec<Sujet> {
+    Zone::TOUTES
+        .into_iter()
+        .flat_map(|zone| {
+            let premier = if hasard.pile_ou_face() {
+                Sens::Plus
+            } else {
+                Sens::Moins
+            };
+            [
+                Sujet::Zone {
+                    zone,
+                    sens: premier,
+                },
+                Sujet::Zone {
+                    zone,
+                    sens: premier.oppose(),
+                },
+                Sujet::Controle,
+            ]
+        })
+        .collect()
+}
+
+/// Le troisième duel d'une étape du parcours. Il faut deux victoires pour retenir un
+/// changement (ADR-0005) : si un seul des deux sens a gagné, on le rejoue pour confirmer.
+/// Sinon il n'y a rien à confirmer, et l'étape finit par un duel de contrôle.
+pub fn sujet_du_troisieme(deux_premiers: &[(DuelPrevu, Option<Reponse>)]) -> Sujet {
+    let mut gagnants = deux_premiers.iter().filter(|(duel, reponse)| {
+        reponse.is_some_and(|r| duel.preference(r) == Preference::Variante)
+    });
+    match (gagnants.next(), gagnants.next()) {
+        (Some((duel, _)), None) => duel.sujet,
+        _ => Sujet::Controle,
     }
 }
 
@@ -271,21 +321,14 @@ fn inserer_controles(reels: Vec<Sujet>, controles: usize, hasard: &mut impl Hasa
         .collect()
 }
 
-/// Les ordres de passages possibles : 3 A et 3 B, jamais trois fois de suite le même côté.
-fn ordres_possibles() -> Vec<[Cote; 6]> {
-    (0u32..64)
-        .filter(|m| m.count_ones() == 3)
-        .map(|m| {
-            let mut ordre = [Cote::A; 6];
-            for (i, c) in ordre.iter_mut().enumerate() {
-                if m >> i & 1 == 1 {
-                    *c = Cote::B;
-                }
-            }
-            ordre
-        })
-        .filter(|o| !o.windows(3).any(|w| w[0] == w[1] && w[1] == w[2]))
-        .collect()
+/// Les ordres de passages possibles : A et B alternent, en commençant par l'un ou l'autre.
+///
+/// Deux passages de suite du même côté sonnaient comme un seul passage deux fois plus long,
+/// alors que l'écran annonçait une bascule (ticket 34). L'aveugle n'y perd rien : il tient au
+/// tirage de `reference_est_a`, pas à l'ordre de A et B, que l'écran montre de toute façon.
+fn ordres_possibles() -> [[Cote; 6]; 2] {
+    use Cote::{A, B};
+    [[A, B, A, B, A, B], [B, A, B, A, B, A]]
 }
 
 fn duel(sujet: Sujet, ordres: &[[Cote; 6]], hasard: &mut impl Hasard) -> DuelPrevu {
@@ -327,12 +370,18 @@ pub fn plan_avec_historique(
     historique: &HistoriquePlan,
     hasard: &mut impl Hasard,
 ) -> Vec<DuelPrevu> {
+    let ordres = ordres_possibles();
+    if *mode == Mode::Parcours {
+        return sujets_du_parcours(hasard)
+            .into_iter()
+            .map(|sujet| duel(sujet, &ordres, hasard))
+            .collect();
+    }
     let total = mode.nombre_duels() as usize;
     let controles = nombre_controles(total);
     let reels = sujets_reels(mode, total - controles, historique, hasard);
     let reels = melanger_reels(mode, reels, hasard);
     let sujets = inserer_controles(reels, controles, hasard);
-    let ordres = ordres_possibles();
     sujets
         .into_iter()
         .map(|sujet| duel(sujet, &ordres, hasard))
@@ -400,6 +449,44 @@ mod tests {
     }
 
     #[test]
+    fn le_parcours_va_des_graves_a_l_air_trois_duels_par_zone() {
+        let p = plan_de(&Mode::Parcours, 3, &[]);
+        assert_eq!(p.len(), 21);
+        for (etape, zone) in p.chunks(DUELS_PAR_ETAPE).zip(Zone::TOUTES) {
+            let sens: Vec<Sens> = etape
+                .iter()
+                .filter_map(|d| match d.sujet {
+                    Sujet::Zone { zone: z, sens } if z == zone => Some(sens),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(sens.len(), 2);
+            assert_ne!(sens[0], sens[1]);
+            assert!(etape[2].est_controle());
+        }
+    }
+
+    #[test]
+    fn le_troisieme_duel_confirme_le_seul_gagnant() {
+        let p = plan_de(&Mode::Parcours, 3, &[]);
+        let gagne = |d: DuelPrevu| match d.cote_variante() {
+            Cote::A => Some(Reponse::A),
+            Cote::B => Some(Reponse::B),
+        };
+        let perd = |d: DuelPrevu| match d.cote_reference() {
+            Cote::A => Some(Reponse::A),
+            Cote::B => Some(Reponse::B),
+        };
+        let (a, b) = (p[0], p[1]);
+        assert_eq!(sujet_du_troisieme(&[(a, gagne(a)), (b, perd(b))]), a.sujet);
+        assert_eq!(sujet_du_troisieme(&[(a, None), (b, gagne(b))]), b.sujet);
+        // Les deux, ou aucun : rien à confirmer.
+        for (x, y) in [(gagne(a), gagne(b)), (perd(a), Some(Reponse::Pareil))] {
+            assert_eq!(sujet_du_troisieme(&[(a, x), (b, y)]), Sujet::Controle);
+        }
+    }
+
+    #[test]
     fn deux_controles_sur_12_et_cinq_sur_30() {
         let compte = |p: &[DuelPrevu]| p.iter().filter(|d| d.est_controle()).count();
         assert_eq!(
@@ -435,25 +522,17 @@ mod tests {
     }
 
     #[test]
-    fn chaque_ordre_de_passages_a_3_a_3_b_et_pas_trois_de_suite() {
+    fn chaque_passage_change_de_cote() {
         for mode in modes_a_tester() {
             for graine in 0..100 {
                 for d in plan_de(&mode, graine, &[]) {
-                    let a = d.ordre_passages.iter().filter(|&&c| c == Cote::A).count();
-                    assert_eq!(a, 3);
-                    assert!(!d
-                        .ordre_passages
-                        .windows(3)
-                        .any(|w| w[0] == w[1] && w[1] == w[2]));
+                    let retire = retirer_duel(&d, &mut HasardGraine::new(graine));
+                    for ordre in [d.ordre_passages, retire.ordre_passages] {
+                        assert!(ordre.windows(2).all(|w| w[0] != w[1]), "{ordre:?}");
+                    }
                 }
             }
         }
-    }
-
-    #[test]
-    fn il_y_a_14_ordres_possibles() {
-        // C(6,3) = 20 arrangements, moins 6 qui contiennent AAA ou BBB.
-        assert_eq!(ordres_possibles().len(), 14);
     }
 
     #[test]
@@ -470,7 +549,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(ordres.len(), 14);
+        assert_eq!(ordres.len(), 2);
         let part = a as f64 / total as f64;
         assert!((0.45..0.55).contains(&part), "{part}");
     }

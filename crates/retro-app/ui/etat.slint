@@ -1,7 +1,7 @@
 // Le contrat entre Rust et l'interface : Rust remplit ces propriétés, l'interface appelle ces fonctions.
 // Les écrans ne contiennent aucune logique métier.
 
-export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai }
+export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification }
 export enum EtatTest { pret, ecoute, attente-reponse, pause, pause-appel, termine }
 export enum EtatControle { ok, attention, erreur, en-cours }
 // 0 = Indice, 1 = Probable, 2 = Sûr
@@ -28,7 +28,8 @@ export global Appli {
     in property <bool> rail: false;
     in property <string> langue: "fr";
     in property <bool> test-en-cours: false;
-    in property <bool> agrandie: false;
+    in property <bool> agrandie: false;          // la limite de taille est levée (juste avant d'agrandir)
+    in property <bool> plein-cadre: false;       // la fenêtre est vraiment agrandie, que ce soit par nous ou par Windows
     in property <bool> taille-libre: false;      // captures d'écran et tests : la fenêtre prend la taille demandée
     in property <string> annonce: "";            // message court affiché en bas (confirmation, erreur)
     in property <bool> annonce-erreur: false;
@@ -65,6 +66,8 @@ export global Test {
     in-out property <int> intervalle-s: 20;
     in-out property <int> zone-choisie: 1;
     in-out property <string> autre-profil: "";
+    in-out property <int> verification-choisie: 0;
+    in property <[string]> verifications;        // ce que le test à l'aveugle peut vérifier
     in property <[string]> zones;
     in property <[string]> profils;
     in property <int> reduction-bruit: -1;       // réduction de bruit du casque : -1 jamais répondu, 0 coupée, 1 activée (ticket 24)
@@ -72,6 +75,9 @@ export global Test {
     in property <bool> pause-conseillee: false;
     in property <bool> pause-sans-reponse: false; // la pause vient d'un délai de réponse dépassé
     in property <bool> essai: false;              // le test en cours est le duel d'essai du premier lancement (ticket 25)
+    in property <bool> reponse-possible: true;   // faux tant que les deux côtés n'ont pas été entendus (ticket 34)
+    in property <string> retour: "";             // « A : réponse notée », juste après une réponse
+    in property <string> mode-en-cours: "";      // identifiant du mode du test en cours, vide pour le duel d'essai
     in property <string> touches-mortes: "";     // touches de réponse prises par une autre appli pendant ce test, « F8, F10 » (ticket 30)
     callback demarrer();
     callback pause();
@@ -80,6 +86,7 @@ export global Test {
     callback recommencer();
     callback arreter();
     callback repondre(int);                      // 1 A, 0 Pareil, 2 B
+    callback ecouter(int);                       // faire jouer 1 A ou 2 B, autant de fois qu'on veut
     callback plus-tard();
     callback annuler-reponse();
 }
@@ -90,6 +97,63 @@ export global Essai {
     in property <int> issue: 0;                  // 0 pas de bilan, 1 graves reconnues, 2 différence entendue sans les reconnaître, 3 aucune différence
     in property <string> detail: "";             // « La version aux graves était B ; tu as répondu B. »
     callback demarrer();                         // lancer (ou refaire) l'essai
+}
+
+// Le test à l'aveugle (ABX). L'avancement et la pause se lisent dans `Test`, comme pour les autres.
+export struct LigneScore { nom: string, bonnes: int, essais: int, entendu: bool, detail: string }
+export global Verification {
+    in property <bool> en-cours: false;
+    in property <int> essai: 1;                  // dans ce changement, de 1 à 10
+    in property <int> sujet: 1;
+    in property <int> sujets: 1;
+    in property <string> nom: "";                // « Présence · +3 dB »
+    in property <string> legende-a: "";
+    in property <string> legende-b: "";
+    in property <int> joue: 0;                   // 0 rien, 1 A, 2 B, 3 X
+    in property <bool> entendu-a: false;
+    in property <bool> entendu-b: false;
+    in property <bool> entendu-x: false;
+    in property <[LigneScore]> scores;           // vide tant que le test n'est pas fini
+    in property <int> proposition: 0;            // 0 aucune, 1 activer, 2 garder ce qui s'entend, 3 garder la référence
+    in property <bool> applique: false;
+    callback ecouter(int);                       // 1 A, 2 B, 3 X
+    callback appliquer();
+}
+
+// Les tests qui apportent leur propre son : une musique, un échantillon, le parcours complet.
+export struct LigneEchantillon { nom: string, zone: string, plage: string, a-ecouter: string }
+export global Sons {
+    in property <string> fichier: "";            // le morceau choisi, vide s'il n'y en a pas
+    in property <bool> chargement: false;
+    in property <string> duree: "";              // « 4:12 »
+    in property <[float]> barres;                // la forme d'onde, de 0 à 1
+    in property <float> boucle-debut: 0;         // le passage joué, de 0 à 1 dans le morceau
+    in property <float> boucle-fin: 1;
+    in property <string> boucle: "";             // « Boucle 1:14 → 2:10 · 56 s »
+    in property <float> position: 0;             // de 0 à 1 dans le morceau
+    in property <string> position-texte: "0:00";
+    in property <int> bascule: 2;                // 0 toutes les 10 s, 1 toutes les 20 s, 2 à chaque tour de boucle
+    in property <[LigneEchantillon]> echantillons; // les 14, deux par zone, des graves à l'air
+    in property <int> choisi: 0;                 // rang de l'échantillon choisi
+    in property <[int]> parcours;                // rang de l'échantillon de chaque étape
+    in property <int> ecoute: -1;                // rang de l'échantillon écouté avant le test, -1 aucun
+    in property <bool> ecoute-musique: false;
+    in property <bool> muet: false;              // un son devrait jouer, mais la sortie audio ne répond pas
+    callback choisir-fichier();
+    callback regler-boucle(float, float, int);   // début, fin, et ce qu'on déplace : 0 tout, 1 le début, 2 la fin
+    callback passage-riche();
+    callback regler-bascule(int);
+    callback ecouter-musique();                  // écouter la boucle, ou l'arrêter
+    callback ecouter(int);                       // écouter un échantillon, ou l'arrêter
+    callback choisir(int);
+    callback changer-etape(int);                 // l'autre son de cette zone, à partir de 0
+    // Pendant un test.
+    in property <string> duel-nom: "";           // vide : le test se fait sur ce qui joue sur le PC
+    in property <string> duel-a-ecouter: "";
+    in property <bool> duel-fichier: false;
+    in property <int> etape: 0;                  // du parcours, de 1 à 7 ; 0 pendant la vérification
+    callback changer-son();
+    callback passer-etape();
 }
 
 export global Resultat {

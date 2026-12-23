@@ -1,7 +1,8 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli } from "../etat.slint";
+import { Test, Appli, Sons } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Touche, Interrupteur, Platine, Separateur, Choix } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
+import { CarteMusique, CarteEchantillons, CarteParcours } from "sons.slint";
 
 // Une ligne du résumé : intitulé en petites capitales, valeur en gras.
 component LigneResume inherits VerticalLayout {
@@ -50,10 +51,21 @@ export component NouveauTest inherits VerticalLayout {
     alignment: start;
     spacing: 0px;
 
+    property <bool> abx: Test.mode-choisi == "abx";
+    property <bool> musique: Test.mode-choisi == "musique";
+    // Ces tests apportent leur son : la bascule suit le son, pas le réglage général.
+    property <bool> son-fourni: musique || Test.mode-choisi == "echantillons" || Test.mode-choisi == "parcours";
     property <int> position-intervalle: Test.intervalle-s == 10 ? 0 : Test.intervalle-s == 20 ? 1 : Test.intervalle-s == 45 ? 2 : Test.intervalle-s == 120 ? 3 : -1;
 
-    EtapesTest { courante: 1; padding-bottom: 20px; }
+    if !abx: EtapesTest { courante: 1; padding-bottom: 20px; }
     Titre { contenu: @tr("Nouveau test"); }
+
+    if son-fourni: VerticalLayout {
+        padding-top: 24px;
+        if musique: CarteMusique { }
+        if Test.mode-choisi == "echantillons": CarteEchantillons { }
+        if Test.mode-choisi == "parcours": CarteParcours { }
+    }
 
     HorizontalLayout {
         padding-top: 24px;
@@ -72,7 +84,7 @@ export component NouveauTest inherits VerticalLayout {
                     Separateur { }
                     LigneResume { intitule: @tr("Ce que tu écoutes"); valeur: Test.source; }
                     Separateur { }
-                    LigneResume { intitule: @tr("Variante"); valeur: Test.mode; }
+                    LigneResume { intitule: abx ? @tr("Le test") : @tr("Variante"); valeur: Test.mode; }
                     Separateur { }
                     LigneResume { intitule: @tr("Durée"); valeur: Test.duree; }
                 }
@@ -85,6 +97,7 @@ export component NouveauTest inherits VerticalLayout {
                     prefixe: "▶";
                     genre: GenreBouton.principal;
                     hauteur: 62px;
+                    actif: !musique || (Sons.fichier != "" && !Sons.chargement);
                     active => { Test.demarrer(); }
                 }
                 VerticalLayout {
@@ -104,7 +117,7 @@ export component NouveauTest inherits VerticalLayout {
             horizontal-stretch: 1;
             spacing: 22px;
             alignment: start;
-            HorizontalLayout {
+            if !abx: HorizontalLayout {
                 spacing: 20px;
                 Platine { est-a: true; lecture: false; passages: 0; }
                 Platine { est-a: false; lecture: false; passages: 0; }
@@ -122,9 +135,22 @@ export component NouveauTest inherits VerticalLayout {
     Carte {
         remplissage: 28px;
         TitreSection { contenu: @tr("Réglages du test"); }
-        HorizontalLayout {
+        if abx: Reglage {
+            intitule: @tr("À vérifier");
+            aide: @tr("Dix essais par changement. Après un test, tu peux vérifier un à un les changements qu’il propose.");
+            if Test.verifications.length == 0: Paragraphe { text: @tr("Rien à vérifier pour l’instant : fais d’abord un test, ou règle ton égaliseur."); }
+            for nom[i] in Test.verifications: HorizontalLayout {
+                alignment: start;
+                Bouton {
+                    texte: nom;
+                    genre: i == Test.verification-choisie ? GenreBouton.choisi : GenreBouton.secondaire;
+                    active => { Test.verification-choisie = i; }
+                }
+            }
+        }
+        if !abx && (musique || !son-fourni): HorizontalLayout {
             spacing: 48px;
-            Reglage {
+            if !musique: Reglage {
                 intitule: @tr("Bascule toutes les");
                 aide: @tr("Un intervalle plus long laisse plus de temps pour comparer, mais allonge le test.");
                 Choix {

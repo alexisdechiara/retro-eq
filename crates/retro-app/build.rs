@@ -23,4 +23,31 @@ fn main() {
         eprintln!("{erreur}");
         std::process::exit(1);
     }
+    ressources_windows();
+}
+
+/// Écrit dans l'exécutable son icône et ses informations (clic droit › Propriétés › Détails).
+/// SignPath exige que le nom du produit et la version y soient, pour signer.
+///
+/// `cfg!(windows)` parle de la machine qui compile : l'outil qui fabrique ces ressources vient
+/// avec Visual Studio. Depuis Linux, on vérifie seulement le code Windows, sans exécutable.
+fn ressources_windows() {
+    println!("cargo:rerun-if-changed=icone/retro-eq.ico");
+    if !cfg!(windows) {
+        return;
+    }
+    // La version (FileVersion et ProductVersion) est lue toute seule dans Cargo.toml.
+    let mut ressources = winresource::WindowsResource::new();
+    ressources
+        .set_icon("icone/retro-eq.ico")
+        .set("ProductName", "Retro EQ")
+        .set("FileDescription", "Retro EQ")
+        .set("OriginalFilename", "retro-eq.exe")
+        .set("InternalName", "retro-eq")
+        .set("CompanyName", "Retro EQ")
+        .set("LegalCopyright", "GPL-3.0-only");
+    if let Err(erreur) = ressources.compile() {
+        eprintln!("Ressources Windows : {erreur}");
+        std::process::exit(1);
+    }
 }

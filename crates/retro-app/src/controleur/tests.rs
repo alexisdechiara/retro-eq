@@ -18,10 +18,23 @@ mod debut;
 // un sous-module voit les outils privés de celui-ci (`Banc`, `jouer`…).
 mod mesures_versions_empreinte;
 
+// Les tests qui apportent leur propre son.
+mod sons;
+
+// Le test à l’aveugle (ABX).
+mod verification;
+
 /// 24 novembre 2025, 20:40 UTC.
 const T0: u64 = 1_764_016_800_000;
 /// L'intervalle le plus court permis : 10 s par passage.
 const PASSAGE: u64 = 10_000;
+
+/// Fait entendre A et B, comme en cliquant sur chaque cassette : une réponse n'est acceptée
+/// qu'ensuite (ticket 34).
+fn entendre_les_deux(c: &mut Controleur, t: u64) {
+    c.reecouter(Cote::A, true, t);
+    c.reecouter(Cote::B, true, t);
+}
 
 /// Tout ce qu'il faut pour ouvrir un contrôleur, et le rouvrir sur le même dossier.
 struct Banc {
@@ -118,6 +131,7 @@ fn choix(mode: &str) -> ChoixTest {
         intervalle_s: 10,
         zone: 1,
         autre_profil: String::new(),
+        verification: 0,
     }
 }
 
@@ -636,6 +650,7 @@ fn chaque_reponse_est_sur_le_disque_des_qu_elle_est_donnee() {
     c.choisir_test(choix("duels-en-jeu"));
     c.demarrer_test(T0);
     // Une réponse peut arriver avant la fin des passages.
+    entendre_les_deux(&mut c, T0 + 3_000);
     c.repondre(Reponse::B, T0 + 3_000);
 
     let entrees = banc.journal(&identifiant(T0)).entrees;
@@ -670,6 +685,7 @@ fn le_journal_affiche_ne_revele_rien_tant_que_le_test_court() {
     for reponse in [Reponse::A, Reponse::B, Reponse::Pareil] {
         for _ in 0..3 {
             t += 1_000;
+            entendre_les_deux(&mut c, t);
             c.repondre(reponse, t);
         }
     }
@@ -917,6 +933,7 @@ fn pause_plus_tard_annuler_passer_et_arreter() {
     assert_eq!(c.vue_duels(T0 + 2_000).etat, EtatTestVue::Ecoute);
     assert!(c.touches_de_test_actives());
 
+    entendre_les_deux(&mut c, T0 + 3_000);
     c.repondre(Reponse::A, T0 + 3_000);
     c.annuler_reponse(T0 + 4_000);
     assert_eq!(c.vue_duels(T0 + 4_000).duel, 1);
@@ -1044,6 +1061,7 @@ fn les_bips_confirment_les_reponses_et_previennent_en_plein_ecran() {
     let mut c = banc.ouvrir_autorise();
     c.choisir_test(choix("duels-en-jeu"));
     c.demarrer_test(T0);
+    entendre_les_deux(&mut c, T0 + 1_000);
     c.repondre(Reponse::Pareil, T0 + 1_000);
     assert_eq!(c.prendre_bips(), 1);
     assert_eq!(c.prendre_bips(), 0);
@@ -1066,6 +1084,7 @@ fn les_bips_confirment_les_reponses_et_previennent_en_plein_ecran() {
     c.regler_bip(false);
     c.signaler_plein_ecran(false);
     c.demarrer_test(t + 1_000);
+    entendre_les_deux(&mut c, t + 2_000);
     c.repondre(Reponse::Pareil, t + 2_000);
     assert_eq!(c.prendre_bips(), 0);
 }
@@ -1081,6 +1100,8 @@ fn maintenir_une_touche_fait_reecouter_et_ce_cote_reste_en_place() {
         t += PASSAGE;
         c.tic(t);
     }
+    // Le dernier passage peut avoir été A : on part de B pour voir la bascule.
+    c.reecouter(Cote::B, true, t);
     let avant = banc.moteur.appels().len();
     c.reecouter(Cote::A, true, t + 100);
     assert_eq!(c.vue_duels(t + 100).cote_actif, 1);
@@ -1111,6 +1132,7 @@ fn apres_un_arret_brutal_la_reference_revient_et_le_test_se_reprend() {
     let mut t = T0;
     for duel in duels.iter().take(3) {
         t += 2_000;
+        entendre_les_deux(&mut c, t);
         c.repondre(reponse_pour(duel, true), t);
     }
     let mut garde = 0;
@@ -1152,6 +1174,7 @@ fn apres_un_arret_brutal_la_reference_revient_et_le_test_se_reprend() {
     let mut t = reprise;
     while c.test_en_cours() {
         t += 1_000;
+        entendre_les_deux(&mut c, t);
         c.repondre(Reponse::Pareil, t);
     }
     assert_eq!(banc2.derniere_courbe(), reference);
@@ -1202,6 +1225,7 @@ fn seul_le_test_interrompu_le_plus_recent_est_propose() {
     let mut c = banc.ouvrir_autorise();
     c.choisir_test(choix("duels-en-jeu"));
     c.demarrer_test(T0);
+    entendre_les_deux(&mut c, T0 + 1_000);
     c.repondre(Reponse::A, T0 + 1_000);
     drop(c);
     // Deuxième lancement : le test est repris en pause, puis nouveau plantage.
@@ -1937,4 +1961,49 @@ fn egaliseur_coupe_ou_son_rendu_le_spectre_capte_est_pris_tel_quel() {
     c.maj_spectre(capte_a_travers(&Courbe::default()));
     c.maj_spectre(capte_a_travers(&Courbe::default()));
     assert!(est_le_son_d_origine(&c.spectre));
+}
+
+// ----- Choisir et écouter librement (ticket 34) -----
+
+#[test]
+fn on_passe_librement_d_un_cote_a_l_autre_puis_on_repond() {
+    let banc = Banc::nouveau();
+    let mut c = banc.ouvrir_autorise();
+    c.choisir_test(choix("duels-en-jeu"));
+    c.demarrer_test(T0);
+    assert_eq!(c.vue_duels(T0).mode, "duels-en-jeu");
+    let premier = c.vue_duels(T0).cote_actif;
+    let (joue, autre) = if premier == 1 {
+        (Cote::A, Cote::B)
+    } else {
+        (Cote::B, Cote::A)
+    };
+
+    // Choisir la cassette qui joue déjà : ni nouveau départ, ni durée rallongée.
+    let t = T0 + PASSAGE - 2_000;
+    c.reecouter(joue, true, t);
+    let vue = c.vue_duels(t);
+    assert_eq!(vue.etat, EtatTestVue::Ecoute);
+    assert_eq!(vue.compte_a_rebours, "0:02");
+
+    // Répondre à ce moment-là ne lance pas le duel suivant : l'autre côté n'a pas joué.
+    c.repondre(Reponse::A, t);
+    let vue = c.vue_duels(t);
+    assert_eq!((vue.duel, vue.reponse_possible), (1, false));
+    assert_eq!(vue.compte_a_rebours, "0:02");
+    assert_eq!(vue.retour, "Écoute d’abord A et B");
+
+    // L'autre cassette : elle joue, et plus rien ne bascule tout seul.
+    c.reecouter(autre, true, t);
+    c.tic(t + PASSAGE + 1_000);
+    let vue = c.vue_duels(t + PASSAGE + 1_000);
+    assert_ne!(vue.cote_actif, premier);
+    assert!(vue.reponse_possible);
+
+    // La réponse est confirmée un instant, puis le compte à rebours revient.
+    let t = t + PASSAGE + 2_000;
+    c.repondre(Reponse::B, t);
+    assert_eq!(c.vue_duels(t).duel, 2);
+    assert_eq!(c.vue_duels(t).retour, "B : réponse notée");
+    assert_eq!(c.vue_duels(t + 3_000).retour, "");
 }

@@ -6,13 +6,19 @@
 
 use std::sync::mpsc::Receiver;
 
+pub mod lecteur;
 pub mod mesure;
 pub mod simule;
+pub mod son;
 pub mod systeme;
 #[cfg(windows)]
 pub mod windows_impl;
+#[cfg(windows)]
+mod windows_son;
 
+pub use lecteur::Lecteur;
 pub use mesure::Mesure;
+pub use son::Son;
 
 /// Ce qui peut mal tourner côté audio.
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +29,9 @@ pub enum ErreurAudio {
     /// Le format du flux n'est pas géré (ni flottant 32 bits ni entier 16/24/32 bits).
     #[error("format audio non géré : {0}")]
     FormatInconnu(String),
+    /// Fichier plus long que ce qu'on garde en mémoire (voir [`son::DUREE_MAX_MS`]).
+    #[error("fichier trop long")]
+    TropLong,
     /// Erreur renvoyée par le système.
     #[error("erreur du système audio : {0}")]
     Systeme(String),

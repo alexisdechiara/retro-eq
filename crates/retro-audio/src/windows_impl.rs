@@ -35,12 +35,12 @@ impl From<WasapiError> for ErreurAudio {
 /// Initialise COM (la couche d'objets sur laquelle repose tout l'audio Windows) pour le fil
 /// courant. COM se prépare fil par fil : un fil qui ne l'a pas fait ne peut pas créer
 /// d'objets audio. Le `Drop` défait ce qui a été fait.
-struct ComFil {
+pub(crate) struct ComFil {
     initialise: bool,
 }
 
 impl ComFil {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         // Échec si le fil a déjà été initialisé d'une autre façon (par exemple par
         // l'interface) : COM reste alors utilisable, mais on ne doit pas le « désinitialiser ».
         Self {

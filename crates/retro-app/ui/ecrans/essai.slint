@@ -4,8 +4,8 @@
 // `Test`, et le bilan de la fin dans `Essai`.
 import { Theme } from "../theme.slint";
 import { Test, Appli, Ecran, EtatTest, Essai } from "../etat.slint";
-import { Titre, Etiquette, Paragraphe, Bouton, GenreBouton, Pastille, Platine } from "../composants.slint";
-import { Reponse, Raccourci, Bandeau } from "duels.slint";
+import { Titre, Etiquette, Paragraphe, Bouton, GenreBouton, Pastille } from "../composants.slint";
+import { CentreDuel, PlatinesDuel, Raccourci, Bandeau } from "duels.slint";
 
 export component EcranEssai inherits VerticalLayout {
     alignment: start;
@@ -51,25 +51,7 @@ export component EcranEssai inherits VerticalLayout {
                 }
             }
         }
-        if en-cours && Test.etat == EtatTest.ecoute: HorizontalLayout {
-            spacing: 14px;
-            alignment: start;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            Text { text: @tr("Prochaine bascule dans"); font-family: Theme.courant; font-size: 20px; color: Theme.discret; vertical-alignment: center; horizontal-stretch: 0; }
-            Text { text: Test.compte-a-rebours; font-family: Theme.chiffres; font-weight: 500; font-size: 56px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 0; }
-            Text { text: Test.suite != "" ? "· " + Test.suite : ""; font-family: Theme.courant; font-size: 18px; color: Theme.discret; vertical-alignment: center; wrap: word-wrap; }
-        }
-        if en-cours && Test.etat == EtatTest.attente-reponse: VerticalLayout {
-            spacing: 14px;
-            Text { text: @tr("Laquelle a plus de graves ?"); font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.texte; wrap: word-wrap; }
-            HorizontalLayout {
-                spacing: 20px;
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: "F6"; couleur: Theme.a; encre: Theme.sur-a; choisit => { Test.repondre(1); } } }
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: "F7"; couleur: Theme.texte; encre: Theme.fond; choisit => { Test.repondre(0); } } }
-                Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: "F8"; couleur: Theme.b; encre: Theme.sur-b; choisit => { Test.repondre(2); } } }
-            }
-        }
+        if en-cours && !en-pause: CentreDuel { question: @tr("Laquelle a plus de graves ?"); }
         if en-pause: Bandeau {
             signe: "II";
             titre: Test.etat == EtatTest.pause-appel ? @tr("En pause · appel Discord") : @tr("Essai en pause");
@@ -120,22 +102,7 @@ export component EcranEssai inherits VerticalLayout {
     }
 
     // Les deux platines, comme pendant un vrai duel.
-    HorizontalLayout {
-        spacing: 22px;
-        opacity: en-pause || !en-cours ? 0.4 : 1;
-        Platine {
-            est-a: true;
-            lecture: en-cours && Test.etat == EtatTest.ecoute && Test.cote-actif == 1;
-            passages: en-cours ? Test.passages-a : 0;
-            avancement: Test.avancement;
-        }
-        Platine {
-            est-a: false;
-            lecture: en-cours && Test.etat == EtatTest.ecoute && Test.cote-actif == 2;
-            passages: en-cours ? Test.passages-b : 0;
-            avancement: Test.avancement;
-        }
-    }
+    PlatinesDuel { actives: en-cours; opacity: en-pause || !en-cours ? 0.4 : 1; }
 
     // Les touches et les actions, pendant l'essai.
     if en-cours: VerticalLayout {
@@ -154,7 +121,7 @@ export component EcranEssai inherits VerticalLayout {
             text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
             color: Theme.erreur;
         }
-        Paragraphe { text: @tr("Maintiens F6 ou F8 pour réécouter A ou B avant de répondre."); }
+        Paragraphe { text: @tr("Clique sur une cassette, ou maintiens F6 ou F8, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel."); }
         HorizontalLayout {
             padding-top: 10px;
             spacing: 14px;
