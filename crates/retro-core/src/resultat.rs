@@ -206,6 +206,23 @@ fn ajouter_fusionne(filtres: &mut Vec<Filtre>, nouveau: Filtre) {
     }
 }
 
+/// La référence plus les changements de `zones` seulement, avec le préampli automatique.
+/// Sert après un test à l'aveugle, pour ne garder que ce qui s'entend vraiment.
+pub fn courbe_avec_zones<'a>(
+    reference: &Courbe,
+    zones: impl IntoIterator<Item = &'a ResultatZone>,
+) -> Courbe {
+    let mut filtres = reference.filtres.clone();
+    for z in zones.into_iter().filter(|z| z.est_changee()) {
+        ajouter_fusionne(&mut filtres, filtre_de_zone(z.zone, z.gain_db));
+    }
+    Courbe {
+        preampli_db: reference.preampli_db,
+        filtres,
+    }
+    .avec_preampli_auto()
+}
+
 /// Calcule le résultat d'un test.
 ///
 /// - `reference` : la courbe de référence du test ; `version` : la version dont elle vient
@@ -506,6 +523,19 @@ mod tests {
         assert_eq!(zone_de(&r, Zone::Graves).pour_variante, 1);
         let r = calcul(&Courbe::default(), [4.0; 7], &p, &[Some(Reponse::B)]);
         assert_eq!(zone_de(&r, Zone::Graves).pour_reference, 1);
+    }
+
+    #[test]
+    fn on_peut_ne_garder_que_certaines_zones() {
+        let mut p = paire(Zone::Graves, Sens::Plus);
+        p.extend(paire(Zone::Air, Sens::Moins));
+        let reference = Courbe::default();
+        let r = calcul(&reference, [4.0; 7], &p, &tous_pour_variante(&p));
+        assert_eq!(courbe_avec_zones(&reference, &r.zones), r.nouvelle_courbe);
+        let graves = courbe_avec_zones(&reference, [zone_de(&r, Zone::Graves)]);
+        assert_eq!(graves.filtres.len(), 1);
+        assert!(graves.reponse_db(14_000.0).abs() < 4.5);
+        assert_eq!(courbe_avec_zones(&reference, []).filtres, []);
     }
 
     #[test]

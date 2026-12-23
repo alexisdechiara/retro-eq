@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Test, Egaliseur, Profils, LigneConnue } from "../etat.slint";
+import { Appli, Ecran, Test, Egaliseur, Verification, Profils, LigneConnue } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Interrupteur, EcranCourbe } from "../composants.slint";
 
 // Une zone du son : son nom, une barre qui se remplit avec la confiance, et le mot qui le dit.
@@ -84,14 +84,14 @@ export component Accueil inherits VerticalLayout {
                 spacing: 6px;
                 Etiquette { contenu: @tr("Un test t’attend"); }
                 Paragraphe {
-                    text: Test.essai ? @tr("Le duel d’essai n’est pas fini.") : @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total);
+                    text: Test.essai ? @tr("Le duel d’essai n’est pas fini.") : Verification.en-cours ? @tr("Essai {} sur {}. Tes réponses sont gardées : tu reprends là où tu t’es arrêté.", Test.duel, Test.total) : @tr("Duel {} sur {}. Ta référence est gardée : tu reprends là où tu t’es arrêté.", Test.duel, Test.total);
                     color: Theme.texte;
                 }
             }
             HorizontalLayout {
                 alignment: end;
                 horizontal-stretch: 0;
-                Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Ecran.duels); } }
+                Bouton { texte: @tr("Reprendre le test"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Test.essai ? Ecran.essai : Verification.en-cours ? Ecran.verification : Ecran.duels); } }
             }
         }
     }

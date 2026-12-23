@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Appli, Ecran, Resultat } from "../etat.slint";
+import { Appli, Ecran, Resultat, Test } from "../etat.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Confiance, EcranCourbe, Separateur, Format } from "../composants.slint";
 
 component LigneZoneResultat inherits VerticalLayout {
@@ -158,6 +158,15 @@ export component EcranResultat inherits VerticalLayout {
                     }
                 }
                 Separateur { }
+                if Test.verifications.length > 0: VerticalLayout {
+                    spacing: 10px;
+                    Etiquette { contenu: @tr("Tu entends vraiment la différence ?"); wrap: word-wrap; }
+                    HorizontalLayout {
+                        alignment: start;
+                        Bouton { texte: @tr("Vérifier à l’aveugle"); active => { Test.mode-choisi = "abx"; Test.verification-choisie = 0; Appli.aller(Ecran.nouveau-test); } }
+                    }
+                }
+                if Test.verifications.length > 0: Separateur { }
                 Etiquette { contenu: @tr("Exporter pour un autre logiciel"); wrap: word-wrap; }
                 GridLayout {
                     spacing: 10px;

@@ -1,7 +1,7 @@
 // Le contrat entre Rust et l'interface : Rust remplit ces propriétés, l'interface appelle ces fonctions.
 // Les écrans ne contiennent aucune logique métier.
 
-export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai }
+export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification }
 export enum EtatTest { pret, ecoute, attente-reponse, pause, pause-appel, termine }
 export enum EtatControle { ok, attention, erreur, en-cours }
 // 0 = Indice, 1 = Probable, 2 = Sûr
@@ -71,6 +71,8 @@ export global Test {
     in-out property <int> intervalle-s: 20;
     in-out property <int> zone-choisie: 1;
     in-out property <string> autre-profil: "";
+    in-out property <int> verification-choisie: 0;
+    in property <[string]> verifications;        // ce que le test à l'aveugle peut vérifier
     in property <[string]> zones;
     in property <[string]> profils;
     in property <int> reduction-bruit: -1;       // réduction de bruit du casque : -1 jamais répondu, 0 coupée, 1 activée (ticket 24)
@@ -100,6 +102,27 @@ export global Essai {
     in property <int> issue: 0;                  // 0 pas de bilan, 1 graves reconnues, 2 différence entendue sans les reconnaître, 3 aucune différence
     in property <string> detail: "";             // « La version aux graves était B ; tu as répondu B. »
     callback demarrer();                         // lancer (ou refaire) l'essai
+}
+
+// Le test à l'aveugle (ABX). L'avancement et la pause se lisent dans `Test`, comme pour les autres.
+export struct LigneScore { nom: string, bonnes: int, essais: int, entendu: bool, detail: string }
+export global Verification {
+    in property <bool> en-cours: false;
+    in property <int> essai: 1;                  // dans ce changement, de 1 à 10
+    in property <int> sujet: 1;
+    in property <int> sujets: 1;
+    in property <string> nom: "";                // « Présence · +3 dB »
+    in property <string> legende-a: "";
+    in property <string> legende-b: "";
+    in property <int> joue: 0;                   // 0 rien, 1 A, 2 B, 3 X
+    in property <bool> entendu-a: false;
+    in property <bool> entendu-b: false;
+    in property <bool> entendu-x: false;
+    in property <[LigneScore]> scores;           // vide tant que le test n'est pas fini
+    in property <int> proposition: 0;            // 0 aucune, 1 activer, 2 garder ce qui s'entend, 3 garder la référence
+    in property <bool> applique: false;
+    callback ecouter(int);                       // 1 A, 2 B, 3 X
+    callback appliquer();
 }
 
 export global Resultat {
