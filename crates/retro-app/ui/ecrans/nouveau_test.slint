@@ -1,18 +1,20 @@
 import { Theme } from "../theme.slint";
 import { Test, Appli, Clavier, Sons } from "../etat.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Touche, Interrupteur, Platine, Separateur, Choix } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Bouton, GenreBouton, Carte, Touche, Choix } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
 import { CarteMusique, CarteEchantillons, CarteParcours } from "sons.slint";
 
-// Une ligne du résumé : intitulé en petites capitales, valeur en gras.
-component LigneResume inherits VerticalLayout {
+// Une colonne du résumé : l'intitulé, puis la valeur en gras. Les quatre ont la même largeur.
+component ColonneResume inherits VerticalLayout {
     in property <string> intitule;
     in property <string> valeur;
     spacing: 4px;
-    padding-top: 14px;
-    padding-bottom: 14px;
+    alignment: start;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
     Etiquette { contenu: intitule; }
-    Text { text: valeur; font-family: Theme.courant; font-weight: 700; font-size: 20px; color: Theme.texte; wrap: word-wrap; }
+    Text { text: valeur; font-family: Theme.courant; font-weight: 700; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
 }
 
 // Un contrôle préalable : un signe et un mot accompagnent toujours la couleur.
@@ -67,71 +69,47 @@ export component NouveauTest inherits VerticalLayout {
         if Test.mode-choisi == "parcours": CarteParcours { }
     }
 
-    HorizontalLayout {
-        padding-top: 24px;
-        padding-bottom: 36px;
-        spacing: 32px;
-        // Colonne de gauche : le résumé et le bouton de départ.
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 28px;
-            alignment: start;
-            Carte {
-                remplissage: 28px;
-                VerticalLayout {
-                    spacing: 0px;
-                    LigneResume { intitule: @tr("Référence"); valeur: Test.reference; }
-                    Separateur { }
-                    LigneResume { intitule: @tr("Ce que tu écoutes"); valeur: Test.source; }
-                    Separateur { }
-                    LigneResume { intitule: abx ? @tr("Le test") : @tr("Variante"); valeur: Test.mode; }
-                    Separateur { }
-                    LigneResume { intitule: @tr("Durée"); valeur: Test.duree; }
-                }
-            }
+    // Le résumé, puis le bouton de départ, visibles sans défiler.
+    VerticalLayout {
+        padding-top: 20px;
+        padding-bottom: 24px;
+        spacing: 20px;
+        Carte {
             HorizontalLayout {
-                spacing: 18px;
-                alignment: start;
-                Bouton {
-                    texte: @tr("Démarrer le test");
-                    prefixe: "▶";
-                    genre: GenreBouton.principal;
-                    hauteur: 62px;
-                    actif: !musique || (Sons.fichier != "" && !Sons.chargement);
-                    active => { Test.demarrer(); }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    horizontal-stretch: 0;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Touche { texte: Clavier.demarrer; }
-                    }
-                }
+                spacing: 28px;
+                ColonneResume { intitule: @tr("Référence"); valeur: Test.reference; }
+                ColonneResume { intitule: @tr("Ce que tu écoutes"); valeur: Test.source; }
+                ColonneResume { intitule: abx ? @tr("Le test") : @tr("Variante"); valeur: Test.mode; }
+                ColonneResume { intitule: @tr("Durée"); valeur: Test.duree; }
             }
         }
-        // Colonne de droite : les deux platines au repos et les contrôles.
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 22px;
+        HorizontalLayout {
+            spacing: 18px;
             alignment: start;
-            if !abx: HorizontalLayout {
-                spacing: 20px;
-                Platine { est-a: true; lecture: false; passages: 0; }
-                Platine { est-a: false; lecture: false; passages: 0; }
+            Bouton {
+                texte: @tr("Démarrer le test");
+                prefixe: "▶";
+                genre: GenreBouton.principal;
+                hauteur: 54px;
+                actif: !musique || (Sons.fichier != "" && !Sons.chargement);
+                active => { Test.demarrer(); }
             }
+            VerticalLayout { alignment: center; horizontal-stretch: 0; Touche { texte: Clavier.demarrer; } }
+            // Une seule ligne quand tout va bien ; sinon, seulement ce qui manque.
             VerticalLayout {
-                spacing: 12px;
-                Controle { ok: Appli.sortie-audio != ""; texte: Appli.sortie-audio != "" ? @tr("{} branché", Appli.sortie-audio) : @tr("Aucune sortie audio détectée"); }
-                Controle { ok: Appli.etat-moteur != 0; texte: Appli.etat-moteur != 0 ? @tr("Moteur audio détecté") : @tr("Moteur audio introuvable"); }
-                Controle { ok: Appli.etat-moteur == 2; texte: Appli.etat-moteur == 2 ? @tr("Moteur audio actif") : @tr("Moteur audio inactif"); }
+                alignment: center;
+                spacing: 8px;
+                padding-left: 14px;
+                if Appli.sortie-audio != "" && Appli.etat-moteur == 2: Controle { ok: true; texte: @tr("Prêt : {} branché, moteur audio actif", Appli.sortie-audio); }
+                if Appli.sortie-audio == "": Controle { ok: false; texte: @tr("Aucune sortie audio détectée"); }
+                if Appli.etat-moteur == 0: Controle { ok: false; texte: @tr("Moteur audio introuvable"); }
+                if Appli.etat-moteur == 1: Controle { ok: false; texte: @tr("Moteur audio inactif"); }
             }
         }
     }
 
     // Les réglages du test.
     Carte {
-        remplissage: 28px;
         TitreSection { contenu: @tr("Réglages du test"); }
         if abx: Reglage {
             intitule: @tr("À vérifier");
@@ -159,9 +137,9 @@ export component NouveauTest inherits VerticalLayout {
             }
             Reglage {
                 intitule: @tr("Durée du test");
-                aide: Test.precis ? @tr("Plus de duels, une courbe plus fiable.") : @tr("Un premier résultat en une vingtaine de minutes.");
+                aide: Test.precis ? @tr("Plus de duels, une courbe plus fiable.") : @tr("Moins de duels, un premier résultat plus vite.");
                 Choix {
-                    options: [@tr("Rapide · 12 duels"), @tr("Précis · 30 duels")];
+                    options: [@tr("Rapide"), @tr("Précis")];
                     choisi: Test.precis ? 1 : 0;
                     choisit(i) => { Test.precis = i == 1; }
                 }

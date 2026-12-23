@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { Titre, TitreSection, Paragraphe, Carte, Bouton, LigneEtat, Separateur } from "../composants.slint";
-import { Diagnostic, EtatControle } from "../etat.slint";
+import { Titre, TitreSection, Paragraphe, Carte, Bouton, GenreBouton, LigneEtat, Separateur } from "../composants.slint";
+import { Appli, Ecran, Diagnostic, EtatControle } from "../etat.slint";
 
 component LigneDossier inherits HorizontalLayout {
     in property <string> titre;
@@ -47,6 +47,7 @@ export component EcranDiagnostic inherits VerticalLayout {
                 actif: !Diagnostic.en-cours;
                 active => { Diagnostic.relancer(); }
             }
+            Bouton { texte: @tr("Refaire le duel d’essai"); genre: GenreBouton.discret; active => { Appli.aller(Ecran.essai); } }
         }
     }
 
