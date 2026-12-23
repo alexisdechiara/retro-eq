@@ -697,6 +697,7 @@ fn cliquer_une_zone_de_la_courbe_ouvre_ses_duels_et_propose_de_la_retester() {
     i_slint_backend_testing::init_no_event_loop();
     let f = FenetrePrincipale::new().expect("la fenêtre se crée");
     f.show().expect("la fenêtre s'affiche");
+    slint::select_bundled_translation("").expect("le français (langue source) se sélectionne");
     let zone = |rang, debut, fin, nom: &str, change| LigneZone {
         rang,
         debut,
