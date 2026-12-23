@@ -174,6 +174,72 @@ msgstr "✓ Done"
 msgid "✓ Écouté"
 msgstr "✓ Heard"
 
+msgid "Changer de morceau…"
+msgstr "Change track…"
+
+msgid "Changer de son"
+msgstr "Change sound"
+
+msgid "Chaque son fait ressortir une zone : les six duels ne règlent que celle-là."
+msgstr "Each sound brings out one zone: the six duels only adjust that one."
+
+msgid "Choisir le passage le plus riche pour moi"
+msgstr "Pick the richest passage for me"
+
+msgid "Choisir un morceau…"
+msgstr "Pick a track…"
+
+msgid "Dernière vérification"
+msgstr "Final check"
+
+msgid "Glisse le passage ou ses bords, de 10 secondes à 2 minutes. Il tournera en boucle pendant tout le test."
+msgstr "Drag the passage or its edges, from 10 seconds to 2 minutes. It will loop for the whole test."
+
+msgid "Le son ne sort pas : la sortie audio ne répond pas. Vérifie ton casque, la lecture reprendra toute seule."
+msgstr "No sound is coming out: the audio output isn’t responding. Check your headphones, playback will resume on its own."
+
+msgid "Le son à écouter"
+msgstr "The sound to listen to"
+
+msgid "Lecture du fichier…"
+msgstr "Reading the file…"
+
+msgid "Les sept étapes"
+msgstr "The seven steps"
+
+msgid "Passage joué : {}"
+msgstr "Passage played: {}"
+
+msgid "Passer cette étape"
+msgstr "Skip this step"
+
+msgid "Ton morceau"
+msgstr "Your track"
+
+msgid "Trois duels par étape, des graves profonds jusqu’à l’air. Tu peux faire une pause quand tu veux, et passer une étape."
+msgstr "Three duels per step, from deep bass up to air. You can pause whenever you like, and skip a step."
+
+msgid "Un morceau que tu connais par cœur révèle mieux les différences. MP3, M4A, FLAC ou WAV, 15 minutes au plus. Le fichier reste sur ton PC."
+msgstr "A track you know by heart reveals differences better. MP3, M4A, FLAC or WAV, 15 minutes at most. The file stays on your PC."
+
+msgid "À chaque tour de boucle"
+msgstr "On each loop"
+
+msgid "À écouter : {}"
+msgstr "Listen for: {}"
+
+msgid "Écouter le passage"
+msgstr "Play the passage"
+
+msgid "Étape {} sur 7"
+msgstr "Step {} of 7"
+
+msgid "Arrêter"
+msgstr "Stop"
+
+msgid "Arrêter {}"
+msgstr "Stop {}"
+
 msgid "Mes profils"
 msgstr "My profiles"
 

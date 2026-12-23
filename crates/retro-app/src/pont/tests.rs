@@ -68,7 +68,9 @@ impl Banc {
             bip: Box::new(BipMuet::default()),
         };
         let fenetre = FenetrePrincipale::new().unwrap();
-        let pont = Pont::nouveau(controleur, systeme, Raccourcis::inertes(), None, None);
+        let lecteur = Lecteur::new(retro_audio::simule::sortie_simulee);
+        let raccourcis = Raccourcis::inertes();
+        let pont = Pont::nouveau(controleur, systeme, lecteur, raccourcis, None, None);
         let (pont, minuteur) = brancher(&fenetre, pont);
         Banc {
             dossier,

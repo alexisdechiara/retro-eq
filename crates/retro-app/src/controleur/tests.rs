@@ -18,6 +18,9 @@ mod debut;
 // un sous-module voit les outils privés de celui-ci (`Banc`, `jouer`…).
 mod mesures_versions_empreinte;
 
+// Les tests qui apportent leur propre son.
+mod sons;
+
 // Le test à l’aveugle (ABX).
 mod verification;
 

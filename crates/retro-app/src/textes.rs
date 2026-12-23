@@ -12,6 +12,8 @@
 //! c'est ajouter une variante à `Langue` : le compilateur montre alors, fonction par
 //! fonction, chaque `match` à compléter. Aucune bibliothèque de traduction.
 
+pub mod sons;
+
 use crate::controleur::{ActionFichier, ErreurControleur};
 use crate::http::ErreurReseau;
 use retro_core::autoeq_base::ErreurBase;
@@ -214,7 +216,7 @@ pub fn source_pc(l: Langue) -> &'static str {
     choisir(l, "Ce qui joue sur le PC", "What plays on the PC")
 }
 
-/// Les cassettes de l'écran « Tester ». Trois modes en v1, les autres sont annoncés.
+/// Les cassettes de l'écran « Tester ». Les modes pas encore prêts sont annoncés.
 pub fn modes(l: Langue) -> Vec<TexteMode> {
     let trouver = choisir(l, "Trouver ma courbe", "Find my curve");
     let affiner = choisir(l, "Affiner", "Fine-tune");
@@ -256,8 +258,8 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
             ),
             choisir(l, "Échantillons préparés", "Prepared samples"),
             "21",
-            "35 min",
-            false,
+            "20 min",
+            true,
         ),
         m(
             "musique",
@@ -270,8 +272,8 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
             ),
             choisir(l, "Ton fichier audio", "Your audio file"),
             "12",
-            "15 min",
-            false,
+            "25 min",
+            true,
         ),
         m(
             "echantillons",
@@ -284,8 +286,8 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
             ),
             choisir(l, "Un échantillon", "One sample"),
             "6",
-            "8 min",
-            false,
+            "6 min",
+            true,
         ),
         m(
             "une-zone",
@@ -390,8 +392,23 @@ pub fn duree_test(nombre_duels: u32, intervalle_s: u32, l: Langue) -> String {
 /// Le nom du mode choisi, tel qu'il apparaît dans le résumé d'un nouveau test.
 pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> String {
     match id {
-        "une-zone" => {
-            let titre = choisir(l, "Une seule zone", "Single zone");
+        "musique" => choisir(
+            l,
+            "Sur une musique · une zone change à chaque duel",
+            "On a song · one zone changes in each duel",
+        )
+        .to_string(),
+        "parcours" => choisir(
+            l,
+            "Parcours complet · 7 étapes de 3 duels",
+            "Full run · 7 stages of 3 duels",
+        )
+        .to_string(),
+        "une-zone" | "echantillons" => {
+            let titre = match id {
+                "une-zone" => choisir(l, "Une seule zone", "Single zone"),
+                _ => choisir(l, "Échantillons ciblés", "Targeted samples"),
+            };
             match zone {
                 Some(z) => format!("{titre} · {} ({})", nom_zone(z, l), plage_zone(z, l)),
                 None => titre.to_string(),
@@ -1357,6 +1374,13 @@ pub fn erreur(erreur: &ErreurControleur, l: Langue) -> String {
             "Pick a version other than the active one to compare.",
         )
         .to_string(),
+        ErreurControleur::MusiqueManquante => choisir(
+            l,
+            "Choisis d’abord un morceau.",
+            "Pick a track first.",
+        )
+        .to_string(),
+        ErreurControleur::SonIllisible { nom, trop_long } => sons::illisible(nom, *trop_long, l),
         ErreurControleur::FormatInconnu => choisir(
             l,
             "Format de fichier non reconnu.",

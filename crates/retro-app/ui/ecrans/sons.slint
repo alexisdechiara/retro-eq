@@ -1,0 +1,318 @@
+import { Theme } from "../theme.slint";
+import { Sons } from "../etat.slint";
+import { TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, Signe, Choix } from "../composants.slint";
+
+// La forme d'onde d'un morceau et le passage joué en boucle. `reglable` : on glisse le
+// passage, ou un de ses bords ; au clavier, les flèches (avec Maj : la fin seulement).
+export component FormeOnde inherits Rectangle {
+    in property <bool> reglable: false;
+    property <length> x-debut: Sons.boucle-debut * root.width;
+    property <length> x-fin: Sons.boucle-fin * root.width;
+    height: 96px;
+    horizontal-stretch: 1;
+    accessible-role: slider;
+    accessible-label: @tr("Passage joué : {}", Sons.boucle);
+    for hauteur[i] in Sons.barres: Rectangle {
+        property <length> pas: root.width / max(1, Sons.barres.length);
+        property <float> place: (i + 0.5) / max(1, Sons.barres.length);
+        x: i * pas;
+        width: max(1px, pas - 3px);
+        height: max(3px, hauteur * (root.height - 12px));
+        y: (root.height - self.height) / 2;
+        border-radius: 1.5px;
+        background: place >= Sons.boucle-debut && place <= Sons.boucle-fin ? Theme.ambre : Theme.trait;
+    }
+    // Le passage.
+    Rectangle {
+        x: x-debut;
+        width: x-fin - x-debut;
+        background: Theme.ambre.with-alpha(0.16);
+        border-width: 1.5px;
+        border-color: Theme.ambre;
+        if reglable: Rectangle { x: 0px; width: 7px; background: Theme.ambre; }
+        if reglable: Rectangle { x: parent.width - 7px; width: 7px; background: Theme.ambre; }
+    }
+    // La tête de lecture.
+    if Sons.position >= Sons.boucle-debut && Sons.position <= Sons.boucle-fin: Rectangle {
+        x: Sons.position * root.width - 1px;
+        width: 2px;
+        background: Theme.texte;
+    }
+    if reglable: zone := TouchArea {
+        property <int> poignee: 0;
+        property <float> depart: 0;
+        property <float> debut: 0;
+        property <float> fin: 0;
+        mouse-cursor: self.pressed ? (poignee == 0 ? MouseCursor.grabbing : MouseCursor.ew-resize)
+            : abs((self.mouse-x - x-debut) / 1px) < 12 || abs((self.mouse-x - x-fin) / 1px) < 12 ? MouseCursor.ew-resize : MouseCursor.grab;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                portee.focus();
+                self.depart = self.mouse-x / root.width;
+                self.debut = Sons.boucle-debut;
+                self.fin = Sons.boucle-fin;
+                self.poignee = abs((self.mouse-x - x-debut) / 1px) < 12 ? 1 : abs((self.mouse-x - x-fin) / 1px) < 12 ? 2 : 0;
+                // Un clic hors du passage l'y amène, centré.
+                if (self.poignee == 0 && (self.depart < self.debut || self.depart > self.fin)) {
+                    self.debut = max(0, self.depart - (Sons.boucle-fin - Sons.boucle-debut) / 2);
+                    self.fin = self.debut + Sons.boucle-fin - Sons.boucle-debut;
+                    Sons.regler-boucle(self.debut, self.fin, 0);
+                }
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                if (self.poignee == 1) { Sons.regler-boucle(max(0, self.debut + self.mouse-x / root.width - self.depart), self.fin, 1); }
+                if (self.poignee == 2) { Sons.regler-boucle(self.debut, self.fin + self.mouse-x / root.width - self.depart, 2); }
+                if (self.poignee == 0) {
+                    Sons.regler-boucle(max(0, self.debut + self.mouse-x / root.width - self.depart),
+                        max(0, self.debut + self.mouse-x / root.width - self.depart) + self.fin - self.debut, 0);
+                }
+            }
+        }
+    }
+    portee := FocusScope {
+        property <bool> au-clavier;
+        focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+        focus-on-click: false;
+        enabled: reglable;
+        function bouger(pas: float, fin-seule: bool) {
+            if (fin-seule) { Sons.regler-boucle(Sons.boucle-debut, Sons.boucle-fin + pas, 2); }
+            else { Sons.regler-boucle(max(0, Sons.boucle-debut + pas), max(0, Sons.boucle-debut + pas) + Sons.boucle-fin - Sons.boucle-debut, 0); }
+        }
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { bouger(-0.01, e.modifiers.shift); return accept; }
+            if (e.text == Key.RightArrow) { bouger(0.01, e.modifiers.shift); return accept; }
+            return reject;
+        }
+    }
+    if (portee.has-focus && portee.au-clavier): Rectangle {
+        x: -5px;
+        y: -5px;
+        width: parent.width + 10px;
+        height: parent.height + 10px;
+        border-radius: 8px;
+        border-width: 3px;
+        border-color: Theme.ambre;
+    }
+}
+
+component AlerteMuet inherits Paragraphe {
+    text: @tr("Le son ne sort pas : la sortie audio ne répond pas. Vérifie ton casque, la lecture reprendra toute seule.");
+    color: Theme.erreur;
+}
+
+// « Sur une musique » : choisir le morceau, le passage et la bascule.
+export component CarteMusique inherits Carte {
+    remplissage: 28px;
+    HorizontalLayout {
+        spacing: 18px;
+        TitreSection { contenu: Sons.fichier != "" ? Sons.fichier : @tr("Ton morceau"); overflow: elide; horizontal-stretch: 1; }
+        if Sons.fichier != "": VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Pastille { texte: Sons.boucle; couleur: Theme.ambre; encre: Theme.sur-ambre; taille: 15px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Bouton {
+                texte: Sons.chargement ? @tr("Lecture du fichier…") : Sons.fichier == "" ? @tr("Choisir un morceau…") : @tr("Changer de morceau…");
+                actif: !Sons.chargement;
+                active => { Sons.choisir-fichier(); }
+            }
+        }
+    }
+    if Sons.fichier == "": Paragraphe {
+        text: @tr("Un morceau que tu connais par cœur révèle mieux les différences. MP3, M4A, FLAC ou WAV, 15 minutes au plus. Le fichier reste sur ton PC.");
+    }
+    if Sons.fichier != "": VerticalLayout {
+        spacing: 18px;
+        padding-top: 6px;
+        FormeOnde { reglable: true; }
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            Bouton { texte: Sons.ecoute-musique ? @tr("Arrêter") : @tr("Écouter le passage"); prefixe: Sons.ecoute-musique ? "⏸" : "▶"; active => { Sons.ecouter-musique(); } }
+            Chiffres { text: Sons.position-texte + " / " + Sons.duree; font-size: 18px; vertical-alignment: center; horizontal-stretch: 0; }
+            Bouton { texte: @tr("Choisir le passage le plus riche pour moi"); genre: GenreBouton.lien; active => { Sons.passage-riche(); } }
+        }
+        Paragraphe { text: @tr("Glisse le passage ou ses bords, de 10 secondes à 2 minutes. Il tournera en boucle pendant tout le test."); }
+        if Sons.muet: AlerteMuet { }
+        Separateur { }
+        VerticalLayout {
+            spacing: 8px;
+            Etiquette { contenu: @tr("Bascule entre A et B"); }
+            Choix {
+                options: [@tr("10 s"), @tr("20 s"), @tr("À chaque tour de boucle")];
+                choisi: Sons.bascule;
+                choisit(i) => { Sons.regler-bascule(i); }
+            }
+        }
+    }
+}
+
+// Le petit rond ▶ / ⏸ d'un échantillon.
+component BoutonEcoute inherits Rectangle {
+    in property <bool> joue;
+    in property <string> nom;
+    callback active();
+    width: 46px;
+    height: 46px;
+    border-radius: 23px;
+    background: joue ? Theme.ambre : zone.has-hover ? Theme.selection : Theme.creux;
+    accessible-role: button;
+    accessible-label: joue ? @tr("Arrêter {}", nom) : @tr("Écouter {}", nom);
+    accessible-action-default => { root.active(); }
+    Signe { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; code: joue ? "⏸" : "▶"; taille: 14px; couleur: joue ? Theme.sur-ambre : Theme.texte; }
+    zone := TouchArea { mouse-cursor: pointer; clicked => { portee.focus(); root.active(); } }
+    portee := FocusScope {
+        property <bool> au-clavier;
+        focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.active(); return accept; }
+            return reject;
+        }
+    }
+    if (portee.has-focus && portee.au-clavier): Rectangle { border-width: 3px; border-color: Theme.ambre; border-radius: 23px; }
+}
+
+// Un échantillon : l'écouter, et le choisir s'il y a un choix à faire.
+component CaseEchantillon inherits Rectangle {
+    in property <int> rang;
+    in property <bool> choisi: false;
+    in property <bool> a-choisir: true;
+    property <bool> joue: Sons.ecoute == rang;
+    property <string> nom: Sons.echantillons[rang].nom;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-height: 52px;
+    border-radius: 26px;
+    background: choisi ? Theme.selection : zone.has-hover && a-choisir ? Theme.doux : transparent;
+    border-width: 1.5px;
+    border-color: choisi ? Theme.ambre : a-choisir ? Theme.trait : transparent;
+    accessible-role: button;
+    accessible-label: root.nom;
+    accessible-checked: choisi;
+    accessible-action-default => { if (a-choisir) { Sons.choisir(rang); } }
+    zone := TouchArea {
+        enabled: a-choisir;
+        mouse-cursor: a-choisir ? pointer : default;
+        clicked => { portee.focus(); Sons.choisir(rang); }
+    }
+    portee := FocusScope {
+        property <bool> au-clavier;
+        focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+        focus-on-click: false;
+        enabled: a-choisir;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { Sons.choisir(rang); return accept; }
+            return reject;
+        }
+    }
+    if (portee.has-focus && portee.au-clavier): Rectangle { border-width: 3px; border-color: Theme.ambre; border-radius: 26px; }
+    HorizontalLayout {
+        padding-left: 3px;
+        padding-right: 18px;
+        spacing: 12px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            BoutonEcoute { joue: root.joue; nom: root.nom; active => { Sons.ecouter(rang); } }
+        }
+        Text { text: (choisi ? "✓ " : "") + root.nom; font-family: Theme.courant; font-weight: choisi ? 700 : 500; font-size: 17px; color: Theme.texte; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+component NomZone inherits VerticalLayout {
+    in property <int> rang;                      // d'un échantillon de cette zone
+    alignment: center;
+    width: 150px;
+    Text { text: Sons.echantillons[rang].zone; font-family: Theme.courant; font-weight: 700; font-size: 17px; color: Theme.texte; }
+    Text { text: Sons.echantillons[rang].plage; font-family: Theme.chiffres; font-size: 14px; color: Theme.discret; }
+}
+
+// « Échantillons ciblés » : un des 14 sons, deux par zone.
+export component CarteEchantillons inherits Carte {
+    remplissage: 28px;
+    TitreSection { contenu: @tr("Le son à écouter"); }
+    Paragraphe { text: @tr("Chaque son fait ressortir une zone : les six duels ne règlent que celle-là."); }
+    for zone in 7: HorizontalLayout {
+        spacing: 14px;
+        NomZone { rang: zone * 2; }
+        CaseEchantillon { rang: zone * 2; choisi: Sons.choisi == zone * 2; }
+        CaseEchantillon { rang: zone * 2 + 1; choisi: Sons.choisi == zone * 2 + 1; }
+    }
+    if Sons.muet: AlerteMuet { }
+    Separateur { }
+    Etiquette { contenu: @tr("À écouter"); }
+    Text { text: Sons.echantillons[Sons.choisi].a-ecouter; font-family: Theme.courant; font-size: 18px; color: Theme.texte; wrap: word-wrap; }
+}
+
+// « Parcours complet » : les sept étapes et leur son.
+export component CarteParcours inherits Carte {
+    remplissage: 28px;
+    TitreSection { contenu: @tr("Les sept étapes"); }
+    Paragraphe { text: @tr("Trois duels par étape, des graves profonds jusqu’à l’air. Tu peux faire une pause quand tu veux, et passer une étape."); }
+    for rang[zone] in Sons.parcours: HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            width: 30px;
+            Text { text: zone + 1; font-family: Theme.titres; font-weight: 700; font-size: 28px; color: Theme.ambre; }
+        }
+        NomZone { rang: rang; }
+        CaseEchantillon { rang: rang; a-choisir: false; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Bouton { texte: @tr("Changer de son"); genre: GenreBouton.lien; active => { Sons.changer-etape(zone); } }
+        }
+    }
+    if Sons.muet: AlerteMuet { }
+}
+
+// Pendant un parcours : où on en est, zone par zone.
+export component BandeEtapes inherits Rectangle {
+    height: 58px;
+    border-radius: 18px;
+    clip: true;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.trait;
+    accessible-role: text;
+    accessible-label: Sons.etape > 0 ? @tr("Étape {} sur 7", Sons.etape) : @tr("Dernière vérification");
+    HorizontalLayout {
+        for rang[zone] in Sons.parcours: Rectangle {
+            property <bool> courante: Sons.etape == zone + 1;
+            property <bool> faite: Sons.etape == 0 || zone + 1 < Sons.etape;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            background: courante ? Theme.ambre : faite ? Theme.selection : transparent;
+            if zone > 0: Rectangle { x: 0px; width: 1px; background: Theme.trait; }
+            VerticalLayout {
+                alignment: center;
+                padding-left: 14px;
+                Text { text: (faite ? "✓ " : courante ? "▶ " : "") + Sons.echantillons[rang].zone; font-family: Theme.courant; font-weight: 700; font-size: 15px; color: courante ? Theme.sur-ambre : faite ? Theme.texte : Theme.discret; overflow: elide; }
+                Text { text: Sons.echantillons[rang].plage; font-family: Theme.chiffres; font-size: 13px; color: courante ? Theme.sur-ambre : Theme.discret; overflow: elide; }
+            }
+        }
+    }
+}
+
+// Pendant un duel : le son que Retro EQ joue, et ce qu'il faut y écouter.
+export component CarteSonDuel inherits Carte {
+    in property <bool> en-cours;
+    remplissage: 20px;
+    HorizontalLayout {
+        spacing: 16px;
+        Text { text: "♫  " + Sons.duel-nom; font-family: Theme.courant; font-weight: 700; font-size: 19px; color: Theme.texte; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        if Sons.duel-fichier: Chiffres { text: Sons.position-texte + " / " + Sons.duree; font-size: 16px; vertical-alignment: center; horizontal-stretch: 0; }
+        if !Sons.duel-fichier && en-cours: Bouton { texte: @tr("Changer de son"); genre: GenreBouton.lien; active => { Sons.changer-son(); } }
+    }
+    if Sons.duel-fichier && Sons.barres.length > 0: FormeOnde { height: 56px; }
+    if Sons.duel-a-ecouter != "": Text { text: @tr("À écouter : {}", Sons.duel-a-ecouter); font-family: Theme.courant; font-size: 17px; color: Theme.texte; wrap: word-wrap; }
+    if Sons.muet: AlerteMuet { }
+}

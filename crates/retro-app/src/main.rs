@@ -19,7 +19,8 @@
 //! `RETRO_EQ_DONNEES` (dossier de données),
 //! `RETRO_EQ_CONFIG_APO` (dossier `config` d'Equalizer APO, au lieu de le chercher),
 //! `RETRO_EQ_SCENARIO` (suite d'actions d'essai, voir `Pont::jouer_scenario`) et, hors
-//! Windows, `RETRO_EQ_IMPORT` (fichier que « Importer » lit, faute de boîte de dialogue).
+//! Windows, `RETRO_EQ_IMPORT` et `RETRO_EQ_MUSIQUE` (fichiers que « Importer » et « Choisir un
+//! morceau » lisent, faute de boîte de dialogue).
 
 // Pas de console noire derrière la fenêtre sous Windows (sauf en version de mise au point).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
@@ -41,6 +42,7 @@ mod demo;
 mod fenetre;
 mod http;
 mod instance;
+mod lecture;
 mod mini;
 mod niveaux;
 mod pont;
@@ -218,6 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let pont = pont::Pont::nouveau(
             controleur,
             pont::Systeme::reel(),
+            retro_audio::systeme::lecteur(),
             raccourcis,
             mini,
             dossier_moteur,

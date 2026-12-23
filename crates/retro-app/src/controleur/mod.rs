@@ -14,6 +14,7 @@ mod dates;
 mod debut;
 mod essai;
 mod mises_a_jour;
+mod sons;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -25,6 +26,7 @@ pub use autoeq::EtatBaseAutoEq;
 // Seul l'essai réel (`http.rs`) nomme ce type : le pont, lui, le fait voyager sans le nommer.
 #[cfg(test)]
 pub use mises_a_jour::DemandeVerification;
+pub use sons::{BasculeMusique, CleSon, Poignee, SonVoulu};
 pub use verification::Proposition;
 pub use vues::*;
 
@@ -38,7 +40,7 @@ use retro_core::{
     ErreurDepot, ErreurProfil, ErreurReprise, EtatAbx, EtatMoteurSauve, EtatTest, Evenement,
     EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel, HistoriquePlan, Journal,
     Langue, Mode, Navigation, Origine, ParametresTest, Profil, RaisonPause, ReglagesAppli,
-    ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, Stimulus, Version, Zone,
+    ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon, Stimulus, Version, Zone,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -88,6 +90,10 @@ pub enum ErreurControleur {
     RienAVerifier,
     #[error("Choisis une autre version que la version active à comparer.")]
     VersionAComparerInvalide,
+    #[error("Choisis d’abord un morceau.")]
+    MusiqueManquante,
+    #[error("Fichier audio illisible : {nom}")]
+    SonIllisible { nom: String, trop_long: bool },
     #[error("Format de fichier non reconnu.")]
     FormatInconnu,
     #[error("Pas de résultat de test pour l’instant.")]
@@ -216,6 +222,8 @@ struct TestEnCours {
     /// L'autre version du même profil, quand le test « profil contre profil » compare deux
     /// versions d'un profil (ticket 27).
     autre_version: Option<u32>,
+    /// Le son que l'appli joue elle-même ; `None` : ce qui joue sur le PC (voir `sons.rs`).
+    son: Option<SourceSon>,
     /// Ce que la dernière réponse a donné (« A noté »), et quand : affiché un court
     /// instant à la place du compte à rebours (ticket 34).
     retour: Option<(String, u64)>,
@@ -294,6 +302,8 @@ pub struct Controleur {
     /// Le test à l'aveugle en cours, et le bilan du dernier (voir `verification.rs`).
     verification: Option<verification::VerificationEnCours>,
     bilan_verification: Option<verification::DernierBilan>,
+    /// Le morceau et les échantillons choisis (voir `sons.rs`).
+    sons: sons::Etat,
 }
 
 impl Controleur {
@@ -392,6 +402,7 @@ impl Controleur {
             bilan_essai: None,
             verification: None,
             bilan_verification: None,
+            sons: sons::Etat::default(),
         };
         c.charger_mises_a_jour();
         c.retrouver_profil_actif(maintenant_ms)?;
@@ -510,10 +521,16 @@ impl Controleur {
             None => self.retrouver_autre_version(mode, profil_id, *version_reference),
             Some(_) => None,
         };
+        // Le son a pu changer en cours de test : c'est le dernier noté qui compte.
+        let son = lecture.entrees.iter().rev().find_map(|e| match e {
+            Entree::SonChoisi { source, .. } => Some(source.clone()),
+            _ => None,
+        });
         self.test = Some(TestEnCours {
             deroulement,
             journal: Some(self.depot.ouvrir_journal(test_id)?),
             essai: false,
+            son,
             retour: None,
             test_id: test_id.to_string(),
             profil_id: profil_id.clone(),
@@ -522,6 +539,7 @@ impl Controleur {
             autre,
             autre_version,
         });
+        self.demander_son_du_test();
         self.donner_premier_plan_au_test();
         Ok(effets)
     }
@@ -567,6 +585,11 @@ impl Controleur {
     /// seconde, et seulement quand elle change).
     fn donner_premier_plan_au_test(&mut self) {
         if let (Some(appli), Some(test)) = (self.premier_plan.clone(), self.test.as_mut()) {
+            // Quand Retro EQ joue le son, l'appli au premier plan n'a rien à voir avec ce
+            // qu'on juge : la noter fausserait l'Empreinte.
+            if test.son.is_some() {
+                return;
+            }
             // Aucun effet attendu : le déroulement note l'appli, rien d'autre.
             let _ = test.deroulement.traiter(Evenement::PremierPlan(appli), 0);
         }
@@ -1433,6 +1456,9 @@ impl Controleur {
 
     /// Mémorise les choix de l'écran « Nouveau test » (ils servent aussi à Ctrl+Alt+Entrée).
     pub fn choisir_test(&mut self, choix: ChoixTest) {
+        if choix.mode != self.choix.mode {
+            self.arreter_ecoute();
+        }
         self.choix = choix;
     }
 
@@ -1452,6 +1478,20 @@ impl Controleur {
                     .unwrap_or(Zone::Graves);
                 Ok((Mode::UneSeuleZone { zone, duels }, None))
             }
+            "musique" => Ok((
+                Mode::DuelsEnJeu {
+                    precis: self.choix.precis,
+                },
+                None,
+            )),
+            "echantillons" => Ok((
+                Mode::UneSeuleZone {
+                    zone: self.echantillon_choisi().zone(),
+                    duels: 6,
+                },
+                None,
+            )),
+            "parcours" => Ok((Mode::Parcours, None)),
             "profil-contre-profil" => {
                 let autre = self
                     .profils
@@ -1513,7 +1553,7 @@ impl Controleur {
             // « Commencer » sur un test prêt ou repris : on le lance, on n'en crée pas un second.
             match self.etat_test() {
                 Some(EtatTest::Pret) => self.envoyer(Evenement::Demarrer, t),
-                Some(EtatTest::EnPause { .. }) => self.envoyer(Evenement::Reprendre, t),
+                Some(EtatTest::EnPause { .. }) => self.reprendre(t),
                 _ => {}
             }
             return true;
@@ -1540,6 +1580,11 @@ impl Controleur {
                     (mode, autre, None)
                 }
             };
+            // Une comparaison de versions se fait toujours sur ce qui joue sur le PC.
+            let (son, intervalle_s) = match version_a_comparer {
+                Some(_) => (None, c.choix.intervalle_s),
+                None => (c.source_choisie()?, c.intervalle_choisi_s()),
+            };
             let profil = c.profil_actif()?;
             let (profil_id, reference) = (profil.id().to_string(), profil.version_active().clone());
             c.retenir_reduction_bruit(&profil_id)?;
@@ -1555,10 +1600,7 @@ impl Controleur {
                 reference: reference.clone(),
                 mode: mode.clone(),
                 plan: duels,
-                reglages: ReglagesTest::nouveau(
-                    c.choix.intervalle_s.saturating_mul(1000),
-                    c.reglages.bip,
-                ),
+                reglages: ReglagesTest::nouveau(intervalle_s.saturating_mul(1000), c.reglages.bip),
                 variantes: ReglagesVariantes::default(),
                 spectre: c.spectre.clone(),
                 verification,
@@ -1570,6 +1612,7 @@ impl Controleur {
                 deroulement,
                 journal: Some(journal),
                 essai: false,
+                son,
                 retour: None,
                 test_id,
                 profil_id,
@@ -1578,6 +1621,8 @@ impl Controleur {
                 autre,
                 autre_version,
             });
+            c.arreter_ecoute();
+            c.fixer_spectres_du_test();
             Ok(None)
         });
         if self.verification_en_cours() {
@@ -1587,6 +1632,7 @@ impl Controleur {
         self.donner_premier_plan_au_test();
         if self.etat_test() == Some(EtatTest::Pret) {
             self.envoyer(Evenement::Demarrer, t);
+            self.journaliser_son(t);
         }
         self.test_en_cours()
     }
@@ -1835,7 +1881,9 @@ impl Controleur {
         if self.verification_en_cours() {
             return self.envoyer_verification(EvenementAbx::Reprendre, t);
         }
-        self.envoyer(Evenement::Reprendre, t);
+        if self.son_du_test_pret() {
+            self.envoyer(Evenement::Reprendre, t);
+        }
     }
 
     pub fn passer_duel(&mut self, t: u64) {
@@ -1919,6 +1967,9 @@ impl Controleur {
     /// ou pas : la dernière connue est donnée à chaque nouveau test (ticket 28).
     pub fn signaler_premier_plan(&mut self, appli: Option<String>, t: u64) {
         self.premier_plan = appli.clone().filter(|a| !a.is_empty());
+        if self.test.as_ref().is_some_and(|t| t.son.is_some()) {
+            return;
+        }
         self.envoyer(Evenement::PremierPlan(appli.unwrap_or_default()), t);
     }
 
@@ -2099,20 +2150,31 @@ impl Controleur {
         let zone = Zone::TOUTES.get(self.choix.zone).copied();
         let abx = self.choix.mode == "abx";
         let duels = match self.choix.mode.as_str() {
-            "duels-en-jeu" if self.choix.precis => 30,
-            "duels-en-jeu" => 12,
+            "duels-en-jeu" | "musique" if self.choix.precis => 30,
+            "duels-en-jeu" | "musique" => 12,
+            "parcours" => 21,
+            "echantillons" => 6,
             _ if self.choix.precis => 12,
             _ => 6,
         };
-        let intervalle_s =
-            retro_core::reglages::borner_intervalle(self.choix.intervalle_s.saturating_mul(1000))
-                / 1000;
+        let intervalle_s = self.intervalle_choisi_s();
+        let zone = match self.choix.mode.as_str() {
+            "echantillons" => Some(self.echantillon_choisi().zone()),
+            _ => zone,
+        };
         VueNouveauTest {
             reference: self
                 .profil_actif()
                 .map(|p| textes::profil_et_version(p.nom(), p.numero_actif(), l))
                 .unwrap_or_default(),
-            source: textes::source_pc(l).to_string(),
+            source: match self.choix.mode.as_str() {
+                "musique" => self
+                    .musique_choisie()
+                    .unwrap_or_else(|| textes::sons::aucun_morceau(l).to_string()),
+                "echantillons" => textes::sons::nom(self.echantillon_choisi(), l).to_string(),
+                "parcours" => textes::sons::source_parcours(l).to_string(),
+                _ => textes::source_pc(l).to_string(),
+            },
             mode: textes::nom_mode(&self.choix.mode, zone, &self.choix.autre_profil, l),
             duree: if abx {
                 textes::duree_verification(self.essais_choisis(), l)
@@ -2206,6 +2268,9 @@ impl Controleur {
                 ""
             } else {
                 match test.mode {
+                    _ if matches!(test.son, Some(SourceSon::Fichier { .. })) => "musique",
+                    _ if matches!(test.son, Some(SourceSon::Echantillon(_))) => "echantillons",
+                    Mode::Parcours => "parcours",
                     Mode::DuelsEnJeu { .. } => "duels-en-jeu",
                     Mode::UneSeuleZone { .. } => "une-zone",
                     Mode::ProfilContreProfil { .. } => "profil-contre-profil",
