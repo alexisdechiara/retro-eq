@@ -78,6 +78,8 @@ mod systeme {
                 .with_tooltip("Retro EQ")
                 .with_icon(Icon::from_rgba(pixels(), COTE, COTE).ok()?)
                 .with_menu(Box::new(menu))
+                // Le clic gauche ouvre la fenêtre ; sans cela, le menu clignotait avant.
+                .with_menu_on_left_click(false)
                 .build()
                 .ok()?;
             Some(Barre {
