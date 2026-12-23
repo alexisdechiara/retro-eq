@@ -148,3 +148,7 @@ Ce commentaire complète les séries ci-dessus. Il couvre deux points qu'elles l
 - L'arrêt ou le redémarrage de Windows pendant un duel.
 - Le blocage de l'interface si WASAPI ne répond pas (rien ne l'a provoqué).
 - Le même gel avec d'autres fenêtres modales (boîte « Ouvrir » hors test, par exemple pendant le Visualiseur).
+
+### 2026-12-23 : gel pendant le menu de l'icône, correction écrite, pas encore revue à l'écran
+
+Un minuteur de Windows (`Relais`, dans `fenetre/systeme.rs`) réveille ceux de Slint toutes les 50 ms, même quand un menu, un glisser de fenêtre ou une boîte de dialogue fait tourner sa propre boucle de messages. Un test Windows le vérifie avec une boucle de messages qui n'est pas celle de Slint. À rejouer sur le PC avec le vrai menu : le passage doit durer 10 s, menu ouvert ou non.

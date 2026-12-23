@@ -116,3 +116,13 @@ Styles relevés : fenêtre agrandie `0x17CA0000` (`WS_MAXIMIZE` oui, `WS_THICKFR
 - Win + flèches (aucune touche envoyable).
 - Le glisser de la fenêtre contre un bord gauche ou droit, et l'étirement vers l'extérieur (refusés par l'outil).
 - La mini-fenêtre au-dessus d'un vrai jeu, et sa lisibilité à 125 %.
+
+### 2026-12-23 : défauts 1, 2, 3 et 5, correction écrite, pas encore revue à l'écran
+
+- **Défauts 1 et 2** (boutons sans effet, menu Snap) : `fenetre/systeme.rs` répond lui-même à `WM_NCHITTEST` que toute la surface est à l'appli. Un test Windows recrée une fenêtre avec les styles relevés ci-dessus et cherche les boutons « réduire » et « agrandir » de Windows sous la barre de titre, avant et après la correction.
+- **Défaut 3** (déborde sur la barre des tâches) : la taille agrandie est demandée égale à la zone de travail (`WM_GETMINMAXINFO`), avec un test Windows.
+- **Défaut 4** (agrandie par un glisser) : le signe ▢ / ❐ suit maintenant l'état réel de la fenêtre.
+- **Défaut 5** (× laisse la fenêtre réduite) : la cause n'est pas prouvée. Si c'était un clic pris par Windows, il est corrigé avec le défaut 1 ; à rejouer sur le PC.
+- La mini-fenêtre reçoit la même correction : elle avait les mêmes boutons invisibles.
+
+**À rejouer sur le PC** : la recette de la barre de titre ci-dessus, puis × trois fois de suite après un agrandissement et une réduction ; un second écran si possible.

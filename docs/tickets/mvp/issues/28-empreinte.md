@@ -73,3 +73,7 @@ Duel 2. Le Bloc-notes était au premier plan pendant la question. La réponse «
 - Une vraie appli de jeu, de vidéo ou Discord.
 - L'Empreinte remplie après un test terminé.
 - Une réponse par touche depuis le Bloc-notes (aucune touche envoyable).
+
+### 2026-12-23 : défaut du premier passage corrigé
+
+L'appli au premier plan est relevée avant tout ce qui peut lancer un passage (action dans la fenêtre, raccourci, bascule), et plus seulement une fois par seconde. Deux tests du pont (`pont/tests.rs`) rejouent les deux cas du journal ci-dessus ; ils échouaient avant la correction. Le cas « explorer » n'est pas traité : il attend le choix d'Alexis sur le regroupement par activité.
