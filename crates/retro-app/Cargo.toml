@@ -51,6 +51,8 @@ i-slint-backend-testing = "=1.19.1"
 
 [build-dependencies]
 slint-build = "1.19"
+# Icône et informations de version dans l'exécutable Windows (MIT).
+winresource = { version = "0.1", default-features = false }
 
 [lints]
 workspace = true
