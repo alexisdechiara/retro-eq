@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Appli, Ecran, Resultat, Test, LigneZone } from "../etat.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Confiance, TraceCourbe, Anneau, Separateur, Format } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Confiance, TraceCourbe, Anneau, Depliant, Format } from "../composants.slint";
 
 // Une zone testée, en colonne sur la courbe : ce qui change en haut, la confiance en bas.
 component ColonneZone inherits Rectangle {
@@ -104,7 +104,7 @@ export component EcranResultat inherits VerticalLayout {
             horizontal-stretch: 0;
             if !Resultat.active: HorizontalLayout {
                 spacing: 14px;
-                Bouton { texte: @tr("Garder l’ancien"); genre: Resultat.recommandee ? GenreBouton.lien : GenreBouton.principal; active => { Resultat.garder-ancien(); } }
+                Bouton { texte: @tr("Garder l’ancien"); genre: Resultat.recommandee ? GenreBouton.discret : GenreBouton.principal; active => { Resultat.garder-ancien(); } }
                 Bouton {
                     texte: Resultat.recommandee ? @tr("Activer ce profil") : @tr("Activer quand même");
                     prefixe: "✓";
@@ -142,7 +142,7 @@ export component EcranResultat inherits VerticalLayout {
         if Resultat.zones.length == 0: HorizontalLayout {
             spacing: 14px;
             alignment: start;
-            Text { text: Resultat.titre.to-uppercase(); font-family: Theme.titres; font-weight: 700; font-size: 26px; color: Theme.texte; vertical-alignment: center; }
+            Text { text: Resultat.titre; font-family: Theme.courant; font-weight: 700; font-size: 19px; color: Theme.texte; vertical-alignment: center; }
             VerticalLayout { alignment: center; Confiance { niveau: Resultat.confiance; } }
         }
         ecran := Rectangle {
@@ -194,7 +194,7 @@ export component EcranResultat inherits VerticalLayout {
                 HorizontalLayout {
                     spacing: 14px;
                     alignment: start;
-                    Text { text: zone.nom.to-uppercase(); font-family: Theme.titres; font-weight: 700; font-size: 26px; color: Theme.texte; vertical-alignment: center; }
+                    Text { text: zone.nom; font-family: Theme.courant; font-weight: 700; font-size: 19px; color: Theme.texte; vertical-alignment: center; }
                     Chiffres { text: zone.change ? Format.db(zone.gain-db) : @tr("inchangé"); font-size: 18px; color: zone.change ? Theme.a : Theme.discret; vertical-alignment: center; }
                     VerticalLayout { alignment: center; Confiance { niveau: zone.confiance; } }
                     Chiffres { text: zone.plage; font-size: 14px; color: Theme.discret; vertical-alignment: center; }
@@ -225,10 +225,6 @@ export component EcranResultat inherits VerticalLayout {
             alignment: start;
             Carte {
                 TitreSection { contenu: @tr("Peut-on s’y fier ?"); }
-                Paragraphe {
-                    font-size: 14px;
-                    text: @tr("Chaque niveau décrit une comparaison prise seule. Indice : elle peut être due au hasard. Probable : elle avait au plus 1 chance sur 4 de tomber ainsi par hasard. Sûr : moins de 6 %. Un test fait plusieurs comparaisons : ces niveaux ne garantissent pas qu’un changement est réel.");
-                }
                 if Resultat.controles != "": Paragraphe { text: Resultat.controles; font-size: 15px; }
                 if Resultat.verification != "": Paragraphe { text: Resultat.verification; font-size: 15px; }
                 // Écart de volume mesuré sur ce qui jouait (ticket 26) : le bilan, puis les duels
@@ -256,6 +252,13 @@ export component EcranResultat inherits VerticalLayout {
                         Paragraphe { text: @tr("{n} duel · {}" | "{n} duels · {}" % a.duels, a.preference); font-size: 14px; vertical-alignment: center; horizontal-alignment: left; }
                     }
                 }
+                // Ce que ce test-ci a mesuré reste visible. La définition des niveaux, la même
+                // à chaque test, est repliée en bas de la carte.
+                niveaux := Depliant { texte: @tr("Que veulent dire Indice, Probable et Sûr ?"); }
+                if niveaux.ouvert: Paragraphe {
+                    font-size: 14px;
+                    text: @tr("Chaque niveau décrit une comparaison prise seule. Indice : elle peut être due au hasard. Probable : elle avait au plus 1 chance sur 4 de tomber ainsi par hasard. Sûr : moins de 6 %. Un test fait plusieurs comparaisons : ces niveaux ne garantissent pas qu’un changement est réel.");
+                }
             }
         }
         VerticalLayout {
@@ -276,9 +279,8 @@ export component EcranResultat inherits VerticalLayout {
                     alignment: start;
                     Bouton { texte: @tr("Nouveau test"); active => { Resultat.nouveau-test(); } }
                 }
-                Separateur { }
-                Etiquette { contenu: @tr("Exporter pour un autre logiciel"); wrap: word-wrap; }
-                GridLayout {
+                export := Depliant { texte: @tr("Exporter"); }
+                if export.ouvert: GridLayout {
                     spacing: 10px;
                     Row {
                         Bouton { texte: "Peace"; active => { Resultat.exporter("peace"); } }
