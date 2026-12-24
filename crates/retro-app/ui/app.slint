@@ -6,8 +6,8 @@ import "polices/Anton-Regular.ttf";
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon } from "etat.slint";
-import { Logo, Platine, Touche, Bouton, GenreBouton, Segments, Format, Signe } from "composants.slint";
+import { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon, Pave } from "etat.slint";
+import { Logo, Touche, Bouton, GenreBouton, Segments, Format, Signe } from "composants.slint";
 import { Demarrage } from "ecrans/demarrage.slint";
 import { Accueil } from "ecrans/accueil.slint";
 import { Tester } from "ecrans/tester.slint";
@@ -22,8 +22,9 @@ import { EcranDiagnostic } from "ecrans/diagnostic.slint";
 import { APropos } from "ecrans/a_propos.slint";
 import { EcranEssai } from "ecrans/essai.slint";
 import { EcranVerification } from "ecrans/verification.slint";
+import { EcranPave } from "ecrans/pave.slint";
 
-export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon }
+export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon, Pave }
 
 // Un onglet de la barre de titre ou une entrée du rail.
 component Onglet {
@@ -157,7 +158,7 @@ component Navigation {
     ];
     function courant(e: Ecran) -> bool {
         return Appli.ecran == e
-            || (e == Ecran.tester && (Appli.ecran == Ecran.nouveau-test || Appli.ecran == Ecran.duels || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.resultat))
+            || (e == Ecran.tester && (Appli.ecran == Ecran.nouveau-test || Appli.ecran == Ecran.duels || Appli.ecran == Ecran.verification || Appli.ecran == Ecran.pave || Appli.ecran == Ecran.resultat))
             || (e == Ecran.reglages && (Appli.ecran == Ecran.diagnostic || Appli.ecran == Ecran.a-propos));
     }
     if !vertical: HorizontalLayout {
@@ -277,6 +278,7 @@ export component FenetrePrincipale inherits Window {
                     if Appli.ecran == Ecran.reglages: EcranReglages { }
                     if Appli.ecran == Ecran.diagnostic: EcranDiagnostic { }
                     if Appli.ecran == Ecran.a-propos: APropos { }
+                    if Appli.ecran == Ecran.pave: EcranPave { }
                     if Appli.ecran == Ecran.essai: EcranEssai { }
                     if Appli.ecran == Ecran.verification: EcranVerification { }
                     }

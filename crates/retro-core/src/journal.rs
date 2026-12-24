@@ -88,6 +88,8 @@ pub enum Entree {
         prevu: DuelPrevu,
         horodatage_ms: u64,
     },
+    /// Plus rien à apprendre (ADR-0020) : le plan s'arrête avant ce duel.
+    PlanEcourte { duel: u32, horodatage_ms: u64 },
     /// Le test est en pause.
     Pause {
         raison: RaisonPause,
@@ -125,6 +127,7 @@ impl Entree {
             | Entree::DuelPasse { horodatage_ms, .. }
             | Entree::DuelRecommence { horodatage_ms, .. }
             | Entree::DuelRetire { horodatage_ms, .. }
+            | Entree::PlanEcourte { horodatage_ms, .. }
             | Entree::Pause { horodatage_ms, .. }
             | Entree::Reprise { horodatage_ms }
             | Entree::DuelVerificationAjoute { horodatage_ms, .. }
@@ -342,12 +345,16 @@ mod tests {
                 prevu: duel(),
                 horodatage_ms: 1011,
             },
-            Entree::Pause {
-                raison: RaisonPause::SansReponse,
+            Entree::PlanEcourte {
+                duel: 9,
                 horodatage_ms: 1012,
             },
-            Entree::TestAbandonne {
+            Entree::Pause {
+                raison: RaisonPause::SansReponse,
                 horodatage_ms: 1013,
+            },
+            Entree::TestAbandonne {
+                horodatage_ms: 1014,
             },
         ]
     }

@@ -2,6 +2,7 @@
 //! fait avancer une fausse horloge, garde les effets, et vérifie après **chaque**
 //! événement les règles qui doivent toujours tenir (voir `verifier_invariants`).
 
+mod adaptatif;
 mod parcours;
 mod proprietes;
 mod reprise;
@@ -14,6 +15,12 @@ use crate::zone::{Sens, Zone};
 use retro_dsp::{Filtre, TypeFiltre};
 
 pub(super) const INTERVALLE: u64 = 10_000;
+/// Un mode qui joue le plan tel qu'on le lui donne : les duels en jeu, eux, suivent les
+/// réponses (voir `adaptatif`).
+pub(super) const PLAN_FIXE: Mode = Mode::UneSeuleZone {
+    zone: Zone::Graves,
+    duels: 2,
+};
 pub(super) const T0: u64 = 1_000_000;
 pub(super) const ORDRE: [Cote; 6] = [Cote::A, Cote::B, Cote::B, Cote::A, Cote::B, Cote::A];
 
@@ -155,7 +162,7 @@ pub(super) struct Banc {
 
 impl Banc {
     pub fn nouveau(plan: Vec<DuelPrevu>) -> Banc {
-        Banc::avec(parametres(Mode::DuelsEnJeu { precis: false }, plan))
+        Banc::avec(parametres(PLAN_FIXE, plan))
     }
 
     pub fn avec(p: ParametresTest) -> Banc {

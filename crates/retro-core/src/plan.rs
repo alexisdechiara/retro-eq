@@ -5,6 +5,7 @@
 
 use crate::hasard::Hasard;
 use crate::profil::Version;
+use crate::tournoi::{sujets_du_tournoi, Signature, DUELS_TOURNOI};
 use crate::zone::{Sens, Zone};
 use retro_dsp::Courbe;
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,12 @@ pub enum Sujet {
     Controle,
     /// Le mode « profil contre profil » : l'autre profil contre la référence.
     AutreProfil,
+    /// Une rencontre du tournoi : aucun des deux côtés n'est forcément la référence. La
+    /// première y tient la place de la « référence » du duel, la seconde celle de la « variante ».
+    Rencontre {
+        premiere: Signature,
+        seconde: Signature,
+    },
     /// Duel final : la référence contre la nouvelle version, avant de l'activer.
     Verification,
 }
@@ -113,6 +120,8 @@ pub enum Mode {
     ProfilContreProfil { autre: Courbe, duels: u32 },
     /// Les 7 zones l'une après l'autre, des graves à l'air, trois duels chacune.
     Parcours,
+    /// Huit signatures, sept duels à élimination directe (ADR-0019).
+    Tournoi,
 }
 
 /// Duels de chaque étape du parcours complet : un vers le haut, un vers le bas, puis un
@@ -127,6 +136,7 @@ impl Mode {
             Mode::DuelsEnJeu { precis: true } => 30,
             Mode::UneSeuleZone { duels, .. } | Mode::ProfilContreProfil { duels, .. } => *duels,
             Mode::Parcours => (Zone::TOUTES.len() * DUELS_PAR_ETAPE) as u32,
+            Mode::Tournoi => DUELS_TOURNOI as u32,
         }
     }
 }
@@ -165,25 +175,28 @@ impl HistoriquePlan {
         }
     }
 
-    /// Ajoute un test terminé : les couples de son plan, et les indices de son résultat
-    /// (`resultat.indices`), qui remplacent ceux du test d'avant.
-    pub fn ajouter_test(&mut self, plan: &[DuelPrevu], indices: &[Couple]) {
+    /// Ajoute un test terminé : les sujets réellement joués, et les indices de son résultat
+    /// (`resultat.indices`), qui remplacent ceux du test d'avant. Un test sans duel de zone
+    /// (tournoi, profil contre profil) n'apprend rien ici, et ne fait rien oublier.
+    pub fn ajouter_test(&mut self, joues: impl IntoIterator<Item = Sujet>, indices: &[Couple]) {
+        let avant = self.couples.len();
         self.couples
-            .extend(plan.iter().filter_map(|d| match d.sujet {
+            .extend(joues.into_iter().filter_map(|sujet| match sujet {
                 Sujet::Zone { zone, sens } => Some((zone, sens)),
                 _ => None,
             }));
-        self.indices = indices.to_vec();
+        if self.couples.len() > avant {
+            self.indices = indices.to_vec();
+        }
     }
 }
 
 /// Les 14 couples dans l'ordre où le plan les prend : d'abord les indices du dernier test,
-/// puis les couples jamais testés (dans l'ordre du spectre), puis les autres, du testé le
+/// puis les couples jamais testés (dans un ordre tiré au hasard), puis les autres, du testé le
 /// moins récemment au plus récemment.
-fn couples_par_priorite(historique: &HistoriquePlan) -> Vec<Couple> {
-    let tous = Zone::TOUTES
-        .into_iter()
-        .flat_map(|z| [(z, Sens::Plus), (z, Sens::Moins)]);
+fn couples_par_priorite(historique: &HistoriquePlan, hasard: &mut impl Hasard) -> Vec<Couple> {
+    let mut tous = tous_les_couples();
+    hasard.melanger(&mut tous);
     let derniere_fois = |c: Couple| historique.couples.iter().rposition(|&x| x == c);
     let mut ordre: Vec<Couple> = Vec::new();
     for &c in &historique.indices {
@@ -192,14 +205,93 @@ fn couples_par_priorite(historique: &HistoriquePlan) -> Vec<Couple> {
         }
     }
     let mut reste: Vec<(Option<usize>, Couple)> = tous
+        .into_iter()
         .filter(|c| !ordre.contains(c))
         .map(|c| (derniere_fois(c), c))
         .collect();
-    // Tri stable : `None` (jamais testé) passe avant tout `Some`, et l'ordre du spectre
+    // Tri stable : `None` (jamais testé) passe avant tout `Some`, et le tirage
     // départage les jamais testés.
     reste.sort_by_key(|(rang, _)| *rang);
     ordre.extend(reste.into_iter().map(|(_, c)| c));
     ordre
+}
+
+/// Les 14 couples, des graves à l'air.
+fn tous_les_couples() -> Vec<Couple> {
+    Zone::TOUTES
+        .into_iter()
+        .flat_map(|z| [(z, Sens::Plus), (z, Sens::Moins)])
+        .collect()
+}
+
+/// Victoires après lesquelles un couple est acquis : on passe à autre chose. Deux suffisent
+/// à retenir un changement (ADR-0005) ; la troisième, jouée s'il reste des duels, rattrape
+/// le hasard qu'on ajoute en essayant plus de couples (ADR-0020).
+const VICTOIRES_ACQUISES: usize = 3;
+
+/// Les duels qui apprennent (ADR-0020) : le sujet du prochain duel de zone, d'après les
+/// réponses déjà données.
+///
+/// `plan` est celui du départ, qui donne l'ordre des couples ; `joues` les duels clos. Dans l'ordre : confirmer ce qui
+/// a gagné, essayer l'autre sens de ce qui a perdu, essayer un couple nouveau, redemander ce
+/// qui a paru pareil. Un couple qui a perdu, ou paru pareil deux fois, ne revient pas. Deux
+/// duels de suite ne portent jamais sur le même couple, sauf s'il ne reste que lui.
+/// `None` : plus rien à apprendre.
+pub fn sujet_apres(plan: &[DuelPrevu], joues: &[(DuelPrevu, Option<Reponse>)]) -> Option<Sujet> {
+    let couple = |s: Sujet| match s {
+        Sujet::Zone { zone, sens } => Some((zone, sens)),
+        _ => None,
+    };
+    let mut ordre: Vec<Couple> = Vec::new();
+    for c in plan
+        .iter()
+        .filter_map(|d| couple(d.sujet))
+        .chain(tous_les_couples())
+    {
+        if !ordre.contains(&c) {
+            ordre.push(c);
+        }
+    }
+    let combien = |c: Couple, voulue: Preference| {
+        joues
+            .iter()
+            .filter(|(d, reponse)| {
+                // Un duel passé compte comme « Pareil » : on n'a rien su dire.
+                let preference = reponse.map_or(Preference::Aucune, |r| d.preference(r));
+                couple(d.sujet) == Some(c) && preference == voulue
+            })
+            .count()
+    };
+    let dernier = joues.last().and_then(|(d, _)| couple(d.sujet));
+    ordre
+        .into_iter()
+        .enumerate()
+        .filter_map(|(rang, c)| {
+            let inverse = (c.0, c.1.oppose());
+            let gagnes = combien(c, Preference::Variante);
+            let pareils = combien(c, Preference::Aucune);
+            let inverse_en_tete = combien(inverse, Preference::Variante) > 0
+                && combien(inverse, Preference::Reference) == 0;
+            if combien(c, Preference::Reference) > 0
+                || gagnes >= VICTOIRES_ACQUISES
+                || (gagnes == 0 && pareils >= 2)
+                || (inverse_en_tete && gagnes == 0)
+            {
+                return None;
+            }
+            let priorite = if gagnes > 0 {
+                0
+            } else if pareils > 0 {
+                3
+            } else if combien(inverse, Preference::Reference) > 0 {
+                1
+            } else {
+                2
+            };
+            Some(((dernier == Some(c), priorite, rang), c))
+        })
+        .min_by_key(|(cle, _)| *cle)
+        .map(|(_, (zone, sens))| Sujet::Zone { zone, sens })
 }
 
 /// Les sujets des duels « réels » (hors contrôle), dans l'ordre de distribution.
@@ -211,14 +303,13 @@ fn sujets_reels(
 ) -> Vec<Sujet> {
     match mode {
         Mode::DuelsEnJeu { .. } => {
-            // Les duels vont par paires : chaque couple retenu est joué deux fois (une
-            // seule victoire ne prouve rien, voir ADR-0005). Avec un budget impair, le
-            // premier couple est joué une troisième fois.
-            let couples = couples_par_priorite(historique);
-            let retenus = (nombre / 2).clamp(1, couples.len());
-            (0..nombre)
-                .filter_map(|i| couples.get(i % retenus))
-                .map(|&(zone, sens)| Sujet::Zone { zone, sens })
+            // L'ordre dans lequel essayer les couples. Le premier duel suit cet ordre ; les
+            // suivants dépendent aussi des réponses, voir `sujet_apres`.
+            couples_par_priorite(historique, hasard)
+                .into_iter()
+                .cycle()
+                .take(nombre)
+                .map(|(zone, sens)| Sujet::Zone { zone, sens })
                 .collect()
         }
         Mode::UneSeuleZone { zone, .. } => {
@@ -235,8 +326,8 @@ fn sujets_reels(
                 .collect()
         }
         Mode::ProfilContreProfil { .. } => vec![Sujet::AutreProfil; nombre],
-        // Le parcours a son propre plan, voir `sujets_du_parcours`.
-        Mode::Parcours => Vec::new(),
+        // Ces deux modes ont leur propre plan (voir `plan_avec_historique`).
+        Mode::Parcours | Mode::Tournoi => Vec::new(),
     }
 }
 
@@ -279,20 +370,10 @@ pub fn sujet_du_troisieme(deux_premiers: &[(DuelPrevu, Option<Reponse>)]) -> Suj
     }
 }
 
-/// Mélange les duels réels. En « duels en jeu », on évite que les deux duels d'un même
-/// couple se suivent : on retire jusqu'à trouver un ordre sans voisins identiques, et à
-/// défaut on garde l'ordre de distribution (c0, c1, …, c0, c1, …), qui n'en a jamais.
-fn melanger_reels(mode: &Mode, reels: Vec<Sujet>, hasard: &mut impl Hasard) -> Vec<Sujet> {
-    let mut melange = reels.clone();
+/// Mélange les duels réels, sauf en « duels en jeu » : leur ordre est une priorité.
+fn melanger_reels(mode: &Mode, mut reels: Vec<Sujet>, hasard: &mut impl Hasard) -> Vec<Sujet> {
     if !matches!(mode, Mode::DuelsEnJeu { .. }) {
-        hasard.melanger(&mut melange);
-        return melange;
-    }
-    for _ in 0..200 {
-        hasard.melanger(&mut melange);
-        if !melange.windows(2).any(|w| w[0] == w[1]) {
-            return melange;
-        }
+        hasard.melanger(&mut reels);
     }
     reels
 }
@@ -357,11 +438,9 @@ pub fn plan(
 /// Le plan d'un test.
 ///
 /// Règles (ADR-0005) : un duel sur six est un contrôle, jamais le premier ni deux à la
-/// suite ; en « duels en jeu », les autres vont par paires, chaque couple (zone, sens)
-/// retenu étant joué deux fois (5 couples en rapide, 12 en précis plus un troisième duel
-/// pour le premier), sans que les deux duels d'un couple se suivent ; les couples sont pris
-/// dans l'ordre de [`HistoriquePlan`] : indices du dernier test, puis les moins récemment
-/// testés ; `reference_est_a` et l'ordre des passages sont tirés au hasard.
+/// suite ; en « duels en jeu », les autres suivent l'ordre de [`HistoriquePlan`] (indices du
+/// dernier test, jamais testés, puis les moins récemment testés), que les réponses changent
+/// en cours de route ([`sujet_apres`]) ; `reference_est_a` et l'ordre des passages sont tirés au hasard.
 ///
 /// `_version` est réservé : le plan n'en dépend pas encore (les pas servent au déroulement).
 pub fn plan_avec_historique(
@@ -371,8 +450,13 @@ pub fn plan_avec_historique(
     hasard: &mut impl Hasard,
 ) -> Vec<DuelPrevu> {
     let ordres = ordres_possibles();
-    if *mode == Mode::Parcours {
-        return sujets_du_parcours(hasard)
+    let plan_fixe = match mode {
+        Mode::Parcours => Some(sujets_du_parcours(hasard)),
+        Mode::Tournoi => Some(sujets_du_tournoi(hasard)),
+        _ => None,
+    };
+    if let Some(sujets) = plan_fixe {
+        return sujets
             .into_iter()
             .map(|sujet| duel(sujet, &ordres, hasard))
             .collect();
@@ -563,49 +647,90 @@ mod tests {
             .collect()
     }
 
-    fn comptes_de(p: &[DuelPrevu]) -> std::collections::HashMap<(Zone, Sens), u32> {
-        let mut comptes = std::collections::HashMap::new();
-        for c in couples_de(p) {
-            *comptes.entry(c).or_insert(0u32) += 1;
-        }
-        comptes
-    }
-
     #[test]
-    fn avec_12_duels_les_10_reels_jouent_5_couples_deux_fois_chacun() {
+    fn les_duels_en_jeu_partent_de_couples_tous_differents_dans_un_ordre_tire_au_hasard() {
+        let mut premiers = std::collections::HashSet::new();
         for graine in 0..200 {
-            let p = plan_de(&Mode::DuelsEnJeu { precis: false }, graine, &[]);
-            let comptes = comptes_de(&p);
-            assert_eq!(comptes.len(), 5, "5 couples");
-            assert!(comptes.values().all(|&n| n == 2), "{comptes:?}");
-            // Sans historique : les 5 premiers couples dans l'ordre du spectre.
-            for c in [
-                (Zone::SubGraves, Sens::Plus),
-                (Zone::SubGraves, Sens::Moins),
-                (Zone::Graves, Sens::Plus),
-                (Zone::Graves, Sens::Moins),
-                (Zone::BasMediums, Sens::Plus),
-            ] {
-                assert!(comptes.contains_key(&c), "{c:?}");
+            let court = couples_de(&plan_de(&Mode::DuelsEnJeu { precis: false }, graine, &[]));
+            assert_eq!(court.len(), 10);
+            let long = couples_de(&plan_de(&Mode::DuelsEnJeu { precis: true }, graine, &[]));
+            assert_eq!(long.len(), 25);
+            for (p, distincts) in [(&court, 10), (&long, 14)] {
+                let vus: std::collections::HashSet<_> = p.iter().take(14).collect();
+                assert_eq!(vus.len(), distincts);
             }
+            premiers.insert(court[0]);
+        }
+        assert_eq!(premiers.len(), 14);
+    }
+
+    const GRAVES_PLUS: Couple = (Zone::Graves, Sens::Plus);
+    const GRAVES_MOINS: Couple = (Zone::Graves, Sens::Moins);
+    const AIR_PLUS: Couple = (Zone::Air, Sens::Plus);
+    const VOIX_MOINS: Couple = (Zone::Presence, Sens::Moins);
+
+    fn duel_de((zone, sens): Couple) -> DuelPrevu {
+        DuelPrevu {
+            sujet: Sujet::Zone { zone, sens },
+            reference_est_a: true,
+            ordre_passages: ordres_possibles()[0],
+        }
+    }
+
+    /// Le couple proposé après ces réponses : `V` la variante, `R` la référence, `P` pareil.
+    fn apres(joues: &[(Couple, char)]) -> Option<Couple> {
+        let plan = [GRAVES_PLUS, AIR_PLUS, VOIX_MOINS].map(duel_de);
+        let joues: Vec<_> = joues
+            .iter()
+            .map(|&(c, r)| {
+                let reponse = match r {
+                    'V' => Some(Reponse::B),
+                    'R' => Some(Reponse::A),
+                    'P' => Some(Reponse::Pareil),
+                    _ => None,
+                };
+                (duel_de(c), reponse)
+            })
+            .collect();
+        match sujet_apres(&plan, &joues)? {
+            Sujet::Zone { zone, sens } => Some((zone, sens)),
+            autre => panic!("{autre:?}"),
         }
     }
 
     #[test]
-    fn les_deux_duels_d_un_couple_ne_se_suivent_jamais() {
-        for mode in [
-            Mode::DuelsEnJeu { precis: false },
-            Mode::DuelsEnJeu { precis: true },
-        ] {
-            for graine in 0..300 {
-                let p = plan_de(&mode, graine, &[]);
-                assert!(
-                    !p.windows(2)
-                        .any(|w| w[0].sujet == w[1].sujet && !w[0].est_controle()),
-                    "{mode:?} graine {graine}"
-                );
-            }
+    fn le_duel_suivant_depend_des_reponses() {
+        assert_eq!(apres(&[]), Some(GRAVES_PLUS));
+        // Perdu : on essaie l'autre sens.
+        assert_eq!(apres(&[(GRAVES_PLUS, 'R')]), Some(GRAVES_MOINS));
+        // Gagné : on confirme, mais pas tout de suite après.
+        assert_eq!(apres(&[(GRAVES_PLUS, 'V')]), Some(AIR_PLUS));
+        let suite = [(GRAVES_PLUS, 'V'), (AIR_PLUS, 'P')];
+        assert_eq!(apres(&suite), Some(GRAVES_PLUS));
+        // Une victoire puis une défaite : ce couple est fini, l'autre sens se défend encore.
+        let suite = [(GRAVES_PLUS, 'V'), (AIR_PLUS, 'P'), (GRAVES_PLUS, 'R')];
+        assert_eq!(apres(&suite), Some(GRAVES_MOINS));
+        // Pareil, ou passé : on essaie du nouveau d'abord.
+        assert_eq!(apres(&[(GRAVES_PLUS, 'P')]), Some(AIR_PLUS));
+        assert_eq!(apres(&[(GRAVES_PLUS, '-')]), Some(AIR_PLUS));
+    }
+
+    #[test]
+    fn trois_victoires_suffisent_et_l_autre_sens_ne_se_joue_plus() {
+        let suite = [
+            (GRAVES_PLUS, 'V'),
+            (AIR_PLUS, 'P'),
+            (GRAVES_PLUS, 'V'),
+            (VOIX_MOINS, 'P'),
+            (GRAVES_PLUS, 'V'),
+        ];
+        let mut joues = suite.to_vec();
+        while let Some(c) = apres(&joues) {
+            assert_ne!(c.0, Zone::Graves);
+            joues.push((c, 'P'));
         }
+        // Chaque autre couple a été demandé deux fois, puis plus rien.
+        assert_eq!(joues.len(), 3 + 2 * 12);
     }
 
     #[test]
@@ -621,13 +746,12 @@ mod tests {
             ],
             indices: vec![(Zone::Air, Sens::Moins), (Zone::Presence, Sens::Plus)],
         };
-        let ordre = couples_par_priorite(&historique);
+        let ordre = couples_par_priorite(&historique, &mut HasardGraine::new(4));
         assert_eq!(ordre.len(), 14);
         assert_eq!(ordre[0], (Zone::Air, Sens::Moins));
         assert_eq!(ordre[1], (Zone::Presence, Sens::Plus));
-        // Puis les jamais testés, dans l'ordre du spectre.
-        assert_eq!(ordre[2], (Zone::Graves, Sens::Moins));
-        assert_eq!(ordre[3], (Zone::BasMediums, Sens::Plus));
+        // Puis les jamais testés.
+        assert!(ordre[2..11].iter().all(|c| !historique.couples.contains(c)));
         // Et en dernier les testés, du plus ancien au plus récent (dernière fois).
         assert_eq!(
             ordre[11..],
@@ -644,10 +768,7 @@ mod tests {
                 &historique,
                 &mut HasardGraine::new(graine),
             );
-            let comptes = comptes_de(&p);
-            assert_eq!(comptes.get(&(Zone::Air, Sens::Moins)), Some(&2));
-            assert_eq!(comptes.get(&(Zone::Presence, Sens::Plus)), Some(&2));
-            assert_eq!(comptes.len(), 5);
+            assert_eq!(couples_de(&p)[..2], historique.indices);
         }
     }
 
@@ -660,22 +781,26 @@ mod tests {
             &h,
             &mut HasardGraine::new(1),
         );
-        h.ajouter_test(&p1, &[(Zone::Graves, Sens::Plus)]);
+        let c1 = couples_de(&p1);
+        h.ajouter_test(p1.iter().map(|d| d.sujet), &[c1[3]]);
         assert_eq!(h.couples.len(), 10);
-        assert_eq!(h.indices, vec![(Zone::Graves, Sens::Plus)]);
+        assert_eq!(h.indices, vec![c1[3]]);
         let p2 = plan_avec_historique(
             &Mode::DuelsEnJeu { precis: false },
             &version(),
             &h,
             &mut HasardGraine::new(2),
         );
-        let c2 = comptes_de(&p2);
-        // L'indice est rejoué, puis viennent 4 couples jamais testés.
-        assert!(c2.contains_key(&(Zone::Graves, Sens::Plus)));
-        let c1 = comptes_de(&p1);
-        assert_eq!(c2.keys().filter(|c| c1.contains_key(c)).count(), 1);
+        let c2 = couples_de(&p2);
+        // L'indice est rejoué, puis viennent les 4 couples jamais testés.
+        assert_eq!(c2[0], c1[3]);
+        assert!(c2[1..5].iter().all(|c| !c1.contains(c)));
+        // Un tournoi n'apprend rien sur les zones, et ne fait pas oublier l'indice.
+        let tournoi = plan_de(&Mode::Tournoi, 1, &[]);
+        h.ajouter_test(tournoi.iter().map(|d| d.sujet), &[]);
+        assert_eq!(h.indices.len(), 1);
         // Les indices sont ceux du dernier test seulement.
-        h.ajouter_test(&p2, &[]);
+        h.ajouter_test(p2.iter().map(|d| d.sujet), &[]);
         assert!(h.indices.is_empty());
         assert_eq!(h.couples.len(), 20);
         let j = serde_json::to_string(&h).unwrap();
@@ -702,23 +827,9 @@ mod tests {
         let histo = [Zone::Graves, Zone::Mediums];
         for graine in 0..100 {
             let p = plan_de(&Mode::DuelsEnJeu { precis: false }, graine, &histo);
-            for d in &p {
-                if let Sujet::Zone { zone, .. } = d.sujet {
-                    assert!(!histo.contains(&zone), "{zone:?} testée trop tôt");
-                }
+            for (zone, _) in couples_de(&p) {
+                assert!(!histo.contains(&zone), "{zone:?} testée trop tôt");
             }
-        }
-    }
-
-    #[test]
-    fn avec_30_duels_12_couples_sont_joues_deux_fois_et_le_premier_trois_fois() {
-        for graine in 0..50 {
-            let p = plan_de(&Mode::DuelsEnJeu { precis: true }, graine, &[]);
-            let comptes = comptes_de(&p);
-            assert_eq!(comptes.len(), 12);
-            assert_eq!(comptes.values().sum::<u32>(), 25);
-            assert_eq!(comptes[&(Zone::SubGraves, Sens::Plus)], 3);
-            assert_eq!(comptes.values().filter(|&&n| n == 2).count(), 11);
         }
     }
 

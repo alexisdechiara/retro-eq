@@ -22,6 +22,7 @@ pub mod hasard;
 pub mod journal;
 pub mod mesure_casque;
 pub mod mises_a_jour;
+pub mod pave;
 pub mod plan;
 pub mod presets;
 pub mod profil;
@@ -30,6 +31,7 @@ pub mod resultat;
 pub mod son;
 pub mod synthese;
 pub mod touches;
+pub mod tournoi;
 pub mod zone;
 
 pub use abx::{
@@ -48,6 +50,7 @@ pub use empreinte::{empreinte, GoutsAppli, TendanceAppli};
 pub use essai::{duel_d_essai, BilanEssai, DuelDEssai, IssueEssai, GRAVES_EN_PLUS_DB};
 pub use hasard::{Hasard, HasardGraine, HasardReel};
 pub use journal::{Entree, Journal, LectureJournal, RaisonPause};
+pub use pave::{Pave, PointPave, ResultatPave, ESSAIS_PAVE};
 pub use plan::{
     duel_verification, plan, plan_avec_historique, retirer_duel, Cote, Couple, DuelPrevu,
     HistoriquePlan, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE,
@@ -61,4 +64,5 @@ pub use resultat::{
 };
 pub use son::{Echantillon, SourceSon};
 pub use touches::{Combinaison, Commande, JeuDeTouches, Refus, Touches};
+pub use tournoi::{sans_preference, BilanTournoi, Signature, Tour, DUELS_TOURNOI};
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};

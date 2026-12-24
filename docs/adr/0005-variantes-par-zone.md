@@ -26,3 +26,7 @@ Indice, Probable et Sûr mesurent une comparaison prise seule : « cette compara
 ## Note du 28/11/2026 : la confiance après le duel de vérification
 
 Jusqu'ici, un duel de vérification répondu donnait à lui seul la confiance du test. Un seul duel ne dépasse jamais Indice : confirmer la nouvelle version faisait donc tomber le test à Indice, alors que passer la vérification gardait la confiance la plus basse des zones changées (Sûr après Graves 5 sur 5). Répondre honnêtement était puni. Règle retenue : une vérification qui préfère la nouvelle version laisse la confiance du test à celle de la zone changée la plus basse, comme une vérification passée, et la version est recommandée ; une vérification qui préfère la référence, ou « Pareil », donne Indice et la version n'est pas recommandée.
+
+## Note du 24/12/2026 : le plan suit les réponses
+
+Dans « Duels en jeu » et « Sur une musique », les couples ne vont plus par paires fixes et le pas ne se réduit qu'après deux réponses dans la zone (ADR-0020). Les autres modes gardent leur plan. Le tournoi oppose des signatures qui touchent plusieurs zones (ADR-0019).

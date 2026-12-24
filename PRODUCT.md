@@ -38,7 +38,7 @@ Le test se fait **en conditions réelles** : l'égaliseur bascule automatiquemen
 
 MVP confirmé :
 - Choisir A (un preset existant) et B (variantes automatiques zone par zone, ou un autre preset).
-- Bascule automatique A/B à intervalle réglable (10 s à 2 min), 3 passages chacun par duel, en alternance, premier côté tiré au hasard.
+- Bascule automatique A/B à intervalle réglable (3 s, 5 s, 10 s, 45 s, 2 min, ou une durée au choix de 3 s à 2 min), 3 passages chacun par duel, en alternance, premier côté tiré au hasard.
 - Réponse par raccourcis globaux et mini-fenêtre par-dessus les jeux ; pause, passer et recommencer un duel ; pause automatique pendant les appels Discord ; remise de la référence à la fin.
 - Point de départ : presets de base calculés pour le casque, import depuis AutoEQ (recherche du casque dans la base, gardée en local, avec sa courbe mesurée) ou d'un fichier Peace, Equalizer APO ou squig.link.
 - Résultat proposé comme nouvelle version du profil : elle s'active d'un clic et l'ancienne reste restaurable ; export possible en Peace, Equalizer APO, AutoEQ, Wavelet, ou en fiche à recopier pour les applis sans import.

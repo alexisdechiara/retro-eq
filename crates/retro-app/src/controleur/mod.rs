@@ -10,10 +10,12 @@
 //! [`Annonce`] (le message en bas de la fenêtre), que le pont vient chercher.
 
 mod autoeq;
+mod avant_apres;
 mod dates;
 mod debut;
 mod essai;
 mod mises_a_jour;
+mod pave;
 mod rangement;
 mod sons;
 #[cfg(test)]
@@ -24,6 +26,7 @@ mod verification;
 mod vues;
 
 pub use autoeq::EtatBaseAutoEq;
+pub use avant_apres::AvantApres;
 // Seul l'essai réel (`http.rs`) nomme ce type : le pont, lui, le fait voyager sans le nommer.
 #[cfg(test)]
 pub use mises_a_jour::DemandeVerification;
@@ -42,7 +45,7 @@ use retro_core::{
     EtatTest, Evenement, EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel,
     HistoriquePlan, Journal, Langue, Mode, Navigation, Origine, ParametresTest, Profil,
     RaisonPause, ReglagesAppli, ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon,
-    Stimulus, Touches, Version, Zone,
+    Stimulus, Sujet, Touches, Tour, Version, Zone, DUELS_TOURNOI, ESSAIS_PAVE,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -257,6 +260,14 @@ struct DernierResultat {
     duels: Vec<DuelClos>,
 }
 
+impl DernierResultat {
+    fn est_tournoi(&self) -> bool {
+        self.duels
+            .iter()
+            .any(|d| matches!(d.sujet, Sujet::Rencontre { .. }))
+    }
+}
+
 /// Voir la documentation du module.
 pub struct Controleur {
     depot: Depot,
@@ -275,6 +286,10 @@ pub struct Controleur {
     brouillon: Option<Brouillon>,
     test: Option<TestEnCours>,
     resultat: Option<DernierResultat>,
+    /// Le réglage écouté sur l'écran Résultat, s'il y en a un (voir `avant_apres.rs`).
+    avant_apres: Option<AvantApres>,
+    /// La séance de pavé (voir `pave.rs`).
+    pave: Option<pave::SeancePave>,
     /// Le spectre de ce qui joue, **sans** l'effet de notre égaliseur (ADR-0006).
     spectre: Spectre,
     /// La courbe que le moteur fait entendre en ce moment (à plat si rien n'est écrit).
@@ -318,6 +333,19 @@ pub struct Controleur {
     bilan_verification: Option<verification::DernierBilan>,
     /// Le morceau et les échantillons choisis (voir `sons.rs`).
     sons: sons::Etat,
+}
+
+/// Le nombre de duels d'un mode, avant de le lancer.
+fn nombre_duels(mode: &str, precis: bool) -> u32 {
+    match mode {
+        "duels-en-jeu" | "musique" if precis => 30,
+        "duels-en-jeu" | "musique" => 12,
+        "parcours" => 21,
+        "tournoi" => DUELS_TOURNOI as u32,
+        "echantillons" => 6,
+        _ if precis => 12,
+        _ => 6,
+    }
 }
 
 impl Controleur {
@@ -420,6 +448,8 @@ impl Controleur {
             touches_mortes: Vec::new(),
             touches_mortes_annoncees: None,
             bilan_essai: None,
+            avant_apres: None,
+            pave: None,
             verification: None,
             bilan_verification: None,
             sons: sons::Etat::default(),
@@ -853,6 +883,12 @@ impl Controleur {
     fn noter_courbe_moteur(&mut self, courbe: Courbe) {
         self.courbe_moteur = courbe;
         self.generation_moteur += 1;
+        // Toute autre courbe met fin à l'écoute avant / après.
+        self.avant_apres = None;
+        // Et à une séance de pavé : son point ne s'entend plus.
+        if self.pave.as_ref().is_some_and(|s| !s.finie()) {
+            self.pave = None;
+        }
         // Le moteur vient d'accepter ce que le contrôleur voulait : plus rien à retenter.
         self.reference_a_remettre = None;
     }
@@ -1517,7 +1553,7 @@ impl Controleur {
         self.sauver_reglages();
     }
 
-    /// L'intervalle par défaut des prochains tests, en secondes (borné à 10 s – 2 min).
+    /// L'intervalle par défaut des prochains tests, en secondes (borné à 3 s – 2 min).
     pub fn regler_intervalle(&mut self, secondes: u32) {
         let ms = retro_core::reglages::borner_intervalle(secondes.saturating_mul(1000));
         self.reglages.intervalle_ms = ms;
@@ -1626,6 +1662,7 @@ impl Controleur {
                 None,
             )),
             "parcours" => Ok((Mode::Parcours, None)),
+            "tournoi" => Ok((Mode::Tournoi, None)),
             "profil-contre-profil" => {
                 let autre = self
                     .profils
@@ -1656,10 +1693,7 @@ impl Controleur {
             let Ok(lecture) = self.depot.lire_journal(&id) else {
                 continue;
             };
-            let Some(Entree::TestDemarre {
-                profil_id: p, plan, ..
-            }) = lecture.entrees.first()
-            else {
+            let Some(Entree::TestDemarre { profil_id: p, .. }) = lecture.entrees.first() else {
                 continue;
             };
             let resultat = lecture.entrees.iter().find_map(|e| match e {
@@ -1667,7 +1701,10 @@ impl Controleur {
                 _ => None,
             });
             if let (true, Some(resultat)) = (p == profil_id, resultat) {
-                historique.ajouter_test(plan, &resultat.indices);
+                // Les duels joués, pas ceux du plan de départ : les réponses l'ont changé
+                // en route (ADR-0020).
+                let joues = duels_clos_du_journal(&lecture.entrees).unwrap_or_default();
+                historique.ajouter_test(joues.iter().map(|d| d.sujet), &resultat.indices);
             }
         }
         historique
@@ -1717,7 +1754,7 @@ impl Controleur {
             // Une comparaison de versions se fait toujours sur ce qui joue sur le PC.
             let (son, intervalle_s) = match version_a_comparer {
                 Some(_) => (None, c.choix.intervalle_s),
-                None => (c.source_choisie()?, c.intervalle_choisi_s()),
+                None => (c.source_choisie()?, c.intervalle_du_mode_s(&c.choix.mode)),
             };
             let profil = c.profil_actif()?;
             let (profil_id, reference) = (profil.id().to_string(), profil.version_active().clone());
@@ -2084,6 +2121,8 @@ impl Controleur {
     /// sera proposé en pause au prochain lancement. Une référence refusée plus tôt est
     /// retentée. Sans effet sinon, et sans risque si on l'appelle deux fois.
     pub fn avant_de_quitter(&mut self, t: u64) {
+        self.arreter_avant_apres(t);
+        self.arreter_pave(t);
         if self.test_en_cours() {
             self.mettre_en_pause(t);
         }
@@ -2299,19 +2338,33 @@ impl Controleur {
             .collect()
     }
 
+    /// Les duels et les minutes de chaque test, pour l'écran « Tester » : ils suivent la durée
+    /// d'un passage et la précision choisies. (0, 0) pour un test qui n'existe pas encore.
+    pub fn chiffres_du_mode(&self, mode: &str) -> (u32, u32) {
+        match mode {
+            "abx" => {
+                let essais = self.essais_choisis();
+                (essais, textes::minutes_verification(essais))
+            }
+            "audition" => (0, 0),
+            // Une minute par essai, d'après l'usage prévu.
+            "pave" => (ESSAIS_PAVE as u32, ESSAIS_PAVE as u32),
+            _ => {
+                let duels = nombre_duels(mode, self.choix.precis);
+                (
+                    duels,
+                    textes::minutes_test(duels, self.intervalle_du_mode_s(mode)),
+                )
+            }
+        }
+    }
+
     pub fn vue_nouveau_test(&self) -> VueNouveauTest {
         let l = self.reglages.langue;
         let zone = Zone::TOUTES.get(self.choix.zone).copied();
         let abx = self.choix.mode == "abx";
-        let duels = match self.choix.mode.as_str() {
-            "duels-en-jeu" | "musique" if self.choix.precis => 30,
-            "duels-en-jeu" | "musique" => 12,
-            "parcours" => 21,
-            "echantillons" => 6,
-            _ if self.choix.precis => 12,
-            _ => 6,
-        };
-        let intervalle_s = self.intervalle_choisi_s();
+        let duels = nombre_duels(&self.choix.mode, self.choix.precis);
+        let intervalle_s = self.intervalle_du_mode_s(&self.choix.mode);
         let zone = match self.choix.mode.as_str() {
             "echantillons" => Some(self.echantillon_choisi().zone()),
             _ => zone,
@@ -2409,6 +2462,12 @@ impl Controleur {
                     }
                 })
                 .collect(),
+            tour: match vue.tour {
+                None => 0,
+                Some(Tour::Quart) => 1,
+                Some(Tour::Demie) => 2,
+                Some(Tour::Finale) => 3,
+            },
             pause_conseillee: vue.pause_conseillee && !fini,
             pause_sans_reponse: vue.etat
                 == EtatTest::EnPause {
@@ -2425,6 +2484,7 @@ impl Controleur {
                     _ if matches!(test.son, Some(SourceSon::Fichier { .. })) => "musique",
                     _ if matches!(test.son, Some(SourceSon::Echantillon(_))) => "echantillons",
                     Mode::Parcours => "parcours",
+                    Mode::Tournoi => "tournoi",
                     Mode::DuelsEnJeu { .. } => "duels-en-jeu",
                     Mode::UneSeuleZone { .. } => "une-zone",
                     Mode::ProfilContreProfil { .. } => "profil-contre-profil",
@@ -2481,12 +2541,16 @@ impl Controleur {
                     .unwrap_or(dernier.version_reference);
                 (
                     textes::profil_et_version(profil.nom(), numero, l),
-                    textes::resume_zones(
-                        changees,
-                        r.zones.len() as u32 - changees,
-                        r.controles.rien_retenu,
-                        l,
-                    ),
+                    match &r.tournoi {
+                        Some(bilan) => textes::resume_tournoi(bilan, l),
+                        None if dernier.est_tournoi() => textes::tournoi_sans_finale(l),
+                        None => textes::resume_zones(
+                            changees,
+                            r.zones.len() as u32 - changees,
+                            r.controles.rien_retenu,
+                            l,
+                        ),
+                    },
                     r.nouvelle_courbe.clone(),
                     est_actif && Some(profil.numero_actif()) == dernier.version_nouvelle,
                 )
@@ -2516,7 +2580,7 @@ impl Controleur {
                 .par_appli
                 .iter()
                 .map(|a| VueAppliResultat {
-                    nom: a.appli.clone(),
+                    nom: textes::nom_appli(&a.appli),
                     duels: a.duels,
                     preference: textes::preference_appli(a.preference, l).to_string(),
                 })
@@ -2581,7 +2645,7 @@ impl Controleur {
         empreinte(&duels)
             .iter()
             .map(|g| VueGoutAppli {
-                nom: g.appli.clone(),
+                nom: textes::nom_appli(&g.appli),
                 duels: g.duels,
                 tendances: textes::tendances_appli(g, l),
                 confiance: g

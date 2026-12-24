@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { Test, Appli, Ecran, EtatTest, LigneMode, Verification, Clavier } from "../etat.slint";
-import { Titre, TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Touche, Segments } from "../composants.slint";
+import { Test, Appli, Ecran, EtatTest, LigneMode, Verification } from "../etat.slint";
+import { Titre, TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Segments } from "../composants.slint";
 
 // Une bobine de cassette : couronne claire, moyeu sombre.
 component Bobine inherits Rectangle {
@@ -198,19 +198,19 @@ export component Tester inherits VerticalLayout {
     }
 
     pure function resume(m: LigneMode) -> string {
-        return m.duels == "—" ? m.duree
-            : m.id == "abx" ? @tr("{} essais · {}", m.duels, m.duree)
-            : @tr("{} duels · {}", m.duels, m.duree);
+        return m.duels == 0 ? ""
+            : m.id == "abx" || m.id == "pave" ? @tr("{} essais · {} min", m.duels, m.minutes)
+            : @tr("{} duels · {} min", m.duels, m.minutes);
     }
 
     pure function teinte(id: string) -> color {
         return id == "duels-en-jeu" ? Theme.a
-            : id == "parcours" ? Theme.ambre
+            : id == "parcours" || id == "tournoi" ? Theme.ambre
             : id == "musique" ? Theme.b
             : id == "echantillons" ? Theme.ok
             : id == "une-zone" ? Theme.rouille
             : id == "profil-contre-profil" ? Theme.bleu
-            : id == "abx" ? Theme.jaune
+            : id == "abx" || id == "pave" ? Theme.jaune
             : Theme.discret;
     }
 
@@ -282,16 +282,14 @@ export component Tester inherits VerticalLayout {
                     if !en-cours && m.id == root.chargee: Text { text: @tr("Son : {}", m.source); font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; wrap: word-wrap; }
                     if !en-cours && m.id == root.chargee: HorizontalLayout {
                         alignment: start;
-                        spacing: 16px;
                         padding-top: 4px;
+                        // L'écran suivant résume le test et porte le vrai départ, avec son raccourci.
                         Bouton {
-                            texte: @tr("Lancer");
-                            prefixe: "▶";
+                            texte: @tr("Préparer ce test");
                             genre: GenreBouton.principal;
                             actif: m.disponible;
-                            active => { Appli.aller(Ecran.nouveau-test); }
+                            active => { Appli.aller(m.id == "pave" ? Ecran.pave : Ecran.nouveau-test); }
                         }
-                        VerticalLayout { alignment: center; Touche { texte: Clavier.demarrer; } }
                     }
                 }
             }
