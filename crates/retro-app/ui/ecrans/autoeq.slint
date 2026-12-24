@@ -2,14 +2,15 @@
 // Aucune logique : il montre l'état que Rust lui donne et appelle les fonctions de `AutoEq`.
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AutoEq, LigneAutoEq } from "../etat.slint";
-import { ChampTexte, TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Separateur } from "../composants.slint";
+import { Appli, AutoEq, LigneAutoEq, Profils } from "../etat.slint";
+import { ChampTexte, TitreSection, Paragraphe, Bouton, GenreBouton, Carte, Pastille, Separateur, EcranCourbe } from "../composants.slint";
 
 // Un résultat : le casque, qui l'a mesuré et sur quel banc, et le bouton qui crée le profil.
 component LigneResultat inherits Rectangle {
     in property <LigneAutoEq> r;
     in property <bool> occupe;
     callback choisit();
+    callback regarde();
     min-height: 64px;
     HorizontalLayout {
         padding-top: 8px;
@@ -28,6 +29,7 @@ component LigneResultat inherits Rectangle {
                 spacing: 12px;
                 alignment: end;
                 if r.hors-ligne: Pastille { texte: @tr("✓ Déjà sur ce PC"); couleur: Theme.fond-ok; encre: Theme.ok; taille: 14px; }
+                Bouton { texte: @tr("Voir la courbe"); genre: GenreBouton.discret; actif: !occupe; active => { root.regarde(); } }
                 Bouton { texte: @tr("Créer un profil"); actif: !occupe; active => { root.choisit(); } }
             }
         }
@@ -99,16 +101,37 @@ export component PanneauAutoEq inherits Carte {
                 HorizontalLayout { alignment: end; Bouton { texte: @tr("Mettre à jour la base"); genre: GenreBouton.lien; active => { AutoEq.mettre-a-jour(); } } }
             }
         }
-        if AutoEq.import-en-cours: Paragraphe { text: @tr("Téléchargement des réglages de ce casque…"); color: Theme.texte; }
+        if AutoEq.import-en-cours: Paragraphe { text: @tr("Téléchargement en cours…"); color: Theme.texte; }
         if AutoEq.requete == "": Paragraphe { text: @tr("Tape le nom de ton casque. Si plusieurs sources l’ont mesuré, elles apparaissent toutes : à toi de choisir."); }
-        if AutoEq.requete != "" && AutoEq.resultats.length == 0: Paragraphe { text: @tr("Aucun casque ne correspond. Essaie moins de mots ou une autre orthographe ; ton casque n’est peut-être pas dans AutoEQ."); }
+        if AutoEq.requete != "" && AutoEq.resultats.length == 0: VerticalLayout {
+            spacing: 12px;
+            Paragraphe { text: @tr("Aucun casque ne correspond. Essaie moins de mots ou une autre orthographe ; ton casque n’est peut-être pas dans AutoEQ."); }
+            Paragraphe { text: @tr("squig.link rassemble les mesures d’autres testeurs. Affiche ton casque et une cible, ouvre l’égaliseur du site, lance son « AutoEQ » puis « Export » : Retro EQ importe le fichier obtenu."); }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Bouton { texte: @tr("Ouvrir squig.link"); active => { Appli.ouvrir-lien("https://squig.link/"); } }
+                Bouton { texte: @tr("Importer un fichier…"); prefixe: "⇧"; active => { Profils.importer(); } }
+            }
+        }
+        if AutoEq.mesure-nom != "": VerticalLayout {
+            spacing: 8px;
+            Text { text: @tr("{} · mesuré par {}", AutoEq.mesure-nom, AutoEq.mesure-source); font-family: Theme.courant; font-weight: 700; font-size: 15px; color: Theme.texte; wrap: word-wrap; }
+            EcranCourbe { height: 200px; courbe: AutoEq.mesure-courbe; courbe-fond: AutoEq.mesure-cible; }
+            HorizontalLayout {
+                spacing: 18px;
+                alignment: start;
+                Text { text: @tr("— ton casque, sans réglage"); font-family: Theme.courant; font-size: 14px; color: Theme.a; }
+                Text { text: @tr("— la cible d’AutoEQ"); font-family: Theme.courant; font-size: 14px; color: Theme.discret; }
+            }
+        }
         if AutoEq.resultats.length > 0: ScrollView {
             height: min(AutoEq.resultats.length * 65px, 330px);
             content-height: AutoEq.resultats.length * 65px;
             VerticalLayout {
                 for r[i] in AutoEq.resultats: VerticalLayout {
                     Separateur { }
-                    LigneResultat { r: r; occupe: AutoEq.import-en-cours; choisit => { AutoEq.choisir(i); } }
+                    LigneResultat { r: r; occupe: AutoEq.import-en-cours; choisit => { AutoEq.choisir(i); } regarde => { AutoEq.voir-courbe(i); } }
                 }
             }
         }

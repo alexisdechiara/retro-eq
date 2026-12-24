@@ -1770,6 +1770,22 @@ pub fn erreur(erreur: &ErreurControleur, l: Langue) -> String {
             "This result is no longer in the database: search again.",
         )
         .to_string(),
+        ErreurControleur::MesureAutoEqReseau(e) => match l {
+            Langue::Fr => format!(
+                "Impossible de télécharger la courbe de ce casque : {}.",
+                erreur_reseau(e, l)
+            ),
+            Langue::En => format!(
+                "Couldn’t download this headphone’s curve: {}.",
+                erreur_reseau(e, l)
+            ),
+        },
+        ErreurControleur::MesureAutoEqIllisible => choisir(
+            l,
+            "La courbe de ce casque est illisible. Ses réglages, eux, peuvent quand même servir.",
+            "This headphone’s curve can’t be read. Its settings may still be usable.",
+        )
+        .to_string(),
         ErreurControleur::AutoEqInterrompu => choisir(
             l,
             "Le téléchargement AutoEQ s’est arrêté sur une erreur inattendue. Réessaie.",
@@ -2385,7 +2401,7 @@ pub fn source_autoeq(format: &str) -> Option<(&str, Option<&str>)> {
 }
 
 /// « source (banc) », ou seulement la source quand le banc n'est pas connu.
-fn source_et_banc(source: &str, banc: Option<&str>) -> String {
+pub fn source_et_banc(source: &str, banc: Option<&str>) -> String {
     match banc {
         Some(banc) => format!("{source} ({banc})"),
         None => source.to_string(),
@@ -2461,5 +2477,7 @@ mod mises_a_jour;
 pub use mises_a_jour::*;
 mod debut;
 pub use debut::*;
+mod fiche;
+pub use fiche::*;
 mod mesures;
 pub use mesures::*;

@@ -6,11 +6,10 @@
 //! points est ramenée aux 10 bandes de l'égaliseur : c'est une approximation, dont
 //! l'écart est rendu avec l'import.
 
-use super::{
-    lire_nombre, ErreurFormat, Import, LigneIgnoree, RaisonIgnoree, GAIN_MAX_DB, PREAMPLI_MAX_DB,
-};
+use super::ajustement::ajuster_cloches;
+use super::{lire_nombre, ErreurFormat, Import, LigneIgnoree, RaisonIgnoree, PREAMPLI_MAX_DB};
 use crate::egaliseur::{courbe_10_bandes, BANDES_HZ, Q_BANDES};
-use retro_dsp::{frequences_log, Courbe, Filtre, TypeFiltre};
+use retro_dsp::Courbe;
 
 /// Plus basse fréquence où l'écart est mesuré (celle de la grille d'AutoEQ).
 const FREQUENCE_MIN_HZ: f64 = 20.0;
@@ -60,14 +59,6 @@ pub fn exporter(reponse_db: impl Fn(f64) -> f64, preampli_db: f64) -> String {
 /// le préampli replié dans la courbe : la limite est celle du préampli, plus large que celle
 /// d'un filtre.
 pub const GAIN_POINT_MAX_DB: f64 = PREAMPLI_MAX_DB;
-
-/// Nombre de fréquences, de 20 Hz à 20 kHz en échelle logarithmique, sur lesquelles la
-/// courbe des 10 bandes est ajustée à celle du fichier (24 par octave).
-const POINTS_D_AJUSTEMENT: usize = 240;
-
-/// Itérations de Gauss-Newton : la réponse d'une cloche en dB n'est pas tout à fait
-/// proportionnelle à son gain, quelques corrections suffisent à converger.
-const ITERATIONS: usize = 8;
 
 /// Une ligne `GraphicEQ:` lue : ses points, triés par fréquence.
 struct CourbePoints {
@@ -187,105 +178,19 @@ pub fn lire(texte: &str) -> Result<Import, ErreurFormat> {
     Ok(import)
 }
 
-/// La courbe à 10 bandes (plus un préampli) la plus proche de `cible` au sens des moindres
-/// carrés, sur [`POINTS_D_AJUSTEMENT`] fréquences de 20 Hz à 20 kHz.
+/// La courbe à 10 bandes (plus un préampli) la plus proche de `cible`.
 fn ajuster_10_bandes(cible: &dyn Fn(f64) -> f64) -> Courbe {
-    const N: usize = BANDES_HZ.len() + 1; // 10 gains, puis le préampli
-    let grille = frequences_log(POINTS_D_AJUSTEMENT);
-    let voulu: Vec<f64> = grille.iter().map(|&f| cible(f)).collect();
-    let bande = |i: usize, gain_db: f64, f: f64| {
-        Filtre {
-            type_filtre: TypeFiltre::Cloche,
-            frequence_hz: BANDES_HZ[i],
-            gain_db,
-            q: Q_BANDES,
-        }
-        .gain_db_a(f)
-    };
-    let modele = |x: &[f64; N], f: f64| -> f64 {
-        x[N - 1] + (0..N - 1).map(|i| bande(i, x[i], f)).sum::<f64>()
-    };
-
-    let mut x = [0.0; N];
-    for _ in 0..ITERATIONS {
-        // Jacobienne : dérivée de chaque point par rapport à chaque gain (différence
-        // centrée), et 1 pour le préampli.
-        let pas = 0.01;
-        let mut jtj = [[0.0; N]; N];
-        let mut jtr = [0.0; N];
-        for (&f, &v) in grille.iter().zip(&voulu) {
-            let mut ligne = [1.0; N];
-            for (i, d) in ligne.iter_mut().take(N - 1).enumerate() {
-                *d = (bande(i, x[i] + pas, f) - bande(i, x[i] - pas, f)) / (2.0 * pas);
-            }
-            let r = v - modele(&x, f);
-            for a in 0..N {
-                jtr[a] += ligne[a] * r;
-                for b in 0..N {
-                    jtj[a][b] += ligne[a] * ligne[b];
-                }
-            }
-        }
-        // Un léger amortissement garde le système inversible même pour une cible plate.
-        for (a, ligne) in jtj.iter_mut().enumerate() {
-            ligne[a] += 1e-9;
-        }
-        let Some(delta) = resoudre(jtj, jtr) else {
-            break;
-        };
-        for (xi, di) in x.iter_mut().zip(delta) {
-            *xi += di;
-        }
-        for g in x.iter_mut().take(N - 1) {
-            *g = g.clamp(-GAIN_MAX_DB, GAIN_MAX_DB);
-        }
-        x[N - 1] = x[N - 1].clamp(-PREAMPLI_MAX_DB, PREAMPLI_MAX_DB);
-    }
-
+    let ajuste = ajuster_cloches(cible, &BANDES_HZ, Q_BANDES);
     // Au centième de dB : une bande qui ne bouge pas vraiment est à plat (pas de filtre).
-    let centieme = |v: f64| {
-        let r = (v * 100.0).round() / 100.0;
-        if r == 0.0 {
-            0.0
-        } else {
-            r
-        }
-    };
-    let mut gains = [0.0; N - 1];
-    for (g, xi) in gains.iter_mut().zip(x) {
-        *g = centieme(xi);
+    // `+ 0.0` change un « -0 » en 0.
+    let centieme = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+    let mut gains = [0.0; BANDES_HZ.len()];
+    for (g, a) in gains.iter_mut().zip(&ajuste.gains_db) {
+        *g = centieme(*a);
     }
     let mut courbe = courbe_10_bandes(gains);
-    courbe.preampli_db = centieme(x[N - 1]);
+    courbe.preampli_db = centieme(ajuste.preampli_db);
     courbe
-}
-
-/// Résout `a · x = b` par élimination de Gauss avec pivot partiel. `None` si le système est
-/// singulier ou si un nombre n'est pas fini.
-fn resoudre<const N: usize>(mut a: [[f64; N]; N], mut b: [f64; N]) -> Option<[f64; N]> {
-    for col in 0..N {
-        let pivot = (col..N).max_by(|&i, &j| a[i][col].abs().total_cmp(&a[j][col].abs()))?;
-        // NaN compris : un pivot qui n'est pas nettement non nul arrête tout.
-        if a[pivot][col].abs().partial_cmp(&1e-300) != Some(std::cmp::Ordering::Greater) {
-            return None;
-        }
-        a.swap(col, pivot);
-        b.swap(col, pivot);
-        let (pivot_ligne, pivot_b) = (a[col], b[col]);
-        for ligne in col + 1..N {
-            let k = a[ligne][col] / pivot_ligne[col];
-            for (case, p) in a[ligne].iter_mut().zip(pivot_ligne).skip(col) {
-                *case -= k * p;
-            }
-            b[ligne] -= k * pivot_b;
-        }
-    }
-    let mut x = [0.0; N];
-    for ligne in (0..N).rev() {
-        let somme: f64 = (ligne + 1..N).map(|c| a[ligne][c] * x[c]).sum();
-        x[ligne] = (b[ligne] - somme) / a[ligne][ligne];
-    }
-    x.iter().all(|v| v.is_finite()).then_some(x)
 }
 
 /// Une décimale, sans « -0.0 ».

@@ -41,8 +41,8 @@ MVP confirmé :
 - Choisir A (un preset existant) et B (variantes automatiques zone par zone, ou un autre preset).
 - Bascule automatique A/B à intervalle réglable (3 s, 5 s, 10 s, 45 s, 2 min, ou une durée au choix de 3 s à 2 min), 3 passages chacun par duel, en alternance, premier côté tiré au hasard.
 - Réponse par raccourcis globaux et mini-fenêtre par-dessus les jeux ; pause, passer et recommencer un duel ; pause automatique pendant les appels Discord ; remise de la référence à la fin.
-- Point de départ : presets de base calculés pour le casque, import depuis AutoEQ (recherche du casque dans la base, gardée en local) ou d'un fichier Peace / Equalizer APO.
-- Résultat proposé comme nouvelle version du profil : elle s'active d'un clic et l'ancienne reste restaurable ; export possible en Peace, Equalizer APO, AutoEQ, Wavelet.
+- Point de départ : presets de base calculés pour le casque, import depuis AutoEQ (recherche du casque dans la base, gardée en local, avec sa courbe mesurée) ou d'un fichier Peace, Equalizer APO ou squig.link.
+- Résultat proposé comme nouvelle version du profil : elle s'active d'un clic et l'ancienne reste restaurable ; export possible en Peace, Equalizer APO, AutoEQ, Wavelet, ou en fiche à recopier pour les applis sans import.
 - Premier lancement avec autotest, puis **duel d'essai** (différence énorme, vérifie de bout en bout que le son change) ; page Diagnostic, page Réglages ; échelle de confiance unique (Indice / Probable / Sûr selon le risque de hasard).
 - **Français et anglais dès la v1** (langue de Windows par défaut, choix au premier lancement et dans Réglages › Général). Textes traduits avec le système de traduction intégré de Slint ; le français, plus long, sert de cas le plus exigeant pour les mises en page.
 - Fiabilité : reprise après plantage ou PC éteint (référence remise au démarrage, réponses gardées, duel interrompu rejoué), détection d'une nouvelle sortie audio (dongle sur un autre port), fermeture de la fenêtre sans couper l'égaliseur (réduction dans la barre des tâches par défaut), désinstallation qui rend le son d'origine.

@@ -38,6 +38,20 @@ fn tracer(courbe: &Courbe, relie: impl Fn(usize) -> bool) -> String {
     chemin
 }
 
+/// Une courbe donnée par des points (fréquence, dB), triés par fréquence : la mesure d'un casque.
+pub fn chemin_de_points(points: impl IntoIterator<Item = (f64, f64)>) -> String {
+    points
+        .into_iter()
+        .enumerate()
+        .map(|(i, (f, db))| {
+            let x = LARGEUR * (f / 20.0).ln() / 1000f64.ln();
+            let y = (HAUTEUR / 2.0 - UNITES_PAR_DB * db).clamp(0.0, HAUTEUR);
+            format!("{} {x:.1} {y:.1}", if i == 0 { "M" } else { "L" })
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Où une zone commence et finit sur la largeur du graphe, de 0 à 1 (même échelle que les
 /// courbes : logarithmique, de 20 Hz à 20 kHz).
 pub fn place_de_zone(zone: Zone) -> (f32, f32) {
@@ -66,6 +80,17 @@ mod tests {
         assert_eq!(p[0], (0.0, 120.0));
         assert_eq!(p[159], (1000.0, 120.0));
         assert!(p.iter().all(|&(_, y)| y == 120.0));
+    }
+
+    #[test]
+    fn des_points_se_placent_comme_les_courbes() {
+        let p = points(&chemin_de_points([
+            (20.0, 0.0),
+            (20_000.0, 6.0),
+            (20_000.0, -90.0),
+        ]));
+        assert_eq!(p, vec![(0.0, 120.0), (1000.0, 60.0), (1000.0, 240.0)]);
+        assert_eq!(chemin_de_points([]), "");
     }
 
     #[test]
