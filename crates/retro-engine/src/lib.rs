@@ -80,6 +80,12 @@ pub trait Moteur: Send {
     fn couper(&mut self) -> Result<(), ErreurMoteur>;
     /// Absent, Inactif ou Actif.
     fn etat(&self) -> EtatMoteur;
+    /// Une autre appli a-t-elle changé la configuration depuis notre dernière courbe, au
+    /// point que ce qu'on entend n'est plus la nôtre (ou plus seulement) ? Toujours faux tant
+    /// qu'on n'a rien appliqué.
+    fn remplace(&self) -> bool {
+        false
+    }
     /// Les sorties audio connues, avec ou sans moteur.
     fn sorties(&self) -> Result<Vec<SortieAudio>, ErreurMoteur>;
     /// Rend la configuration d'origine.

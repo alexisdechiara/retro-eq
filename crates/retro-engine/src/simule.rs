@@ -21,6 +21,7 @@ struct Journal {
     echec: Option<(String, u32)>,
     etat: EtatMoteur,
     sorties: Vec<SortieAudio>,
+    remplace: bool,
 }
 
 /// Moteur pour les tests et pour faire tourner l'appli sans Equalizer APO.
@@ -51,6 +52,7 @@ impl MoteurSimule {
                     nom: "Sortie simulée".into(),
                     moteur_installe: true,
                 }],
+                remplace: false,
             })),
         }
     }
@@ -94,6 +96,12 @@ impl MoteurSimule {
         self.journal().etat = etat;
     }
 
+    /// Fait comme si une autre appli avait remplacé la configuration, jusqu'à la prochaine
+    /// courbe appliquée.
+    pub fn definir_remplace(&self, remplace: bool) {
+        self.journal().remplace = remplace;
+    }
+
     /// Remplace la liste renvoyée par `sorties()`.
     pub fn definir_sorties(&self, sorties: Vec<SortieAudio>) {
         self.journal().sorties = sorties;
@@ -109,6 +117,7 @@ impl MoteurSimule {
         }
         j.appels.push(appel);
         j.etat = nouvel_etat;
+        j.remplace = false;
         Ok(())
     }
 }
@@ -124,6 +133,10 @@ impl Moteur for MoteurSimule {
 
     fn etat(&self) -> EtatMoteur {
         self.journal().etat
+    }
+
+    fn remplace(&self) -> bool {
+        self.journal().remplace
     }
 
     fn sorties(&self) -> Result<Vec<SortieAudio>, ErreurMoteur> {
