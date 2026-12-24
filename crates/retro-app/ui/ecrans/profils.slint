@@ -9,6 +9,7 @@ component Cassette inherits Rectangle {
     in property <bool> choisie;
     in property <int> rang;                      // place dans la liste, à partir de 1 : le raccourci du même rang l'active
     callback choisit();
+    callback active();
     background: choisie ? Theme.selection : survol.has-hover ? Theme.doux : Theme.surface;
     border-radius: 18px;
     border-width: choisie ? 1.5px : 0px;
@@ -16,6 +17,8 @@ component Cassette inherits Rectangle {
     accessible-role: button;
     accessible-label: p.actif ? @tr("{}, profil actif", p.nom) : p.nom;
     accessible-action-default => { root.choisit(); }
+    // Sous le contenu, pour que « Activer » reçoive ses propres clics.
+    survol := TouchArea { mouse-cursor: pointer; clicked => { portee.focus(); root.choisit(); } }
     VerticalLayout {
         padding: 20px;
         spacing: 10px;
@@ -32,9 +35,13 @@ component Cassette inherits Rectangle {
         }
         // Sans bord ni fond : la courbe est ce qui distingue un profil d'un autre.
         EcranCourbe { height: 54px; mini: true; courbe: p.courbe; background: transparent; }
-        Paragraphe { text: p.resume + " · " + @tr("{n} version" | "{n} versions" % p.versions) + " · " + p.date; font-size: 14px; }
+        HorizontalLayout {
+            spacing: 10px;
+            min-height: Theme.cible;
+            Paragraphe { horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; text: p.resume + " · " + @tr("{n} version" | "{n} versions" % p.versions) + " · " + p.date; font-size: 14px; }
+            if !p.actif: Bouton { texte: @tr("Activer"); accessible-label: @tr("Activer {}", p.nom); active => { root.active(); } }
+        }
     }
-    survol := TouchArea { mouse-cursor: pointer; clicked => { portee.focus(); root.choisit(); } }
     // `focus-on-click: false` : voir le commentaire de `Bouton` (composants.slint).
     portee := FocusScope {
         // L'anneau de focus ne s'affiche qu'en navigation au clavier (Tab), pas après un clic
@@ -89,7 +96,6 @@ component Detail inherits Carte {
     Separateur { }
     HorizontalLayout {
         spacing: 10px;
-        if !p.actif: Bouton { texte: @tr("Activer"); genre: GenreBouton.principal; active => { Profils.activer(p.id); } }
         Bouton { texte: @tr("Tester ce profil"); active => { Profils.tester(p.id); } }
         Bouton { texte: @tr("Dupliquer"); genre: GenreBouton.discret; active => { Profils.dupliquer(p.id); } }
         if !root.renomme: Bouton { texte: @tr("Renommer"); genre: GenreBouton.discret; active => { root.nouveau-nom = p.nom; root.renomme = true; } }
@@ -225,7 +231,7 @@ export component EcranProfils inherits VerticalLayout {
             spacing: 10px;
             horizontal-stretch: 1;
             Titre { contenu: @tr("Mes profils"); }
-            Paragraphe { text: @tr("Choisis un profil pour voir ses versions."); }
+            Paragraphe { text: @tr("Active celui que tu veux entendre, ou choisis-en un pour voir ses versions."); }
         }
         VerticalLayout {
             alignment: start;
@@ -261,6 +267,7 @@ export component EcranProfils inherits VerticalLayout {
                 rang: r * colonnes + c + 1;
                 choisie: Profils.liste[r * colonnes + c].id == Profils.choisi;
                 choisit => { Profils.choisir(Profils.liste[r * colonnes + c].id); }
+                active => { Profils.activer(Profils.liste[r * colonnes + c].id); }
             }
         }
     }

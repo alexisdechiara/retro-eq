@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Sons } from "../etat.slint";
-import { TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, Signe, Choix } from "../composants.slint";
+import { TitreSection, Etiquette, Paragraphe, Chiffres, Bouton, GenreBouton, Carte, Pastille, Separateur, Signe, ChoixDuree } from "../composants.slint";
 
 // La forme d'onde d'un morceau et le passage joué en boucle. `reglable` : on glisse le
 // passage, ou un de ses bords ; au clavier, les flèches (avec Maj : la fin seulement).
@@ -143,11 +143,7 @@ export component CarteMusique inherits Carte {
         VerticalLayout {
             spacing: 8px;
             Etiquette { contenu: @tr("Bascule entre A et B"); }
-            Choix {
-                options: [@tr("10 s"), @tr("20 s"), @tr("À chaque tour de boucle")];
-                choisi: Sons.bascule;
-                choisit(i) => { Sons.regler-bascule(i); }
-            }
+            ChoixDuree { boucle: true; secondes: Sons.bascule; choisit(s) => { Sons.regler-bascule(s); } }
         }
     }
 }

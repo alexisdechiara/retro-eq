@@ -1,7 +1,7 @@
 // Le contrat entre Rust et l'interface : Rust remplit ces propriétés, l'interface appelle ces fonctions.
 // Les écrans ne contiennent aucune logique métier.
 
-export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification }
+export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification, pave }
 export enum EtatTest { pret, ecoute, attente-reponse, pause, pause-appel, termine }
 export enum EtatControle { ok, attention, erreur, en-cours }
 // 0 = Indice, 1 = Probable, 2 = Sûr
@@ -18,7 +18,7 @@ export struct LigneJeu { titre: string, note: string, etat: string, libre: bool,
 export struct LigneAppli { nom: string, duels: int, preference: string }
 export struct LigneEcartVolume { titre: string, ecart: string, detail: string }
 export struct LigneEmpreinte { appli: string, duels: int, tendances: string, confiance: int }
-export struct LigneMode { id: string, groupe: string, nom: string, description: string, source: string, duels: string, duree: string, disponible: bool }
+export struct LigneMode { id: string, groupe: string, nom: string, description: string, source: string, duels: int, minutes: int, disponible: bool }
 
 export struct LigneConnue { nom: string, niveau: int }  // −1 jamais testée, puis comme la confiance
 
@@ -70,7 +70,7 @@ export global Test {
     in property <[LigneMode]> modes;
     in-out property <string> mode-choisi: "duels-en-jeu";
     in-out property <bool> precis: false;
-    in-out property <int> intervalle-s: 20;
+    in-out property <int> intervalle-s: 10;
     in-out property <int> zone-choisie: 1;
     in-out property <string> autre-profil: "";
     in-out property <int> verification-choisie: 0;
@@ -84,6 +84,7 @@ export global Test {
     in property <bool> essai: false;              // le test en cours est le duel d'essai du premier lancement (ticket 25)
     in property <bool> reponse-possible: true;   // faux tant que les deux côtés n'ont pas été entendus (ticket 34)
     in property <string> retour: "";             // « A : réponse notée », juste après une réponse
+    in property <int> tour: 0;                   // tournoi : 1 quart, 2 demie, 3 finale ; 0 ailleurs
     in property <string> mode-en-cours: "";      // identifiant du mode du test en cours, vide pour le duel d'essai
     in property <string> touches-mortes: "";     // touches de réponse prises par une autre appli pendant ce test, « F8, F10 » (ticket 30)
     callback demarrer();
@@ -139,7 +140,7 @@ export global Sons {
     in property <string> boucle: "";             // « Boucle 1:14 → 2:10 · 56 s »
     in property <float> position: 0;             // de 0 à 1 dans le morceau
     in property <string> position-texte: "0:00";
-    in property <int> bascule: 2;                // 0 toutes les 10 s, 1 toutes les 20 s, 2 à chaque tour de boucle
+    in property <int> bascule: 0;                // en secondes ; 0 : à chaque tour de boucle
     in property <[LigneEchantillon]> echantillons; // les 14, deux par zone, des graves à l'air
     in property <int> choisi: 0;                 // rang de l'échantillon choisi
     in property <[int]> parcours;                // rang de l'échantillon de chaque étape
@@ -180,6 +181,8 @@ export global Resultat {
     in property <float> preampli-db: 0;
     in property <string> volume: "";             // bilan de l'écart de volume mesuré (ticket 26)
     in property <[LigneEcartVolume]> ecarts-volume; // duels dont l'écart dépasse le seuil
+    in property <int> ecoute: 0;                 // le réglage écouté : 0 aucun, 1 avant, 2 après
+    callback ecouter(int);                       // 1 avant, 2 après ; celui qui joue déjà s'arrête
     callback activer();
     callback revenir-reference();
     callback garder-ancien();                    // ne rien activer, et le dire
@@ -271,7 +274,7 @@ export global Reglages {
     in property <bool> mini-fenetre: true;
     in property <bool> bip: true;
     in property <bool> pause-appels: true;
-    in property <int> intervalle-s: 20;
+    in property <int> intervalle-s: 10;
     in property <[LigneRaccourci]> raccourcis;
     in property <[LigneJeu]> jeux;               // les trois jeux de touches pour répondre
     in property <int> saisie: -1;                // la ligne dont on attend la nouvelle touche, ou −1
@@ -323,6 +326,30 @@ export global MiseAJour {
     in property <string> probleme: "";           // pourquoi la dernière vérification a échoué (vide sinon)
     in property <bool> disponible: false;        // allume la pastille à côté de l’onglet Réglages
     callback verifier();                         // « Vérifier maintenant »
+}
+
+// ----- Le pavé (ADR-0018) -----
+
+export struct PointPave { x: float, y: float }
+
+export global Pave {
+    in property <int> etape: 0;                  // 0 pas commencé, 1 en cours, 2 fini
+    in property <int> essai: 1;
+    in property <float> x: 0;                    // de -1 (moins de graves) à 1
+    in property <float> y: 0;                    // de -1 (moins d’aigus) à 1
+    in property <[PointPave]> essais;            // montrés à la fin seulement
+    in property <float> graves: 0;               // la moyenne, en dB
+    in property <float> aigus: 0;
+    in property <float> ecart: 0;                // le plus grand écart à la moyenne, en dB
+    in property <bool> fiable: false;
+    in property <bool> change: false;            // il y a quelque chose à enregistrer
+    in property <int> ecoute: 0;                 // 0 aucun, 1 avant, 2 après
+    callback commencer();
+    callback bouger(float, float);
+    callback valider();
+    callback abandonner();
+    callback enregistrer();
+    callback ecouter(int);
 }
 
 // ----- Base AutoEQ (ADR-0013) -----

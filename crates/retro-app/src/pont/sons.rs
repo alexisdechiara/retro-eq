@@ -61,9 +61,8 @@ impl Pont {
         let sons = fenetre.global::<Sons>();
         sons.set_chargement(vue.chargement);
         sons.set_bascule(match vue.bascule {
-            BasculeMusique::DixSecondes => 0,
-            BasculeMusique::VingtSecondes => 1,
-            BasculeMusique::TourDeBoucle => 2,
+            BasculeMusique::Secondes(s) => s as i32,
+            BasculeMusique::TourDeBoucle => 0,
         });
         let ecoute = match vue.ecoute {
             Some(CleSon::Echantillon(e)) => e.index() as i32,
@@ -171,8 +170,8 @@ pub(super) fn brancher(fenetre: &FenetrePrincipale, pont: &Rc<RefCell<Pont>>) {
     sons.on_ecouter_musique(move || f(0));
     sons.on_regler_bascule(agir(|p, _, n| {
         p.controleur.regler_bascule_musique(match n {
-            0 => BasculeMusique::DixSecondes,
-            1 => BasculeMusique::VingtSecondes,
+            // Zéro veut dire « à chaque tour de boucle ».
+            s if s > 0 => BasculeMusique::Secondes(s.unsigned_abs()),
             _ => BasculeMusique::TourDeBoucle,
         });
     }));
