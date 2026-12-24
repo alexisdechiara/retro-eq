@@ -77,12 +77,21 @@ impl EntreeBase {
 
     /// L'adresse du fichier de réglages, chaque morceau de chemin encodé pour une URL.
     pub fn url(&self) -> String {
+        self.url_de(&self.nom_de_fichier())
+    }
+
+    /// L'adresse du tableau de la mesure (`<Nom>.csv`), lu par [`crate::mesure_casque`].
+    pub fn url_mesure(&self) -> String {
+        self.url_de(&format!("{}.csv", self.nom))
+    }
+
+    fn url_de(&self, fichier: &str) -> String {
         format!(
             "{URL_RESULTATS}{}/{}/{}/{}",
             encoder_segment(&self.source),
             encoder_segment(&self.dossier),
             encoder_segment(&self.nom),
-            encoder_segment(&self.nom_de_fichier())
+            encoder_segment(fichier)
         )
     }
 

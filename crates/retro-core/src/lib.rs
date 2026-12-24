@@ -20,6 +20,7 @@ pub mod essai;
 pub mod formats;
 pub mod hasard;
 pub mod journal;
+pub mod mesure_casque;
 pub mod mises_a_jour;
 pub mod plan;
 pub mod presets;

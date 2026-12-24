@@ -4,10 +4,13 @@
 //! et écriture ; la lecture d'une courbe `GraphicEQ:` est une approximation par les 10 bandes).
 //! Chaque lecture rend un [`Import`] : la courbe, un nom de profil éventuel et le rapport des
 //! lignes ignorées.
+//! [`fiche`] calcule les valeurs à recopier à la main dans une appli qui n'importe rien.
 //! [`detecter_format`] devine le format d'un fichier.
 
+mod ajustement;
 pub mod autoeq;
 pub mod equalizer_apo;
+pub mod fiche;
 pub mod peace;
 pub mod wavelet;
 
@@ -230,6 +233,19 @@ pub fn detecter_format(contenu: &str, nom_de_fichier: &str) -> Option<Format> {
     None
 }
 
+/// Le nom du casque dans un fichier exporté par l'égaliseur de squig.link :
+/// `Acme H9 Filters` (ou `Acme H9 Graphic Filters`) donne `Acme H9`. Ces fichiers sont écrits
+/// dans la grammaire d'Equalizer APO ; seul leur nom les distingue. Un autre nom est rendu
+/// tel quel.
+pub fn sans_suffixe_squig(nom_sans_extension: &str) -> &str {
+    [" Graphic Filters", " Filters"]
+        .iter()
+        .find_map(|suffixe| nom_sans_extension.strip_suffix(suffixe))
+        .map(str::trim)
+        .filter(|nom| !nom.is_empty())
+        .unwrap_or(nom_sans_extension)
+}
+
 // ---------------------------------------------------------------------------
 // Petits outils partagés par les modules de format.
 // ---------------------------------------------------------------------------
@@ -378,6 +394,24 @@ mod tests {
             detecter_format(&peace::ecrire(&c), "sans-extension"),
             Some(Format::Peace)
         );
+    }
+
+    #[test]
+    fn un_export_de_squig_link_se_lit_et_perd_son_suffixe() {
+        // La forme écrite par l'égaliseur de squig.link : fins de ligne Windows, Q à 3 décimales.
+        let texte = "Preamp: -5.3 dB\r\nFilter 1: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.707\r\n\
+                     Filter 2: ON PK Fc 2200 Hz Gain -3.1 dB Q 1.400\r\n";
+        assert_eq!(
+            detecter_format(texte, "Acme H9 Filters.txt"),
+            Some(Format::EqualizerApo)
+        );
+        let import = equalizer_apo::lire(texte).expect("lecture");
+        assert_eq!(import.courbe.filtres.len(), 2);
+        assert!(!import.partiel);
+        assert_eq!(sans_suffixe_squig("Acme H9 Filters"), "Acme H9");
+        assert_eq!(sans_suffixe_squig("Acme H9 Graphic Filters"), "Acme H9");
+        assert_eq!(sans_suffixe_squig("Mon casque"), "Mon casque");
+        assert_eq!(sans_suffixe_squig(" Filters"), " Filters");
     }
 
     #[test]
