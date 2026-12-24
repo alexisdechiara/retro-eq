@@ -11,7 +11,7 @@ Alexis a demandé l'import de la « base de données des visualiseurs », préci
 
 - **Avec import** : pas de nouveau format. Poweramp et EasyEffects lisent déjà notre export AutoEQ.
 - **Sans import** (INZONE Hub, Sound Connect, Spotify, SteelSeries Sonar) : une fiche texte « à recopier ». On cherche par moindres carrés les gains des curseurs qui approchent le mieux la courbe, bornés à ±10 dB et arrondis au décibel. La fiche annonce l'écart maximal qui reste.
-- La largeur exacte des curseurs de Sony et de Spotify n'est pas documentée : elle est supposée. La fiche est donc une approximation, à vérifier à l'oreille (ticket 40).
+- La largeur exacte des curseurs de Sony et de Spotify n'est pas documentée : elle est supposée. La fiche est donc une approximation, à vérifier à l'oreille (ticket 41).
 
 ## Options écartées
 

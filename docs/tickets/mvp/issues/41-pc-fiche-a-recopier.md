@@ -3,7 +3,7 @@
 Status: ready-for-human
 Type: task
 
-Rien ici n'a été essayé avec les vraies applis (ADR-0018).
+Rien ici n'a été essayé avec les vraies applis (ADR-0021).
 
 1. Mes profils › Exporter › « À recopier » : ouvrir le fichier et entrer les dix valeurs dans INZONE Hub.
 2. Couper l'égaliseur de Retro EQ pendant l'écoute, sinon les deux réglages s'additionnent.
