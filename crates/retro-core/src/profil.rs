@@ -23,6 +23,8 @@ pub enum Origine {
     Test { test_id: String },
     /// Un résultat de test dont on n'a gardé que ce qu'un test à l'aveugle (ABX) a confirmé.
     Verification,
+    /// Placée à l'oreille sur le pavé graves / aigus.
+    Pave,
 }
 
 /// Un état figé d'un profil.

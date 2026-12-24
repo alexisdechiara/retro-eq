@@ -1456,3 +1456,69 @@ msgstr "Both are at the same volume. Click again to stop: nothing is activated y
 
 msgid "Volume perçu (estimé)"
 msgstr "Perceived volume (estimated)"
+
+msgid "Pavé d’écoute : flèches pour déplacer le point, Entrée pour valider"
+msgstr "Listening pad: arrow keys to move the dot, Enter to confirm"
+
+msgid "moins de graves"
+msgstr "less bass"
+
+msgid "plus de graves"
+msgstr "more bass"
+
+msgid "plus d’aigus"
+msgstr "more treble"
+
+msgid "moins d’aigus"
+msgstr "less treble"
+
+msgid "Le pavé"
+msgstr "The pad"
+
+msgid "Place le point là où le son te plaît"
+msgstr "Put the dot where you like the sound"
+
+msgid "Lance une musique ou un jeu que tu connais bien. Tu déplaces un point : à droite plus de graves, en haut plus d’aigus. Tu le fais trois fois, et Retro EQ garde la moyenne."
+msgstr "Play some music or a game you know well. You move a dot: right for more bass, up for more treble. You do it three times, and Retro EQ keeps the average."
+
+msgid "Le volume baisse un peu pendant l’écoute, pour rester le même partout sur le pavé. Ton profil ne change que si tu enregistres."
+msgstr "The volume drops a little while you listen, so it stays the same all over the pad. Your profile only changes if you save."
+
+msgid "Essai {} sur 3"
+msgstr "Try {} of 3"
+
+msgid "Écoute, déplace, écoute encore."
+msgstr "Listen, move, listen again."
+
+msgid "Nouveau départ, et le pavé s’est décalé : fie-toi à ton oreille, pas à l’endroit."
+msgstr "Fresh start, and the pad has shifted: trust your ear, not the spot."
+
+msgid "C’est là"
+msgstr "That’s it"
+
+msgid "Ton réglage actuel te convient déjà"
+msgstr "Your current setting already suits you"
+
+msgid "Tes trois essais se confirment"
+msgstr "Your three tries agree"
+
+msgid "Tes essais s’écartent"
+msgstr "Your tries differ"
+
+msgid "Graves {} · Aigus {}"
+msgstr "Bass {} · Treble {}"
+
+msgid "Jusqu’à {} dB entre un essai et la moyenne. Recommence sur un son que tu connais mieux, ou enregistre et vérifie avec les duels."
+msgstr "Up to {} dB between a try and the average. Start again with a sound you know better, or save and check with duels."
+
+msgid "Points turquoise : tes essais. Point ambre : la moyenne. Pour affiner à l’aveugle, continue avec les duels en jeu."
+msgstr "Teal dots: your tries. Amber dot: the average. To refine blind, carry on with in-game duels."
+
+msgid "La moyenne de tes essais tombe sur le son que tu as déjà. Pour affiner, essaie les duels en jeu."
+msgstr "The average of your tries lands on the sound you already have. To refine, try the in-game duels."
+
+msgid "Enregistrer et activer"
+msgstr "Save and activate"
+
+msgid "Recommencer"
+msgstr "Start over"

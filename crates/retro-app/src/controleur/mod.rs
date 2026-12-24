@@ -15,6 +15,7 @@ mod dates;
 mod debut;
 mod essai;
 mod mises_a_jour;
+mod pave;
 mod rangement;
 mod sons;
 #[cfg(test)]
@@ -44,7 +45,7 @@ use retro_core::{
     EtatTest, Evenement, EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel,
     HistoriquePlan, Journal, Langue, Mode, Navigation, Origine, ParametresTest, Profil,
     RaisonPause, ReglagesAppli, ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon,
-    Stimulus, Touches, Version, Zone,
+    Stimulus, Touches, Version, Zone, ESSAIS_PAVE,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -273,6 +274,8 @@ pub struct Controleur {
     resultat: Option<DernierResultat>,
     /// Le réglage écouté sur l'écran Résultat, s'il y en a un (voir `avant_apres.rs`).
     avant_apres: Option<AvantApres>,
+    /// La séance de pavé (voir `pave.rs`).
+    pave: Option<pave::SeancePave>,
     /// Le spectre de ce qui joue, **sans** l'effet de notre égaliseur (ADR-0006).
     spectre: Spectre,
     /// La courbe que le moteur fait entendre en ce moment (à plat si rien n'est écrit).
@@ -431,6 +434,7 @@ impl Controleur {
             touches_mortes_annoncees: None,
             bilan_essai: None,
             avant_apres: None,
+            pave: None,
             verification: None,
             bilan_verification: None,
             sons: sons::Etat::default(),
@@ -866,6 +870,10 @@ impl Controleur {
         self.generation_moteur += 1;
         // Toute autre courbe met fin à l'écoute avant / après.
         self.avant_apres = None;
+        // Et à une séance de pavé : son point ne s'entend plus.
+        if self.pave.as_ref().is_some_and(|s| !s.finie()) {
+            self.pave = None;
+        }
         // Le moteur vient d'accepter ce que le contrôleur voulait : plus rien à retenter.
         self.reference_a_remettre = None;
     }
@@ -2095,6 +2103,7 @@ impl Controleur {
     /// retentée. Sans effet sinon, et sans risque si on l'appelle deux fois.
     pub fn avant_de_quitter(&mut self, t: u64) {
         self.arreter_avant_apres(t);
+        self.arreter_pave(t);
         if self.test_en_cours() {
             self.mettre_en_pause(t);
         }
@@ -2319,6 +2328,8 @@ impl Controleur {
                 (essais, textes::minutes_verification(essais))
             }
             "audition" => (0, 0),
+            // Une minute par essai, d'après l'usage prévu.
+            "pave" => (ESSAIS_PAVE as u32, ESSAIS_PAVE as u32),
             _ => {
                 let duels = nombre_duels(mode, self.choix.precis);
                 (

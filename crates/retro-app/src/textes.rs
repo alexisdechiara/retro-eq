@@ -285,6 +285,18 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
     };
     vec![
         m(
+            "pave",
+            trouver,
+            choisir(l, "Le pavé", "The pad"),
+            choisir(
+                l,
+                "Déplace un point jusqu’à ce que ça te plaise. Le plus rapide pour trouver une direction.",
+                "Move a dot until you like what you hear. The fastest way to find a direction.",
+            ),
+            pc,
+            true,
+        ),
+        m(
             "duels-en-jeu",
             trouver,
             choisir(l, "Duels en jeu", "In-game duels"),
@@ -1034,6 +1046,7 @@ pub fn origine(origine: &Origine, l: Langue) -> String {
         .to_string(),
         Origine::Test { .. } => choisir(l, "Issue d’un test", "From a test").to_string(),
         Origine::Verification => choisir(l, "Vérifiée à l’aveugle", "Verified blind").to_string(),
+        Origine::Pave => choisir(l, "Placée sur le pavé", "Placed on the pad").to_string(),
     }
 }
 
@@ -1056,6 +1069,7 @@ pub fn resume_profil(origine_active: &Origine, l: Langue) -> String {
         Origine::Manuel => choisir(l, "Réglé à la main", "Set by hand").to_string(),
         Origine::Test { .. } => choisir(l, "Issu d’un test", "From a test").to_string(),
         Origine::Verification => choisir(l, "Vérifié à l’aveugle", "Verified blind").to_string(),
+        Origine::Pave => choisir(l, "Placé sur le pavé", "Placed on the pad").to_string(),
     }
 }
 

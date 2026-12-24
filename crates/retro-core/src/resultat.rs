@@ -194,7 +194,7 @@ fn meme_filtre(a: &Filtre, b: &Filtre) -> bool {
 
 /// Ajoute `nouveau` aux filtres : fusionné (gains additionnés) avec un filtre identique s'il
 /// existe, et retiré si la somme s'annule.
-fn ajouter_fusionne(filtres: &mut Vec<Filtre>, nouveau: Filtre) {
+pub(crate) fn ajouter_fusionne(filtres: &mut Vec<Filtre>, nouveau: Filtre) {
     match filtres.iter().position(|f| meme_filtre(f, &nouveau)) {
         Some(i) => {
             filtres[i].gain_db += nouveau.gain_db;

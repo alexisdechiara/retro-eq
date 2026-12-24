@@ -21,6 +21,7 @@ pub mod formats;
 pub mod hasard;
 pub mod journal;
 pub mod mises_a_jour;
+pub mod pave;
 pub mod plan;
 pub mod presets;
 pub mod profil;
@@ -47,6 +48,7 @@ pub use empreinte::{empreinte, GoutsAppli, TendanceAppli};
 pub use essai::{duel_d_essai, BilanEssai, DuelDEssai, IssueEssai, GRAVES_EN_PLUS_DB};
 pub use hasard::{Hasard, HasardGraine, HasardReel};
 pub use journal::{Entree, Journal, LectureJournal, RaisonPause};
+pub use pave::{Pave, PointPave, ResultatPave, ESSAIS_PAVE};
 pub use plan::{
     duel_verification, plan, plan_avec_historique, retirer_duel, Cote, Couple, DuelPrevu,
     HistoriquePlan, Mode, Preference, Reponse, Sujet, DUELS_PAR_ETAPE,

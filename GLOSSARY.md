@@ -12,7 +12,7 @@ _À éviter_ : tour, écoute, séquence
 
 **Duel** :
 La comparaison de deux versions, A et B, faite de 3 passages de chacune et close par une réponse.
-_À éviter_ : comparaison, manche, round, essai
+_À éviter_ : comparaison, manche, round, essai (qui désigne un placement du point sur le pavé)
 
 **Duel de contrôle** :
 Un duel dont les deux versions sont identiques, glissé dans un test pour mesurer la part de hasard dans les réponses.
@@ -29,6 +29,10 @@ _À éviter_ : vote, avis, résultat
 **Test** :
 Une série de duels qui part d'une référence et aboutit à une nouvelle version d'un profil.
 _À éviter_ : session, campagne
+
+**Pavé** :
+L'écran où l'on place un point à l'oreille, graves de gauche à droite et aigus de bas en haut. Il aboutit à une version, sans duel.
+_À éviter_ : joystick, matrice, test du pavé
 
 **Référence** :
 La version active avant le test, celle qu'on retrouve toujours quand le test s'arrête, quelle qu'en soit la raison.

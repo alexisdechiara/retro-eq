@@ -38,6 +38,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+mod pave;
 mod touches;
 
 /// Nombre de barres du visualiseur.
@@ -440,11 +441,7 @@ impl Pont {
                 resultat.set_courbe_reference(chemin_en_tirets(&vue.courbe_reference).into());
                 resultat.set_courbe_nouvelle(chemin_svg(&vue.courbe_nouvelle).into());
                 resultat.set_active(vue.active);
-                resultat.set_ecoute(match c.avant_apres() {
-                    None => 0,
-                    Some(AvantApres::Avant) => 1,
-                    Some(AvantApres::Apres) => 2,
-                });
+                resultat.set_ecoute(AvantApres::code(c.avant_apres()));
                 resultat.set_recommandee(vue.recommandee);
                 resultat.set_preampli_db(vue.preampli_db as f32);
                 // Écart de volume mesuré (ticket 26). Un modèle neuf à chaque fois : ces
@@ -598,6 +595,7 @@ impl Pont {
 
     fn synchroniser_nouveau_test(&self, fenetre: &FenetrePrincipale) {
         self.synchroniser_sons(fenetre);
+        self.synchroniser_pave(fenetre);
         self.synchroniser_modes(self.controleur.langue());
         let vue = self.controleur.vue_nouveau_test();
         let test = fenetre.global::<Test>();
@@ -839,13 +837,15 @@ impl Pont {
         }
 
         self.relever_choix(fenetre);
-        // Quitter l'écran Résultat remet la courbe du jour.
+        // Quitter l'écran où l'on écoute remet la courbe du jour.
+        let ecran = fenetre.global::<Appli>().get_ecran();
         if self.controleur.avant_apres().is_some()
-            && fenetre.global::<Appli>().get_ecran() != Ecran::Resultat
+            && !matches!(ecran, Ecran::Resultat | Ecran::Pave)
         {
             self.controleur.arreter_avant_apres(t);
             self.synchroniser(fenetre);
         }
+        self.suivre_pave(fenetre, ecran, t);
         let autoeq_fini = self.relever_autoeq(fenetre, t);
         if agi || autoeq_fini {
             self.synchroniser(fenetre);
@@ -954,8 +954,11 @@ impl Pont {
         } else {
             self.dernier_appel = false;
             // Le son qui joue sert aussi à mettre « avant » et « après » au même volume.
-            if fenetre.global::<Appli>().get_ecran() == Ecran::Resultat
-                && self.mesure.niveau_db() > -70.0
+            // Et à garder le même volume partout sur le pavé.
+            if matches!(
+                fenetre.global::<Appli>().get_ecran(),
+                Ecran::Resultat | Ecran::Pave
+            ) && self.mesure.niveau_db() > -70.0
             {
                 self.controleur.maj_spectre(self.mesure.spectre().clone());
             }
@@ -998,6 +1001,14 @@ impl Pont {
             Action::Annuler => c.annuler_reponse(t),
             Action::DemarrerOuReprendre => {
                 self.relever_choix(fenetre);
+                // Le pavé demande la souris : la touche ouvre son écran au lieu de lancer.
+                if !self.controleur.test_en_cours()
+                    && self.choix.as_ref().is_some_and(|c| c.mode == "pave")
+                {
+                    montrer_fenetre(fenetre);
+                    fenetre.global::<Appli>().set_ecran(Ecran::Pave);
+                    return;
+                }
                 if self.controleur.demarrer_ou_reprendre(t) {
                     fenetre.global::<Appli>().set_ecran(self.ecran_du_test());
                 }
@@ -1032,6 +1043,7 @@ impl Pont {
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
+    /// - `pave:<n>` : commence le pavé et valide n essais ;
     /// - `couper` : coupe l'égaliseur, ou le remet ;
     /// - `musique:<chemin>` : choisit un morceau et attend qu'il soit lu ; `etape` passe
     ///   l'étape du parcours en cours ;
@@ -1077,6 +1089,13 @@ impl Pont {
                 }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
+                "pave" => {
+                    self.controleur.commencer_pave(t);
+                    for _ in 0..a.parse().unwrap_or(0) {
+                        self.controleur.bouger_pave(0.4, -0.2);
+                        self.controleur.valider_pave(t);
+                    }
+                }
                 "couper" => self.controleur.basculer_egaliseur(),
                 "mode" => fenetre.global::<Test>().set_mode_choisi(a.into()),
                 "test" => {
@@ -1716,14 +1735,37 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let t = p.maintenant();
         p.controleur.revenir_reference(t);
     }));
+    let pave = fenetre.global::<Pave>();
+    pave.on_commencer(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.commencer_pave(t);
+    }));
+    pave.on_bouger(agir!(|p, f, x, y| {
+        p.controleur.bouger_pave(f64::from(x), f64::from(y));
+    }));
+    pave.on_valider(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.valider_pave(t);
+    }));
+    pave.on_abandonner(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.arreter_pave(t);
+    }));
+    pave.on_enregistrer(agir!(|p, f| {
+        let t = p.maintenant();
+        if p.controleur.enregistrer_pave(t) {
+            f.global::<Appli>().set_ecran(Ecran::Accueil);
+        }
+    }));
+    pave.on_ecouter(agir!(|p, f, lequel| {
+        let t = p.maintenant();
+        p.controleur
+            .ecouter_avant_apres(AvantApres::depuis(lequel), t);
+    }));
     resultat.on_ecouter(agir!(|p, f, lequel| {
         let t = p.maintenant();
-        let lequel = if lequel == 1 {
-            AvantApres::Avant
-        } else {
-            AvantApres::Apres
-        };
-        p.controleur.ecouter_avant_apres(lequel, t);
+        p.controleur
+            .ecouter_avant_apres(AvantApres::depuis(lequel), t);
     }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);
@@ -1861,6 +1903,7 @@ fn fermer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
         pont.controleur.arreter_ecoute();
         let t = pont.maintenant();
         pont.controleur.arreter_avant_apres(t);
+        pont.controleur.arreter_pave(t);
         pont.synchroniser(fenetre);
         let _ = fenetre.hide();
     } else {

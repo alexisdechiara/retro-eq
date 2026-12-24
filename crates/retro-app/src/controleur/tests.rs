@@ -18,6 +18,7 @@ mod debut;
 // Les tests des tickets 26 à 28, dans leur propre fichier (`tests/mesures_versions_empreinte.rs`) :
 // un sous-module voit les outils privés de celui-ci (`Banc`, `jouer`…).
 mod mesures_versions_empreinte;
+mod pave;
 mod rangement;
 
 // Les tests qui apportent leur propre son.

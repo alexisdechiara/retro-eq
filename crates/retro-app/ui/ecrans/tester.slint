@@ -199,7 +199,7 @@ export component Tester inherits VerticalLayout {
 
     pure function resume(m: LigneMode) -> string {
         return m.duels == 0 ? ""
-            : m.id == "abx" ? @tr("{} essais · {} min", m.duels, m.minutes)
+            : m.id == "abx" || m.id == "pave" ? @tr("{} essais · {} min", m.duels, m.minutes)
             : @tr("{} duels · {} min", m.duels, m.minutes);
     }
 
@@ -210,7 +210,7 @@ export component Tester inherits VerticalLayout {
             : id == "echantillons" ? Theme.ok
             : id == "une-zone" ? Theme.rouille
             : id == "profil-contre-profil" ? Theme.bleu
-            : id == "abx" ? Theme.jaune
+            : id == "abx" || id == "pave" ? Theme.jaune
             : Theme.discret;
     }
 
@@ -288,7 +288,7 @@ export component Tester inherits VerticalLayout {
                             texte: @tr("Préparer ce test");
                             genre: GenreBouton.principal;
                             actif: m.disponible;
-                            active => { Appli.aller(Ecran.nouveau-test); }
+                            active => { Appli.aller(m.id == "pave" ? Ecran.pave : Ecran.nouveau-test); }
                         }
                     }
                 }

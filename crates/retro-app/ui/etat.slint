@@ -1,7 +1,7 @@
 // Le contrat entre Rust et l'interface : Rust remplit ces propriétés, l'interface appelle ces fonctions.
 // Les écrans ne contiennent aucune logique métier.
 
-export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification }
+export enum Ecran { demarrage, accueil, tester, nouveau-test, duels, resultat, profils, egaliseur, visualiseur, reglages, diagnostic, a-propos, essai, verification, pave }
 export enum EtatTest { pret, ecoute, attente-reponse, pause, pause-appel, termine }
 export enum EtatControle { ok, attention, erreur, en-cours }
 // 0 = Indice, 1 = Probable, 2 = Sûr
@@ -325,6 +325,30 @@ export global MiseAJour {
     in property <string> probleme: "";           // pourquoi la dernière vérification a échoué (vide sinon)
     in property <bool> disponible: false;        // allume la pastille à côté de l’onglet Réglages
     callback verifier();                         // « Vérifier maintenant »
+}
+
+// ----- Le pavé (ADR-0018) -----
+
+export struct PointPave { x: float, y: float }
+
+export global Pave {
+    in property <int> etape: 0;                  // 0 pas commencé, 1 en cours, 2 fini
+    in property <int> essai: 1;
+    in property <float> x: 0;                    // de -1 (moins de graves) à 1
+    in property <float> y: 0;                    // de -1 (moins d’aigus) à 1
+    in property <[PointPave]> essais;            // montrés à la fin seulement
+    in property <float> graves: 0;               // la moyenne, en dB
+    in property <float> aigus: 0;
+    in property <float> ecart: 0;                // le plus grand écart à la moyenne, en dB
+    in property <bool> fiable: false;
+    in property <bool> change: false;            // il y a quelque chose à enregistrer
+    in property <int> ecoute: 0;                 // 0 aucun, 1 avant, 2 après
+    callback commencer();
+    callback bouger(float, float);
+    callback valider();
+    callback abandonner();
+    callback enregistrer();
+    callback ecouter(int);
 }
 
 // ----- Base AutoEQ (ADR-0013) -----

@@ -824,3 +824,37 @@ fn cliquer_une_zone_de_la_courbe_ouvre_ses_duels_et_propose_de_la_retester() {
     assert_eq!(Test::get(&f).get_zone_choisie(), 1);
     assert!(matches!(vers.get(), Ecran::NouveauTest));
 }
+
+#[test]
+fn sur_le_pave_le_point_suit_la_souris_et_les_fleches() {
+    let f = fenetre_principale();
+    let pave = f.global::<crate::Pave>();
+    f.global::<Appli>().set_ecran(Ecran::Pave);
+    pave.set_etape(1);
+    let places = Rc::new(RefCell::new(Vec::new()));
+    let vues = places.clone();
+    pave.on_bouger(move |x, y| vues.borrow_mut().push((x, y)));
+    let surface = trouve(
+        &f,
+        "Pavé d’écoute : flèches pour déplacer le point, Entrée pour valider",
+    );
+    let c = centre(&surface);
+    appuie(&f, c);
+    // À droite et en haut : plus de graves, plus d'aigus.
+    fenetre_glisse(&f, LogicalPosition::new(c.x + 200., c.y - 100.));
+    relache(&f, LogicalPosition::new(c.x + 200., c.y - 100.));
+    touche(&f, &char::from(slint::platform::Key::LeftArrow).to_string());
+    let vues = places.borrow();
+    let premier = vues.first().expect("l'appui place le point");
+    assert!(premier.0.abs() < 0.01 && premier.1.abs() < 0.01);
+    let avant_dernier = vues[vues.len() - 2];
+    assert!(avant_dernier.0 > 0.2 && avant_dernier.1 > 0.2, "{vues:?}");
+    let dernier = vues[vues.len() - 1];
+    assert!((dernier.0 + 0.04).abs() < 0.001, "{vues:?}");
+
+    let validations = Rc::new(Cell::new(0));
+    let n = validations.clone();
+    pave.on_valider(move || n.set(n.get() + 1));
+    clique(&f, "C’est là");
+    assert_eq!(validations.get(), 1);
+}
