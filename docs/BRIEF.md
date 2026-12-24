@@ -22,7 +22,7 @@ Mon matériel : Sony INZONE H9 II via son dongle USB, PC Windows. Je suis dével
 
 ## Règles produit à respecter dans le code
 
-- **Test à l'aveugle** : A et B sont tirées au hasard à chaque duel. 3 passages de chacune, intervalle réglable de 10 s à 2 min (20 s par défaut).
+- **Test à l'aveugle** : A et B sont tirées au hasard à chaque duel. 3 passages de chacune, intervalle réglable de 3 s à 2 min (10 s par défaut).
 - **Volume égalisé pendant les tests** : A et B sont mises au même volume perçu, la compensation étant calculée puis vérifiée sur ce qui joue. Au quotidien : préampli automatique (le plus petit qui évite la saturation).
 - **Bascule sans clic** : fondu court. À mesurer avec Equalizer APO.
 - **Réversible** : la version B ne doit jamais rester active. Après un plantage ou si le PC s'éteint, la référence est remise au démarrage suivant. Chaque réponse est enregistrée dès l'appui sur la touche. Chaque test crée une nouvelle version du profil ; un profil ne s'efface qu'en passant par les archives puis la corbeille (ADR-0014).

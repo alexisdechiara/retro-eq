@@ -2,7 +2,7 @@
 
 Alexis trouvait l'appli lourde visuellement (23/12/2026). Presque tout était dans une carte avec bord et ombre, les titres et étiquettes étaient en capitales espacées, et chaque écran montrait en même temps toutes ses actions et toutes ses explications.
 
-Décision, prise par Claude pendant l'absence d'Alexis et **à valider par lui** : l'option B de trois maquettes. L'univers « Station Pilleur » reste (couleurs, Antonio, cassettes), avec ces règles :
+Décision : l'option B de trois maquettes, construite par Claude pendant l'absence d'Alexis, puis fusionnée par lui. Pour l'écran de duel, il a préféré l'option C (ADR-0017). L'univers « Station Pilleur » reste (couleurs, Antonio, cassettes), avec ces règles :
 
 - **Un bord veut dire quelque chose** : choisi, en lecture (couleur du côté) ou en alerte. Une carte n'a sinon ni bord ni ombre.
 - **Un seul élément en relief par écran** : le bouton principal. Les touches de clavier sont un simple contour.
@@ -11,7 +11,7 @@ Décision, prise par Claude pendant l'absence d'Alexis et **à valider par lui**
 - **Ce qui prévient reste visible** : alertes, écarts de volume, duels de contrôle, touches prises par une autre appli ne sont jamais repliés.
 - **Une information n'est écrite qu'une fois par écran.**
 
-Sur les écrans : Tester ne dessine que la cassette du lecteur, les autres sont des tranches rangées par groupe ; les Réglages montrent une partie à la fois ; la platine tient sur une ligne ; Nouveau test n'affiche plus les platines au repos.
+Sur les écrans : Tester ne dessine que la cassette du lecteur, les autres sont des tranches rangées par groupe ; les Réglages montrent une partie à la fois ; Nouveau test n'affiche plus les platines au repos.
 
 ## Options écartées
 
