@@ -15,3 +15,7 @@ Après son premier essai, Alexis a choisi d'ajouter avant la 0.1.0 le Test à l'
 - **Décoder** : Media Foundation, livré avec Windows, plutôt qu'une bibliothèque de plus.
 - **Droits des échantillons** : aucun enregistrement n'est distribué. Les sons sont fabriqués par le programme.
 - **Boucler et caler la bascule** : le lecteur boucle sur un passage, et l'intervalle de bascule peut être la durée de ce passage.
+
+## Note du 24/12/2026 : le pavé et le tournoi
+
+Deux façons de plus de trouver un point de départ : le pavé (ADR-0018) et le tournoi (ADR-0019).

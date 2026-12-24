@@ -1182,7 +1182,7 @@ impl Pont {
     /// que l'interface ne fait jamais (le test doit rester à l'aveugle) : c'est un outil
     /// pour fabriquer un résultat lisible sur une capture, rien d'autre.
     fn reponse_qui_aime_les_graves(&self) -> Reponse {
-        use retro_core::{Entree, LectureJournal, Sens, Sujet, Zone};
+        use retro_core::{Entree, LectureJournal, Sens, Signature, Sujet, Zone};
         let dossier = self.controleur.dossier_donnees().join("tests");
         let dernier = std::fs::read_dir(dossier)
             .ok()
@@ -1194,6 +1194,7 @@ impl Pont {
         for entree in lecture.entrees {
             match entree {
                 Entree::TestDemarre { plan, .. } => duels = plan,
+                Entree::PlanEcourte { duel, .. } => duels.truncate(duel as usize),
                 Entree::DuelVerificationAjoute { duel, .. } => duels.push(duel),
                 Entree::DuelRetire { duel, prevu, .. } => {
                     if let Some(place) = duels.get_mut(duel as usize) {
@@ -1213,6 +1214,15 @@ impl Pont {
                 sens,
             } => sens == Sens::Plus,
             Sujet::Verification => true,
+            // Au tournoi, il ne départage que la signature « graves en avant ».
+            Sujet::Rencontre {
+                seconde: Signature::Graves,
+                ..
+            } => true,
+            Sujet::Rencontre {
+                premiere: Signature::Graves,
+                ..
+            } => false,
             _ => return Reponse::Pareil,
         };
         match (variante, duel.reference_est_a) {
@@ -1318,6 +1328,7 @@ fn pousser_duels(test: &Test, vue: &VueDuels) {
     });
     test.set_duel(vue.duel as i32);
     test.set_total(vue.total as i32);
+    test.set_tour(vue.tour);
     test.set_cote_actif(vue.cote_actif);
     test.set_passages_a(i32::from(vue.passages_a));
     test.set_passages_b(i32::from(vue.passages_b));

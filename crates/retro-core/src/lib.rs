@@ -30,6 +30,7 @@ pub mod resultat;
 pub mod son;
 pub mod synthese;
 pub mod touches;
+pub mod tournoi;
 pub mod zone;
 
 pub use abx::{
@@ -62,4 +63,5 @@ pub use resultat::{
 };
 pub use son::{Echantillon, SourceSon};
 pub use touches::{Combinaison, Commande, JeuDeTouches, Refus, Touches};
+pub use tournoi::{sans_preference, BilanTournoi, Signature, Tour, DUELS_TOURNOI};
 pub use zone::{filtre_de_zone, variante, ReglagesVariantes, Sens, Zone};

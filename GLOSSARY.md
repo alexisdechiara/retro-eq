@@ -34,6 +34,14 @@ _À éviter_ : session, campagne
 L'écran où l'on place un point à l'oreille, graves de gauche à droite et aigus de bas en haut. Il aboutit à une version, sans duel.
 _À éviter_ : joystick, matrice, test du pavé
 
+**Tournoi** :
+Un test de sept duels où huit signatures s'éliminent jusqu'à la finale.
+_À éviter_ : championnat, bracket
+
+**Signature** :
+Un caractère de son du tournoi (chaud, clair, en V…), fait de plusieurs filtres ajoutés à la référence.
+_À éviter_ : preset, style, courbe
+
 **Référence** :
 La version active avant le test, celle qu'on retrouve toujours quand le test s'arrête, quelle qu'en soit la raison.
 _À éviter_ : preset d'origine, base, original
@@ -43,7 +51,7 @@ Une version candidate fabriquée à partir de la référence pour lui être oppo
 _À éviter_ : candidat, proposition, mutation
 
 **Zone** :
-Une plage de fréquences nommée du spectre, par exemple « Graves · 60–250 Hz ». Une variante ne diffère de la référence que dans une zone.
+Une plage de fréquences nommée du spectre, par exemple « Graves · 60–250 Hz ». Une variante ne diffère de la référence que dans une zone (au tournoi, ce sont des signatures).
 _À éviter_ : bande (qui désigne un fader de l'égaliseur), région, plage
 
 **Bande** :

@@ -213,6 +213,12 @@ impl Deroulement {
                     d.applis_duel.clear();
                     entame = false;
                 }
+                Entree::PlanEcourte { duel, .. } => {
+                    if !est_courant(duel) || d.verification_ajoutee {
+                        return Err(incoherent("plan écourté ailleurs qu'au duel courant"));
+                    }
+                    d.plan.truncate(*duel as usize);
+                }
                 Entree::DuelVerificationAjoute { duel, .. } => {
                     if d.verification_ajoutee || d.duel_courant().is_some() {
                         return Err(incoherent(

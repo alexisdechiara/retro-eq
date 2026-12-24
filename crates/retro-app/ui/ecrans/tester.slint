@@ -205,7 +205,7 @@ export component Tester inherits VerticalLayout {
 
     pure function teinte(id: string) -> color {
         return id == "duels-en-jeu" ? Theme.a
-            : id == "parcours" ? Theme.ambre
+            : id == "parcours" || id == "tournoi" ? Theme.ambre
             : id == "musique" ? Theme.b
             : id == "echantillons" ? Theme.ok
             : id == "une-zone" ? Theme.rouille

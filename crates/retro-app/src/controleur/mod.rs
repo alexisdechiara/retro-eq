@@ -45,7 +45,7 @@ use retro_core::{
     EtatTest, Evenement, EvenementAbx, FadersEtSupplementaires, HasardGraine, HasardReel,
     HistoriquePlan, Journal, Langue, Mode, Navigation, Origine, ParametresTest, Profil,
     RaisonPause, ReglagesAppli, ReglagesTest, ReglagesVariantes, Reponse, ResultatTest, SourceSon,
-    Stimulus, Touches, Version, Zone, ESSAIS_PAVE,
+    Stimulus, Sujet, Touches, Tour, Version, Zone, DUELS_TOURNOI, ESSAIS_PAVE,
 };
 use retro_dsp::{Courbe, Spectre};
 use retro_engine::{ErreurMoteur, EtatMoteur, Moteur, SortieAudio};
@@ -254,6 +254,14 @@ struct DernierResultat {
     duels: Vec<DuelClos>,
 }
 
+impl DernierResultat {
+    fn est_tournoi(&self) -> bool {
+        self.duels
+            .iter()
+            .any(|d| matches!(d.sujet, Sujet::Rencontre { .. }))
+    }
+}
+
 /// Voir la documentation du module.
 pub struct Controleur {
     depot: Depot,
@@ -327,6 +335,7 @@ fn nombre_duels(mode: &str, precis: bool) -> u32 {
         "duels-en-jeu" | "musique" if precis => 30,
         "duels-en-jeu" | "musique" => 12,
         "parcours" => 21,
+        "tournoi" => DUELS_TOURNOI as u32,
         "echantillons" => 6,
         _ if precis => 12,
         _ => 6,
@@ -1644,6 +1653,7 @@ impl Controleur {
                 None,
             )),
             "parcours" => Ok((Mode::Parcours, None)),
+            "tournoi" => Ok((Mode::Tournoi, None)),
             "profil-contre-profil" => {
                 let autre = self
                     .profils
@@ -1674,10 +1684,7 @@ impl Controleur {
             let Ok(lecture) = self.depot.lire_journal(&id) else {
                 continue;
             };
-            let Some(Entree::TestDemarre {
-                profil_id: p, plan, ..
-            }) = lecture.entrees.first()
-            else {
+            let Some(Entree::TestDemarre { profil_id: p, .. }) = lecture.entrees.first() else {
                 continue;
             };
             let resultat = lecture.entrees.iter().find_map(|e| match e {
@@ -1685,7 +1692,10 @@ impl Controleur {
                 _ => None,
             });
             if let (true, Some(resultat)) = (p == profil_id, resultat) {
-                historique.ajouter_test(plan, &resultat.indices);
+                // Les duels joués, pas ceux du plan de départ : les réponses l'ont changé
+                // en route (ADR-0020).
+                let joues = duels_clos_du_journal(&lecture.entrees).unwrap_or_default();
+                historique.ajouter_test(joues.iter().map(|d| d.sujet), &resultat.indices);
             }
         }
         historique
@@ -2443,6 +2453,12 @@ impl Controleur {
                     }
                 })
                 .collect(),
+            tour: match vue.tour {
+                None => 0,
+                Some(Tour::Quart) => 1,
+                Some(Tour::Demie) => 2,
+                Some(Tour::Finale) => 3,
+            },
             pause_conseillee: vue.pause_conseillee && !fini,
             pause_sans_reponse: vue.etat
                 == EtatTest::EnPause {
@@ -2459,6 +2475,7 @@ impl Controleur {
                     _ if matches!(test.son, Some(SourceSon::Fichier { .. })) => "musique",
                     _ if matches!(test.son, Some(SourceSon::Echantillon(_))) => "echantillons",
                     Mode::Parcours => "parcours",
+                    Mode::Tournoi => "tournoi",
                     Mode::DuelsEnJeu { .. } => "duels-en-jeu",
                     Mode::UneSeuleZone { .. } => "une-zone",
                     Mode::ProfilContreProfil { .. } => "profil-contre-profil",
@@ -2515,12 +2532,16 @@ impl Controleur {
                     .unwrap_or(dernier.version_reference);
                 (
                     textes::profil_et_version(profil.nom(), numero, l),
-                    textes::resume_zones(
-                        changees,
-                        r.zones.len() as u32 - changees,
-                        r.controles.rien_retenu,
-                        l,
-                    ),
+                    match &r.tournoi {
+                        Some(bilan) => textes::resume_tournoi(bilan, l),
+                        None if dernier.est_tournoi() => textes::tournoi_sans_finale(l),
+                        None => textes::resume_zones(
+                            changees,
+                            r.zones.len() as u32 - changees,
+                            r.controles.rien_retenu,
+                            l,
+                        ),
+                    },
                     r.nouvelle_courbe.clone(),
                     est_actif && Some(profil.numero_actif()) == dernier.version_nouvelle,
                 )

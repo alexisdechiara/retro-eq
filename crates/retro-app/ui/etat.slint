@@ -84,6 +84,7 @@ export global Test {
     in property <bool> essai: false;              // le test en cours est le duel d'essai du premier lancement (ticket 25)
     in property <bool> reponse-possible: true;   // faux tant que les deux côtés n'ont pas été entendus (ticket 34)
     in property <string> retour: "";             // « A : réponse notée », juste après une réponse
+    in property <int> tour: 0;                   // tournoi : 1 quart, 2 demie, 3 finale ; 0 ailleurs
     in property <string> mode-en-cours: "";      // identifiant du mode du test en cours, vide pour le duel d'essai
     in property <string> touches-mortes: "";     // touches de réponse prises par une autre appli pendant ce test, « F8, F10 » (ticket 30)
     callback demarrer();

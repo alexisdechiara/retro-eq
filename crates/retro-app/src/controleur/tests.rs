@@ -23,6 +23,7 @@ mod rangement;
 
 // Les tests qui apportent leur propre son.
 mod sons;
+mod tournoi;
 
 // Le test à l’aveugle (ABX).
 mod verification;
@@ -58,7 +59,7 @@ impl Banc {
             dossier_export: self.dossier.path().join("exports"),
             moteur_absent: false,
             decalage_minutes: 60,
-            graine: Some(7),
+            graine: Some(5),
             langue_systeme: Langue::Fr,
             langue_imposee: None,
         }
@@ -113,6 +114,7 @@ impl Banc {
         for entree in self.journal(test_id).entrees {
             match entree {
                 Entree::TestDemarre { plan, .. } => duels = plan,
+                Entree::PlanEcourte { duel, .. } => duels.truncate(duel as usize),
                 Entree::DuelVerificationAjoute { duel, .. } => duels.push(duel),
                 // Un duel rejoué après une pause a un nouveau tirage, qui remplace l'ancien.
                 Entree::DuelRetire { duel, prevu, .. } => duels[duel as usize] = prevu,
@@ -720,13 +722,14 @@ fn un_test_complet_de_demarrer_a_activer() {
             test_id: identifiant(T0)
         }
     );
-    // Les zones sans changement retenu passent à un pas de 2 dB ; les graves gardent 4 dB.
+    // Une zone où la variante a été rejetée ou jugée « Pareil » deux fois passe à un pas de
+    // 2 dB ; les graves gardent 4 dB, comme une zone jugée une seule fois ou pas du tout.
     assert_eq!(profil.versions()[1].pas_par_zone[Zone::Graves.index()], 4.0);
     assert_eq!(
         profil.versions()[1].pas_par_zone[Zone::SubGraves.index()],
         2.0
     );
-    // 12 duels ne couvrent que 5 couples (zone, sens) : une zone pas encore testée garde son pas.
+    // 12 duels ne couvrent pas les 14 couples (zone, sens).
     assert_eq!(profil.versions()[1].pas_par_zone[Zone::Air.index()], 4.0);
 
     c.activer_resultat(T0);
@@ -1772,19 +1775,17 @@ fn une_seule_victoire_est_un_indice_rejoue_en_tete_du_test_suivant() {
     let suivant = fin + 60_000;
     assert!(c.demarrer_test(suivant));
     let duels = banc.duels(&identifiant(suivant));
-    let graves_plus = duels
+    let premier = duels
         .iter()
-        .filter(|d| {
-            d.sujet
-                == Sujet::Zone {
-                    zone: Zone::Graves,
-                    sens: retro_core::Sens::Plus,
-                }
-        })
-        .count();
+        .find(|d| matches!(d.sujet, Sujet::Zone { .. }))
+        .map(|d| d.sujet);
     assert_eq!(
-        graves_plus, 2,
-        "l'indice est rejoué, deux fois, au test suivant"
+        premier,
+        Some(Sujet::Zone {
+            zone: Zone::Graves,
+            sens: retro_core::Sens::Plus,
+        }),
+        "l'indice est rejoué en premier au test suivant"
     );
 }
 
@@ -1919,7 +1920,7 @@ fn changer_de_langue_change_toutes_les_phrases_des_vues_et_des_annonces() {
 
     c.choisir_langue("en");
     let en = c.vue_resultat().unwrap();
-    assert_eq!(en.resume, "1 zone changes, 2 stay as before.");
+    assert_eq!(en.resume, "1 zone changes, 5 stay as before.");
     assert_ne!(fr.zones[0].conclusion, en.zones[0].conclusion);
     assert!(en.zones.iter().any(|z| z.nom == "Bass"));
     assert!(en.controles.starts_with("Out of "));

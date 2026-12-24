@@ -6,6 +6,7 @@
 use crate::confiance::{risque_hasard, Confiance};
 use crate::plan::{DuelPrevu, Preference, Reponse, Sujet};
 use crate::profil::Version;
+use crate::tournoi::{self, BilanTournoi, Signature};
 use crate::zone::{filtre_de_zone, ReglagesVariantes, Sens, Zone};
 use retro_dsp::{Courbe, Filtre};
 use serde::{Deserialize, Serialize};
@@ -137,12 +138,19 @@ pub struct ResultatTest {
     /// vérification, ne s'y opposent pas). Faux quand il n'y a rien à activer.
     #[serde(default)]
     pub recommandee: bool,
+    /// Présent pour un tournoi dont la finale a été jouée.
+    #[serde(default)]
+    pub tournoi: Option<BilanTournoi>,
 }
 
 impl ResultatTest {
-    /// Vrai si au moins une zone change : c'est la condition pour jouer un duel de vérification.
+    /// Vrai si la nouvelle courbe diffère de la référence (une zone change, ou une signature a
+    /// gagné le tournoi) : c'est la condition pour jouer un duel de vérification.
     pub fn a_des_changements(&self) -> bool {
         self.zones.iter().any(ResultatZone::est_changee)
+            || self
+                .tournoi
+                .is_some_and(|t| t.gagnante != Signature::Neutre)
     }
 }
 
@@ -281,7 +289,7 @@ pub fn calculer_resultat(
             Sujet::AutreProfil => autre_profil
                 .get_or_insert_with(Comptes::default)
                 .ajouter(preference),
-            Sujet::Verification => continue,
+            Sujet::Verification | Sujet::Rencontre { .. } => continue,
         }
         if let Some(Some(appli)) = applis.get(i) {
             par_appli
@@ -337,6 +345,9 @@ pub fn calculer_resultat(
                     // Zone encore à l'étude : son pas reste tel quel.
                     Some(sens) => indices.push((zone, sens)),
                     None if rien_retenu => {}
+                    // Une seule réponse ne suffit pas à dire que la zone est réglée : les duels
+                    // en jeu ne reviennent pas sur un « Pareil » tant qu'il reste du neuf.
+                    None if repondus < 2 => {}
                     None => nouveaux_pas[zone.index()] = reglages.pas_reduit(pas),
                 }
                 (0.0, Confiance::Indice)
@@ -357,11 +368,15 @@ pub fn calculer_resultat(
         });
     }
 
-    let nouvelle_courbe = Courbe {
-        preampli_db: reference.preampli_db,
-        filtres,
-    }
-    .avec_preampli_auto();
+    let tournoi = tournoi::bilan(plan, reponses);
+    let nouvelle_courbe = match tournoi {
+        Some(t) => t.gagnante.courbe(reference),
+        None => Courbe {
+            preampli_db: reference.preampli_db,
+            filtres,
+        }
+        .avec_preampli_auto(),
+    };
 
     // 3. Profil contre profil. Le gagnant est désigné après avoir vu les réponses : le
     // risque est donc bilatéral (deux fois la queue d'un seul côté, au plus 1).
@@ -402,7 +417,6 @@ pub fn calculer_resultat(
             .as_ref()
             .map_or(Confiance::Indice, |b| b.confiance)
     };
-    let recommandee = zones.iter().any(ResultatZone::est_changee) && verification_confirme;
 
     let par_appli = par_appli
         .into_iter()
@@ -416,7 +430,7 @@ pub fn calculer_resultat(
         })
         .collect();
 
-    ResultatTest {
+    let mut resultat = ResultatTest {
         zones,
         controles,
         nouvelle_courbe,
@@ -427,8 +441,11 @@ pub fn calculer_resultat(
         par_appli,
         autre_profil,
         indices,
-        recommandee,
-    }
+        recommandee: false,
+        tournoi,
+    };
+    resultat.recommandee = resultat.a_des_changements() && verification_confirme;
+    resultat
 }
 
 #[cfg(test)]
@@ -767,6 +784,9 @@ mod tests {
             duel_zone(Zone::Presence, Sens::Plus, true), // tout « Pareil »
             duel_zone(Zone::Aigus, Sens::Plus, true),   // passé
             duel_zone(Zone::SubGraves, Sens::Plus, true), // une victoire : indice
+            duel_zone(Zone::Mediums, Sens::Moins, true),
+            duel_zone(Zone::Presence, Sens::Moins, true),
+            duel_zone(Zone::BasMediums, Sens::Plus, true), // un seul « Pareil »
         ]);
         let rep = [
             pour_variante(&p[0]),
@@ -775,6 +795,9 @@ mod tests {
             Some(Reponse::Pareil),
             None,
             pour_variante(&p[5]),
+            Some(Reponse::Pareil),
+            Some(Reponse::Pareil),
+            Some(Reponse::Pareil),
         ];
         let r = calcul(&Courbe::default(), [4.0; 7], &p, &rep);
         let pas = r.nouveaux_pas;
@@ -783,19 +806,21 @@ mod tests {
         assert_eq!(pas[Zone::Presence.index()], 2.0, "pareil partout : divisé");
         assert_eq!(pas[Zone::Aigus.index()], 4.0, "duel passé : non testée");
         assert_eq!(pas[Zone::SubGraves.index()], 4.0, "indice : à l'étude");
+        assert_eq!(pas[Zone::BasMediums.index()], 4.0, "une seule réponse");
         assert_eq!(pas[Zone::Air.index()], 4.0, "pas dans le plan");
         assert!(r.zones.iter().all(|z| z.zone != Zone::Aigus));
     }
 
     #[test]
     fn le_pas_ne_descend_pas_sous_le_plancher() {
-        let p = vec![duel_zone(Zone::Graves, Sens::Plus, true)];
+        let p = paire(Zone::Graves, Sens::Plus);
+        let refuse = [pour_reference(&p[0]), pour_reference(&p[1])];
         let mut pas = [4.0; 7];
         pas[Zone::Graves.index()] = 1.0;
-        let r = calcul(&Courbe::default(), pas, &p, &[pour_reference(&p[0])]);
+        let r = calcul(&Courbe::default(), pas, &p, &refuse);
         assert_eq!(r.nouveaux_pas[Zone::Graves.index()], 1.0);
         pas[Zone::Graves.index()] = 1.5;
-        let r = calcul(&Courbe::default(), pas, &p, &[pour_reference(&p[0])]);
+        let r = calcul(&Courbe::default(), pas, &p, &refuse);
         assert_eq!(r.nouveaux_pas[Zone::Graves.index()], 1.0);
     }
 
@@ -1215,7 +1240,25 @@ mod tests {
     // tests simulent des milliers de tests pour vérifier que ce n'est plus le cas.
 
     use crate::hasard::{Hasard, HasardGraine};
-    use crate::plan::{plan_avec_historique, HistoriquePlan, Mode};
+    use crate::plan::{plan_avec_historique, sujet_apres, HistoriquePlan, Mode};
+
+    /// Joue un plan de duels en jeu : chaque duel de zone suit les réponses d'avant (ADR-0020).
+    fn jouer(
+        plan: &[DuelPrevu],
+        mut auditeur: impl FnMut(&DuelPrevu) -> Option<Reponse>,
+    ) -> (Vec<DuelPrevu>, Vec<Option<Reponse>>) {
+        let mut joues: Vec<(DuelPrevu, Option<Reponse>)> = Vec::new();
+        for prevu in plan {
+            let sujet = match prevu.sujet {
+                Sujet::Zone { .. } => sujet_apres(plan, &joues).unwrap_or(Sujet::Controle),
+                autre => autre,
+            };
+            let duel = DuelPrevu { sujet, ..*prevu };
+            let reponse = auditeur(&duel);
+            joues.push((duel, reponse));
+        }
+        joues.into_iter().unzip()
+    }
 
     /// Joue `n` tests rapides avec un auditeur donné et rend la part de tests qui
     /// modifient la courbe.
@@ -1233,7 +1276,7 @@ mod tests {
                 &HistoriquePlan::default(),
                 &mut h,
             );
-            let rep: Vec<_> = p.iter().map(|d| Some(auditeur(d, &mut h))).collect();
+            let (p, rep) = jouer(&p, |d| Some(auditeur(d, &mut h)));
             let r = calcul(&Courbe::default(), [4.0; 7], &p, &rep);
             if r.a_des_changements() {
                 assert!(!r.nouvelle_courbe.filtres.is_empty());
@@ -1297,7 +1340,7 @@ mod tests {
                     &historique,
                     &mut h,
                 );
-                let rep: Vec<_> = p.iter().map(parfait).collect();
+                let (p, rep) = jouer(&p, parfait);
                 let r = calcul(&Courbe::default(), [4.0; 7], &p, &rep);
                 let au_plan = p.iter().any(|d| {
                     d.sujet
@@ -1314,7 +1357,7 @@ mod tests {
                     break;
                 }
                 assert!(!r.a_des_changements());
-                historique.ajouter_test(&p, &r.indices);
+                historique.ajouter_test(p.iter().map(|d| d.sujet), &r.indices);
             }
             assert!(tests >= 2);
         }

@@ -158,6 +158,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         "duels-en-jeu" | "musique" => (12, 12),
         "abx" => (10, 5),
         "pave" => (3, 3),
+        "tournoi" => (7, 7),
         "audition" => (0, 0),
         _ => (6, 6),
     })));

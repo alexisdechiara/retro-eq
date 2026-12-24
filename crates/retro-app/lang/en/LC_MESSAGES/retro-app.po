@@ -592,9 +592,6 @@ msgstr "Restart this duel"
 msgid "Arrêter le test…"
 msgstr "Stop the test…"
 
-msgid "Pendant le test, chaque duel jugé n’affiche que ta réponse. La zone testée, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."
-msgstr "During the test, each judged duel only shows your answer. The zone tested, the control duels and who played the reference are only revealed once the test is finished."
-
 msgid "Aucun duel jugé pour l’instant. Les réponses apparaîtront ici, une par une."
 msgstr "No duel judged yet. Answers will appear here, one by one."
 
@@ -1522,3 +1519,15 @@ msgstr "Save and activate"
 
 msgid "Recommencer"
 msgstr "Start over"
+
+msgid "Quart de finale"
+msgstr "Quarter-final"
+
+msgid "Demi-finale"
+msgstr "Semi-final"
+
+msgid "Finale"
+msgstr "Final"
+
+msgid "Pendant le test, chaque duel jugé n’affiche que ta réponse. Ce qui était comparé, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."
+msgstr "During the test, each judged duel only shows your answer. What was compared, the control duels and which side was the reference are only revealed once the test is over."

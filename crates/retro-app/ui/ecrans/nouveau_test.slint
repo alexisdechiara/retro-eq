@@ -167,7 +167,8 @@ export component NouveauTest inherits VerticalLayout {
                 aide: @tr("Un intervalle plus long laisse plus de temps pour comparer, mais allonge le test.");
                 ChoixDuree { secondes: Test.intervalle-s; choisit(s) => { Test.intervalle-s = s; } }
             }
-            Reglage {
+            // Un tournoi a toujours sept duels.
+            if Test.mode-choisi != "tournoi": Reglage {
                 intitule: @tr("Durée du test");
                 aide: Test.precis ? @tr("Plus de duels, une courbe plus fiable.") : @tr("Moins de duels, un premier résultat plus vite.");
                 Choix {
