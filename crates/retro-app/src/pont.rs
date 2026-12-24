@@ -997,7 +997,7 @@ impl Pont {
     /// - `consentir` : le bouton « Continuer » du premier lancement ;
     /// - `fader:<bande>:<dB>`, `enregistrer`, `annuler` : l'égaliseur ;
     /// - `mode:<id>`, `test` : choisit un mode puis lance un test (bascule toutes les 10 s) ;
-    /// - `avance:<secondes>` : fait passer le temps du test, par pas de 5 s ;
+    /// - `avance:<secondes>` : fait passer le temps du test, par pas de 3 s ;
     /// - `repondre:a|b|pareil`, `pause`, `reprendre`, `arreter` ;
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
@@ -1172,11 +1172,11 @@ impl Pont {
         }
     }
 
-    /// Fait passer `secondes` de temps de test, par pas de 5 s (un passage dure au moins 10 s).
+    /// Fait passer `secondes` de temps de test, par pas de 3 s (le plus court passage).
     fn avancer(&mut self, secondes: u64) {
         let mut reste = secondes * 1000;
         while reste > 0 {
-            let pas = reste.min(5_000);
+            let pas = reste.min(3_000);
             self.avance_ms += pas;
             reste -= pas;
             let t = self.maintenant();

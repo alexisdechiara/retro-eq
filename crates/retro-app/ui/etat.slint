@@ -70,7 +70,7 @@ export global Test {
     in property <[LigneMode]> modes;
     in-out property <string> mode-choisi: "duels-en-jeu";
     in-out property <bool> precis: false;
-    in-out property <int> intervalle-s: 20;
+    in-out property <int> intervalle-s: 10;
     in-out property <int> zone-choisie: 1;
     in-out property <string> autre-profil: "";
     in-out property <int> verification-choisie: 0;
@@ -139,7 +139,7 @@ export global Sons {
     in property <string> boucle: "";             // « Boucle 1:14 → 2:10 · 56 s »
     in property <float> position: 0;             // de 0 à 1 dans le morceau
     in property <string> position-texte: "0:00";
-    in property <int> bascule: 2;                // 0 toutes les 10 s, 1 toutes les 20 s, 2 à chaque tour de boucle
+    in property <int> bascule: 0;                // en secondes ; 0 : à chaque tour de boucle
     in property <[LigneEchantillon]> echantillons; // les 14, deux par zone, des graves à l'air
     in property <int> choisi: 0;                 // rang de l'échantillon choisi
     in property <[int]> parcours;                // rang de l'échantillon de chaque étape
@@ -271,7 +271,7 @@ export global Reglages {
     in property <bool> mini-fenetre: true;
     in property <bool> bip: true;
     in property <bool> pause-appels: true;
-    in property <int> intervalle-s: 20;
+    in property <int> intervalle-s: 10;
     in property <[LigneRaccourci]> raccourcis;
     in property <[LigneJeu]> jeux;               // les trois jeux de touches pour répondre
     in property <int> saisie: -1;                // la ligne dont on attend la nouvelle touche, ou −1

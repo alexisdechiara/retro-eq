@@ -43,8 +43,10 @@ fn sur_une_musique_la_boucle_choisie_tourne_et_repart_a_chaque_duel() {
     charger_morceau(&mut c);
     c.regler_boucle(5_000, 20_000, Poignee::Passage);
     assert_eq!(c.intervalle_choisi_s(), 15, "bascule à chaque tour");
-    c.regler_bascule_musique(BasculeMusique::DixSecondes);
-    assert_eq!(c.intervalle_choisi_s(), 10);
+    c.regler_bascule_musique(BasculeMusique::Secondes(5));
+    assert_eq!(c.intervalle_choisi_s(), 5);
+    c.regler_bascule_musique(BasculeMusique::Secondes(1));
+    assert_eq!(c.intervalle_choisi_s(), 3, "jamais moins de 3 s");
 
     let id = lancer(&mut c, "musique");
     assert_eq!(c.vue_duels(T0).mode, "musique");

@@ -122,7 +122,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         }
         .into(),
     );
-    test.set_duree(textes::duree_test(12, 20, l).into());
+    test.set_duree(textes::duree_test(12, 5, l).into());
     test.set_zones(textes(
         &textes::noms_zones(l)
             .iter()

@@ -480,7 +480,7 @@ export component Interrupteur {
     }
 }
 
-// Rangée de choix exclusifs : « 10 s · 20 s · 45 s · 2 min ».
+// Rangée de choix exclusifs : « Rapide · Précis ».
 export component Choix inherits HorizontalLayout {
     in property <[string]> options;
     in property <int> choisi: -1;
@@ -493,6 +493,76 @@ export component Choix inherits HorizontalLayout {
         texte: option;
         genre: i == choisi || (choisi-nom != "" && option == choisi-nom) ? GenreBouton.choisi : GenreBouton.secondaire;
         active => { root.choisit(i); }
+    }
+}
+
+// La durée d'un passage de A ou B : des durées toutes prêtes, ou la sienne à la seconde près.
+export component ChoixDuree inherits HorizontalLayout {
+    in property <int> secondes;                  // 0 : à chaque tour de boucle
+    in property <bool> boucle: false;            // proposer aussi « À chaque tour de boucle »
+    callback choisit(int);
+    property <int> mini: 3;
+    property <int> maxi: 120;
+    property <[int]> durees: [3, 5, 10, 45, 120];
+    property <int> decalage: boucle ? 1 : 0;
+    property <bool> perso-demandee: false;
+    property <int> rang: secondes == 0 ? -1 : secondes == 3 ? 0 : secondes == 5 ? 1 : secondes == 10 ? 2 : secondes == 45 ? 3 : secondes == 120 ? 4 : 5;
+    property <bool> perso: secondes != 0 && (perso-demandee || rang == 5);
+    spacing: 12px;
+    alignment: start;
+    Choix {
+        options: boucle ? [@tr("À chaque tour de boucle"), @tr("3 s"), @tr("5 s"), @tr("10 s"), @tr("45 s"), @tr("2 min"), @tr("Personnalisée")]
+            : [@tr("3 s"), @tr("5 s"), @tr("10 s"), @tr("45 s"), @tr("2 min"), @tr("Personnalisée")];
+        choisi: (perso ? 5 : rang) + decalage;
+        choisit(i) => {
+            perso-demandee = i - decalage == 5;
+            if (i < decalage) { root.choisit(0); }
+            else if (!perso-demandee) { root.choisit(durees[i - decalage]); }
+            // Depuis « à chaque tour de boucle », il faut bien partir d'une durée.
+            else if (secondes == 0) { root.choisit(10); }
+        }
+    }
+    if perso: HorizontalLayout {
+        spacing: 4px;
+        Bouton { texte: "−"; accessible-label: @tr("Une seconde de moins"); genre: GenreBouton.discret; actif: secondes > mini; active => { root.choisit(secondes - 1); } }
+        Rectangle {
+            width: 92px;
+            height: Theme.cible;
+            border-radius: self.height / 2;
+            background: Theme.creux;
+            border-width: 1.5px;
+            border-color: saisie.has-focus ? Theme.ambre : Theme.trait;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                saisie := TextInput {
+                    // Ce qu'on tape n'est pris que s'il est dans les bornes ; en quittant le
+                    // champ, on y relit la durée vraiment retenue.
+                    property <int> retenue: root.secondes;
+                    changed retenue => { if (!self.has-focus) { self.text = root.secondes; } }
+                    changed has-focus => { if (!self.has-focus) { self.text = root.secondes; } }
+                    init => { self.text = root.secondes; }
+                    accessible-role: text-input;
+                    accessible-label: @tr("Durée en secondes, de 3 à 120");
+                    input-type: number;
+                    single-line: true;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    font-family: Theme.chiffres;
+                    font-weight: 500;
+                    font-size: 16px;
+                    color: Theme.texte;
+                    selection-background-color: Theme.ambre;
+                    selection-foreground-color: Theme.sur-ambre;
+                    edited => {
+                        if (self.text.to-float() >= mini && self.text.to-float() <= maxi) { root.choisit(round(self.text.to-float())); }
+                    }
+                    accepted => { self.clear-focus(); }
+                }
+                Text { text: @tr("unité, secondes" => "s"); font-family: Theme.chiffres; font-size: 16px; color: Theme.discret; vertical-alignment: center; }
+            }
+        }
+        Bouton { texte: "+"; accessible-label: @tr("Une seconde de plus"); genre: GenreBouton.discret; actif: secondes < maxi; active => { root.choisit(secondes + 1); } }
     }
 }
 

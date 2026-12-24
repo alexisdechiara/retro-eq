@@ -8,14 +8,15 @@ use super::{Controleur, ErreurControleur, Issue, TestEnCours};
 use crate::textes;
 use retro_audio::ErreurAudio;
 use retro_core::analyse_son::{spectre_echantillon, AnalyseSon};
-use retro_core::reglages::{INTERVALLE_MAX_MS, INTERVALLE_MIN_MS};
+use retro_core::reglages::INTERVALLE_MAX_MS;
 use retro_core::synthese::DUREE_MS;
 use retro_core::{Echantillon, Entree, EtatTest, Evenement, SourceSon, Zone};
 use retro_dsp::Spectre;
 use std::path::{Path, PathBuf};
 
-/// Bornes d'une boucle : les mêmes que la bascule, pour pouvoir changer de version à chaque tour.
-const BOUCLE_MIN_MS: u64 = INTERVALLE_MIN_MS as u64;
+/// Bornes d'une boucle. Au moins 10 s, même si la bascule peut aller plus vite : une boucle de
+/// 3 s lasserait vite. Au plus la plus longue bascule, pour pouvoir changer à chaque tour.
+const BOUCLE_MIN_MS: u64 = 10_000;
 const BOUCLE_MAX_MS: u64 = INTERVALLE_MAX_MS as u64;
 /// Longueur du passage proposé à l'ouverture d'un morceau.
 const BOUCLE_PROPOSEE_MS: u64 = 20_000;
@@ -50,8 +51,8 @@ pub enum Poignee {
 /// Quand passer de A à B pendant un test sur une musique.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BasculeMusique {
-    DixSecondes,
-    VingtSecondes,
+    /// Toutes les tant de secondes.
+    Secondes(u32),
     #[default]
     TourDeBoucle,
 }
@@ -338,8 +339,8 @@ impl Controleur {
     /// version à chaque tour.
     pub(super) fn intervalle_choisi_s(&self) -> u32 {
         let secondes = match (self.choix.mode.as_str(), self.sons.bascule) {
-            ("echantillons" | "parcours", _) | ("musique", BasculeMusique::DixSecondes) => 10,
-            ("musique", BasculeMusique::VingtSecondes) => 20,
+            ("echantillons" | "parcours", _) => 10,
+            ("musique", BasculeMusique::Secondes(s)) => s,
             ("musique", BasculeMusique::TourDeBoucle) => {
                 let (debut, fin) = self.sons.musique.as_ref().map_or((0, 20_000), |m| m.boucle);
                 (fin - debut).div_ceil(1000) as u32

@@ -27,7 +27,7 @@ mod verification;
 
 /// 24 novembre 2025, 20:40 UTC.
 const T0: u64 = 1_764_016_800_000;
-/// L'intervalle le plus court permis : 10 s par passage.
+/// La durée d'un passage dans ces tests : 10 s.
 const PASSAGE: u64 = 10_000;
 
 /// Fait entendre A et B, comme en cliquant sur chaque cassette : une réponse n'est acceptée
@@ -1544,7 +1544,7 @@ fn des_reglages_illisibles_sont_remplaces_par_les_valeurs_par_defaut() {
     .unwrap();
     let mut c = banc.ouvrir(T0 + 1);
     assert!(c.prendre_annonce().unwrap().erreur);
-    assert_eq!(c.vue_reglages().intervalle_s, 20);
+    assert_eq!(c.vue_reglages().intervalle_s, 10);
     assert!(!c.moteur_autorise());
 }
 
@@ -1622,13 +1622,13 @@ fn les_reglages_sont_gardes_d_un_lancement_a_l_autre() {
     c.regler_fermer_reduit(false);
     c.regler_mini_fenetre(false);
     c.regler_intervalle(45);
-    c.regler_intervalle(3);
+    c.regler_intervalle(1);
     drop(c);
     let c = banc.ouvrir(T0 + 1);
     let vue = c.vue_reglages();
     assert_eq!(vue.langue, "en");
     assert!(vue.rail && !vue.fermer_reduit && !vue.mini_fenetre);
-    assert_eq!(vue.intervalle_s, 10);
+    assert_eq!(vue.intervalle_s, 3);
     assert!(!c.fermer_reduit());
 }
 

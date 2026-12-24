@@ -1508,7 +1508,7 @@ impl Controleur {
         self.sauver_reglages();
     }
 
-    /// L'intervalle par défaut des prochains tests, en secondes (borné à 10 s – 2 min).
+    /// L'intervalle par défaut des prochains tests, en secondes (borné à 3 s – 2 min).
     pub fn regler_intervalle(&mut self, secondes: u32) {
         let ms = retro_core::reglages::borner_intervalle(secondes.saturating_mul(1000));
         self.reglages.intervalle_ms = ms;
