@@ -5,7 +5,7 @@
 //! question sur un fil à part et attend un court instant ; passé ce délai, il rend la dernière
 //! réponse connue, et la nouvelle servira à la prochaine lecture.
 
-use crate::{DetecteurAppel, InfoSortie, SortiesAudio, Traitements};
+use crate::{Applications, DetecteurAppel, InfoSortie, SortiesAudio, Traitements};
 use std::cell::Cell;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -131,6 +131,33 @@ impl SortiesAudio for SortiesEnFond {
 
     fn traitements(&self) -> Traitements {
         self.traitements.lire()
+    }
+}
+
+/// Les applis ouvertes, lues sans jamais faire attendre l'interface.
+pub struct ApplicationsEnFond<A> {
+    ouvertes: EnFond<Vec<String>>,
+    source: A,
+}
+
+impl<A: Applications + 'static> ApplicationsEnFond<A> {
+    /// `nouvelles` fabrique la source : une pour le fil de lecture, une pour fermer.
+    pub fn nouvelles(nouvelles: impl Fn() -> A) -> Self {
+        let lue = nouvelles();
+        ApplicationsEnFond {
+            ouvertes: EnFond::nouveau(move || lue.ouvertes()),
+            source: nouvelles(),
+        }
+    }
+}
+
+impl<A: Applications> Applications for ApplicationsEnFond<A> {
+    fn ouvertes(&self) -> Vec<String> {
+        self.ouvertes.lire()
+    }
+
+    fn fermer(&self, executable: &str, forcer: bool) {
+        self.source.fermer(executable, forcer);
     }
 }
 

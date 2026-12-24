@@ -13,6 +13,8 @@ pub mod simule;
 pub mod son;
 pub mod systeme;
 #[cfg(windows)]
+mod windows_applis;
+#[cfg(windows)]
 pub mod windows_impl;
 #[cfg(windows)]
 mod windows_son;
@@ -100,6 +102,16 @@ pub trait SortiesAudio: Send {
     fn traitements(&self) -> Traitements {
         Traitements::default()
     }
+}
+
+/// Les applis ouvertes sur le PC, pour repérer celles qui prennent le dessus sur Retro EQ.
+pub trait Applications: Send {
+    /// Le nom d'exécutable de chaque processus, extension comprise (« Peace.exe »).
+    fn ouvertes(&self) -> Vec<String>;
+    /// Demande à l'appli de se fermer, comme son bouton ✕ ; avec `forcer`, l'arrête net. Ne
+    /// dit pas si elle a obéi : on le voit dans `ouvertes`. À n'appeler qu'avec l'accord de
+    /// l'utilisateur.
+    fn fermer(&self, executable: &str, forcer: bool);
 }
 
 /// Petit son de confirmation, utile quand aucune fenêtre ne peut s'afficher.

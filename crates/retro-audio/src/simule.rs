@@ -1,13 +1,13 @@
 //! Versions simulées de chaque capacité : l'appli tourne et se teste sans Windows ni carte son.
 
 use crate::{
-    Bip, Capture, DetecteurAppel, ErreurAudio, InfoSortie, PleinEcran, PremierPlan, SortiesAudio,
-    Trame,
+    Applications, Bip, Capture, DetecteurAppel, ErreurAudio, InfoSortie, PleinEcran, PremierPlan,
+    SortiesAudio, Trame,
 };
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -230,6 +230,44 @@ impl BipMuet {
 impl Bip for BipMuet {
     fn bip(&self) {
         self.appels.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Des applis ouvertes choisies par le test. Les clones partagent la même liste.
+#[derive(Debug, Clone, Default)]
+pub struct ApplicationsSimulees {
+    ouvertes: Arc<Mutex<Vec<String>>>,
+    fermetures: Arc<Mutex<Vec<(String, bool)>>>,
+}
+
+impl ApplicationsSimulees {
+    pub fn mettre(&self, ouvertes: &[&str]) {
+        *self.ouvertes.lock().unwrap_or_else(|e| e.into_inner()) =
+            ouvertes.iter().map(|s| s.to_string()).collect();
+    }
+
+    /// Les fermetures demandées : l'exécutable, et si c'était de force.
+    pub fn fermetures(&self) -> Vec<(String, bool)> {
+        self.fermetures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+}
+
+impl Applications for ApplicationsSimulees {
+    fn ouvertes(&self) -> Vec<String> {
+        self.ouvertes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn fermer(&self, executable: &str, forcer: bool) {
+        self.fermetures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((executable.to_string(), forcer));
     }
 }
 
