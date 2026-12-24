@@ -21,10 +21,11 @@ import { EcranReglages } from "ecrans/reglages.slint";
 import { EcranDiagnostic } from "ecrans/diagnostic.slint";
 import { APropos } from "ecrans/a_propos.slint";
 import { EcranEssai } from "ecrans/essai.slint";
+import { Conflit, EtapeConflit, BoiteConflit } from "conflit.slint";
 import { EcranVerification } from "ecrans/verification.slint";
 import { EcranPave } from "ecrans/pave.slint";
 
-export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon, Pave }
+export { Appli, Ecran, Test, Resultat, Profils, Egaliseur, Visualiseur, Diagnostic, Reglages, EtatTest, AutoEq, MiseAJour, Essai, Verification, LigneScore, Clavier, Sons, LigneEchantillon, Pave, Conflit, EtapeConflit }
 
 // Un onglet de la barre de titre ou une entrée du rail.
 component Onglet {
@@ -291,6 +292,11 @@ export component FenetrePrincipale inherits Window {
             marge: root.marge-laterale + Theme.marge + (Appli.rail ? 200px : 0px);
             marge-droite: root.marge-laterale + Theme.marge;
         }
+    }
+    // Une autre appli prend le dessus : la question passe devant l’écran, pas devant la barre de titre.
+    if Conflit.etape != EtapeConflit.aucun: BoiteConflit {
+        y: 55px;
+        height: parent.height - 55px;
     }
     // Annonce courte en bas de la fenêtre : confirmation ou erreur.
     if Appli.annonce != "": Rectangle {

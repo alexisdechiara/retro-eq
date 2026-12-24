@@ -101,6 +101,8 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
     appli.set_etat_moteur(2);
     appli.set_sortie_audio("INZONE H9 II – Game".into());
 
+    remplir_conflit(fenetre);
+
     let test = fenetre.global::<Test>();
     test.set_etat(EtatTest::Ecoute);
     test.set_duel(7);
@@ -592,6 +594,31 @@ fn remplir_alertes_test(test: &Test) {
         "pause" => test.set_pause_conseillee(true),
         _ => {}
     }
+}
+
+/// La question « une autre appli prend le dessus », si `RETRO_EQ_DEMO_CONFLIT` la demande :
+/// `ouvert`, `remplace`, `resiste` (Peace), `fxsound` ou `inconnu`.
+fn remplir_conflit(fenetre: &FenetrePrincipale) {
+    use retro_core::conflits::{AppliGenante, Etape, Question};
+    let (appli, etape, remplace) = match std::env::var("RETRO_EQ_DEMO_CONFLIT")
+        .unwrap_or_default()
+        .as_str()
+    {
+        "ouvert" => (Some(AppliGenante::Peace), Etape::Demande, false),
+        "remplace" => (Some(AppliGenante::Peace), Etape::Demande, true),
+        "resiste" => (Some(AppliGenante::Peace), Etape::Resiste, true),
+        "fxsound" => (Some(AppliGenante::FxSound), Etape::Demande, false),
+        "inconnu" => (None, Etape::Demande, true),
+        _ => return,
+    };
+    crate::pont::conflits::montrer(
+        fenetre,
+        Some(Question {
+            appli,
+            etape,
+            remplace,
+        }),
+    );
 }
 
 /// L'écran du duel d'essai (ticket 25), choisi avec la variable `RETRO_EQ_DEMO_ESSAI` :

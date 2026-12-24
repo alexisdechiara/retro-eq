@@ -2,12 +2,14 @@
 
 use crate::lecteur::Lecteur;
 use crate::son::Son;
-use crate::{Bip, Capture, DetecteurAppel, ErreurAudio, PleinEcran, PremierPlan, SortiesAudio};
+use crate::{
+    Applications, Bip, Capture, DetecteurAppel, ErreurAudio, PleinEcran, PremierPlan, SortiesAudio,
+};
 
 use std::path::Path;
 
 #[cfg(windows)]
-use crate::fond::{AppelEnFond, SortiesEnFond};
+use crate::fond::{AppelEnFond, ApplicationsEnFond, SortiesEnFond};
 #[cfg(windows)]
 use crate::windows_impl as impl_systeme;
 
@@ -44,6 +46,15 @@ pub fn sorties() -> Box<dyn SortiesAudio> {
     return Box::new(SortiesEnFond::nouvelles(|| impl_systeme::SortiesWindows));
     #[cfg(not(windows))]
     return Box::new(crate::simule::SortiesFixes(Vec::new()));
+}
+
+pub fn applications() -> Box<dyn Applications> {
+    #[cfg(windows)]
+    return Box::new(ApplicationsEnFond::nouvelles(|| {
+        crate::windows_applis::ApplicationsWindows
+    }));
+    #[cfg(not(windows))]
+    return Box::new(crate::simule::ApplicationsSimulees::default());
 }
 
 pub fn bip() -> Box<dyn Bip> {

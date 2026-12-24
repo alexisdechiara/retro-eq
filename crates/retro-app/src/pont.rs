@@ -26,7 +26,8 @@ use crate::textes;
 use crate::*;
 use retro_audio::lecteur::Lecteur;
 use retro_audio::{
-    Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio, Trame,
+    Applications, Bip, Capture, DetecteurAppel, Mesure, PleinEcran, PremierPlan, SortiesAudio,
+    Trame,
 };
 use retro_core::mises_a_jour::ReponseApi;
 use retro_core::{IssueEssai, Langue, Place, Reponse, Stimulus, Zone};
@@ -38,6 +39,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub mod conflits;
 mod pave;
 mod touches;
 
@@ -58,6 +60,7 @@ pub struct Systeme {
     pub plein_ecran: Box<dyn PleinEcran>,
     pub sorties: Box<dyn SortiesAudio>,
     pub bip: Box<dyn Bip>,
+    pub applications: Box<dyn Applications>,
 }
 
 impl Systeme {
@@ -70,6 +73,7 @@ impl Systeme {
             plein_ecran: systeme::plein_ecran(),
             sorties: systeme::sorties(),
             bip: systeme::bip(),
+            applications: systeme::applications(),
         }
     }
 }
@@ -680,6 +684,7 @@ impl Pont {
             conflits: &conflits,
             raccourcis_disponibles: self.raccourcis.disponibles(),
             langue: self.controleur.langue(),
+            autres_applis: self.controleur.constat_conflits(),
         });
         let diagnostic = fenetre.global::<Diagnostic>();
         diagnostic.set_bilan(bilan.into());
@@ -962,6 +967,10 @@ impl Pont {
             {
                 self.controleur.maj_spectre(self.mesure.spectre().clone());
             }
+        }
+        // Dès la première seconde, puis toutes les deux secondes.
+        if self.images % 60 == 30 {
+            self.veiller_aux_conflits(fenetre, t);
         }
         if self.images.is_multiple_of(150) {
             self.synchroniser_sorties(fenetre);
@@ -1805,8 +1814,41 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             Some(Cible::Dossier(dossier)) => {
                 let _ = open::that_detached(dossier);
             }
+            Some(Cible::Conflit(Some(appli))) => {
+                let t = p.maintenant();
+                p.controleur.redemander_conflit(appli, t);
+                p.montrer_conflit(f);
+            }
+            Some(Cible::Conflit(None)) => {
+                let t = p.maintenant();
+                p.controleur.reprendre_la_main(t);
+                p.montrer_conflit(f);
+                p.autotester(f);
+            }
             None => {}
         }
+    }));
+    let conflit = fenetre.global::<Conflit>();
+    conflit.on_fermer(agir!(|p, f, forcer| {
+        let t = p.maintenant();
+        p.fermer_appli(forcer, t);
+        p.montrer_conflit(f);
+    }));
+    conflit.on_plus_tard(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.reporter_conflit(t);
+        p.montrer_conflit(f);
+    }));
+    conflit.on_ignorer(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.ignorer_conflit(t);
+        p.montrer_conflit(f);
+    }));
+    conflit.on_reprendre(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.reprendre_la_main(t);
+        p.montrer_conflit(f);
+        p.autotester(f);
     }));
     diagnostic.on_ouvrir_dossier(|chemin| {
         // Seulement un dossier qui existe : ce texte vient de l'interface.

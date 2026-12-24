@@ -479,6 +479,25 @@ impl Moteur for EqualizerApo {
         }
     }
 
+    /// Tout va bien si la seule ligne active de `config.txt` est notre `Include`. Les
+    /// commentaires et les lignes vides ne changent rien au son.
+    fn remplace(&self) -> bool {
+        if self.derniere.is_none() || !self.dossier.is_dir() {
+            return false;
+        }
+        match lire_si_present(&self.chemin(FICHIER_CONFIG)) {
+            Ok(Some(octets)) => {
+                let (_, corps) = sans_bom(&octets);
+                let lignes = decouper(corps);
+                let mut actives = lignes.iter().filter(|l| !est_inerte(l.contenu));
+                !contient_notre_include(&octets) || actives.any(|l| l.contenu != LIGNE_INCLUDE)
+            }
+            Ok(None) => true,
+            // Fichier tenu un instant par une autre appli : on ne sait pas, on se tait.
+            Err(_) => false,
+        }
+    }
+
     fn sorties(&self) -> Result<Vec<SortieAudio>, ErreurMoteur> {
         #[cfg(windows)]
         {
@@ -595,6 +614,41 @@ mod tests {
         assert!(matches!(err, ErreurMoteur::DossierIntrouvable(_)));
         assert!(err.to_string().contains("introuvable"));
         assert!(m.couper().is_err());
+    }
+
+    #[test]
+    fn remplace_voit_ce_qu_une_autre_appli_ecrit_et_appliquer_le_repare() {
+        let dir = TempDir::new().unwrap();
+        let config = dir.path().join(FICHIER_CONFIG);
+        fs::write(&config, "Include: peace.txt\r\n").unwrap();
+        let mut m = moteur(&dir);
+        assert!(!m.remplace(), "rien appliqué : personne ne nous remplace");
+        m.appliquer(&courbe_test()).unwrap();
+        assert!(!m.remplace());
+
+        // Peace réécrit tout le fichier, ou rajoute sa ligne à la nôtre, ou l'efface.
+        let ajoutee = [
+            lire(&dir, FICHIER_CONFIG),
+            b"Include: peace.txt\r\n".to_vec(),
+        ]
+        .concat();
+        for ecrit in [b"Include: peace.txt\r\n".to_vec(), ajoutee] {
+            fs::write(&config, ecrit).unwrap();
+            assert!(m.remplace());
+            m.appliquer(&courbe_test()).unwrap();
+            assert!(!m.remplace());
+        }
+        fs::remove_file(&config).unwrap();
+        assert!(m.remplace());
+
+        // Un commentaire ou une ligne vide ne change rien au son.
+        m.appliquer(&courbe_test()).unwrap();
+        let mut commente = lire(&dir, FICHIER_CONFIG);
+        commente.extend_from_slice(b"# note\r\n\r\n");
+        fs::write(&config, commente).unwrap();
+        assert!(!m.remplace());
+        m.retirer().unwrap();
+        assert!(!m.remplace());
     }
 
     #[test]

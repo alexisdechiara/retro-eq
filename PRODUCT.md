@@ -27,6 +27,7 @@ Le test se fait **en conditions réelles** : l'égaliseur bascule automatiquemen
 ## Operating Context
 
 - Windows, casque branché via son dongle. Retro EQ remplace Peace et les autres interfaces : leurs fichiers (`.peace`, `.txt` Equalizer APO, AutoEQ ParametricEQ, Wavelet) se gèrent dans Réglages › Fichiers.
+- Au démarrage, Retro EQ vérifie qu'aucune autre appli ne prend le dessus sur son réglage. Si Peace est ouvert, il demande l'accord, le ferme lui-même et remet le profil. Il ne ferme jamais rien sans accord.
 - L'égaliseur d'INZONE Hub doit être à plat pendant les tests (sinon il s'ajoute au nôtre) : vérifié par l'autotest.
 - Usage pendant des jeux (FPS notamment), des vidéos YouTube / streaming et des appels Discord.
 - Le test dure plusieurs minutes à une heure et peut se faire en plusieurs sessions.

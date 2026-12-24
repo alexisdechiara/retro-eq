@@ -22,7 +22,7 @@ Noter ce qu'on observe sous `## Comments` du ticket concerné.
 
 ## Pour finir
 
-11. **Peace** (tickets 14 et 20) : importer les vrais presets, ouvrir un fichier exporté dans Peace.
+11. **Peace** (tickets 14 et 20) : importer les vrais presets, ouvrir un fichier exporté dans Peace. Puis lancer Retro EQ pendant que Peace est ouvert et le laisser le fermer (ticket 39).
 12. **Désinstaller** (ticket 21) : le son d'origine revient, `config.txt` est identique à la sauvegarde. Puis réinstaller.
 
 Si tout est bon, la suite est dans le ticket 38.

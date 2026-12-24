@@ -28,6 +28,8 @@ windows = { version = "0.62", features = [
     # Lire MP3, M4A, FLAC et WAV avec les décodeurs de Windows.
     "Win32_Media_MediaFoundation",
     "Win32_System_Diagnostics_Debug",
+    # La liste des applis ouvertes, pour repérer celles qui gênent Retro EQ.
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
