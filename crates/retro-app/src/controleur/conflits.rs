@@ -7,6 +7,7 @@
 use super::Controleur;
 use crate::textes;
 use retro_core::conflits::{AppliGenante, Constat, Question, Veille};
+use retro_dsp::Courbe;
 use std::collections::BTreeSet;
 
 #[derive(Default)]
@@ -63,11 +64,22 @@ impl Controleur {
     /// autre appli a mis dans sa configuration. Rend faux si le moteur a refusé.
     fn remettre_courbe(&mut self) -> bool {
         // Une référence encore refusée passe avant : c'est elle qu'on veut entendre.
-        let courbe = match &self.reference_a_remettre {
-            Some((reference, _)) => reference.clone(),
-            None => self.courbe_moteur.clone(),
-        };
-        let reussi = self.tenter(|c| c.appliquer_au_moteur(&courbe).map(|()| None));
+        if let Some((reference, _)) = self.reference_a_remettre.clone() {
+            return self.remettre(&reference);
+        }
+        // C'est la même courbe qu'avant : une séance de pavé ou une écoute avant / après
+        // continue. On les sort le temps de l'envoi, car `noter_courbe_moteur` les efface
+        // (`take` prend la valeur et laisse `None` à sa place).
+        let pave = self.pave.take();
+        let avant_apres = self.avant_apres.take();
+        let reussi = self.remettre(&self.courbe_moteur.clone());
+        self.pave = pave;
+        self.avant_apres = avant_apres;
+        reussi
+    }
+
+    fn remettre(&mut self, courbe: &Courbe) -> bool {
+        let reussi = self.tenter(|c| c.appliquer_au_moteur(courbe).map(|()| None));
         if reussi {
             self.conflits.constat.remplace = false;
         }

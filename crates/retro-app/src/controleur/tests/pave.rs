@@ -100,3 +100,28 @@ fn sans_accord_le_pave_ne_joue_rien() {
     assert!(!c.commencer_pave(T0));
     assert!(banc.moteur.appels().is_empty());
 }
+
+/// Fermer Peace remet la courbe qu'on entendait : la séance et l'écoute avant / après continuent.
+#[test]
+fn fermer_peace_ne_fait_perdre_ni_la_seance_ni_l_ecoute() {
+    let banc = Banc::nouveau();
+    let mut c = commence(&banc);
+    let fermer_peace = |c: &mut Controleur, t: u64| {
+        let entendue = banc.derniere_courbe();
+        let envois = banc.moteur.appels().len();
+        c.signaler_applis(&["Peace.exe".to_string()], t);
+        assert!(c.accepter_fermeture(false, t).is_some());
+        c.signaler_applis(&[], t + 100);
+        assert_eq!(banc.moteur.appels().len(), envois + 1);
+        assert_eq!(banc.derniere_courbe(), entendue);
+    };
+    c.bouger_pave(0.8, 0.2);
+    c.jouer_pave(T0 + 500);
+    fermer_peace(&mut c, T0 + 600);
+    assert!(c.vue_pave().is_some());
+
+    let t = finir(&mut c);
+    c.ecouter_avant_apres(AvantApres::Apres, t);
+    fermer_peace(&mut c, t + 100);
+    assert_eq!(c.avant_apres(), Some(AvantApres::Apres));
+}
