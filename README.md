@@ -13,7 +13,8 @@
 - **Un test à l'aveugle (ABX)**, pour savoir si tu entends vraiment une différence.
 - **Un résultat honnête** : chaque changement porte un niveau de confiance, Indice, Probable ou Sûr.
 - **Un égaliseur dix bandes et un visualiseur**, avec des profils dont chaque version se restaure.
-- **L'import et l'export** pour Peace, Equalizer APO, AutoEQ et Wavelet.
+- **La courbe de ton casque**, si AutoEQ l'a mesuré : tu la vois avant de partir de son réglage.
+- **L'import et l'export** pour Peace, Equalizer APO, AutoEQ et Wavelet. Les réglages exportés de squig.link se lisent aussi, et une fiche donne les valeurs à recopier dans INZONE Hub, Sound Connect, Spotify ou SteelSeries Sonar.
 
 A et B sont ramenées au même volume : sans cela, on préfère presque toujours la plus forte.
 
@@ -42,7 +43,7 @@ Retro EQ n'a ni compte, ni publicité, ni mesure d'audience. Le son qu'il analys
 Il se connecte à Internet dans trois cas :
 
 - **les mises à jour** : il demande à GitHub le numéro de la dernière version, une fois par jour au plus. Cela se coupe dans les Réglages ;
-- **la base AutoEQ** : quand tu cherches ton casque, il lit la liste et la courbe sur GitHub ;
+- **la base AutoEQ** : quand tu cherches ton casque, il lit sur GitHub la liste des casques, puis la mesure et le réglage de celui que tu choisis ;
 - **Equalizer APO** : l'installateur le télécharge depuis SourceForge, seulement si tu coches la case.
 
 Dans ces trois cas, le site contacté reçoit ton adresse IP, comme pour toute page web. Leur politique de confidentialité est en bas de leurs pages.
