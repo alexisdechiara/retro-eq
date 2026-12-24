@@ -512,7 +512,7 @@ fn un_clic_sur_une_reponse_de_duel_repond_au_premier_clic() {
     Test::get(&f).on_repondre(move |v| r.borrow_mut().push(v));
     Test::get(&f).set_etat(crate::EtatTest::AttenteReponse);
     Appli::get(&f).set_ecran(Ecran::Duels);
-    clique(&f, "Version B");
+    clique(&f, "B est mieux");
     assert_eq!(*reponses.borrow(), vec![2]);
 }
 
@@ -593,13 +593,63 @@ fn on_repond_a_la_souris_sans_attendre_la_question() {
     Test::get(&f).on_repondre(move |choix| r.borrow_mut().push(choix));
     // Un seul côté entendu : les boutons sont là, mais inactifs.
     Test::get(&f).set_reponse_possible(false);
-    clique(&f, "Version A");
+    clique(&f, "A est mieux");
     assert!(reponses.borrow().is_empty());
     Test::get(&f).set_reponse_possible(true);
-    clique(&f, "Version A");
+    clique(&f, "A est mieux");
     clique(&f, "Pareil");
-    clique(&f, "Version B");
+    clique(&f, "B est mieux");
     assert_eq!(*reponses.borrow(), vec![1, 0, 2]);
+}
+
+#[test]
+fn repondre_dans_la_cassette_ne_la_fait_pas_jouer() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    Test::get(&f).set_reponse_possible(true);
+    let ecoutes = Rc::new(Cell::new(0));
+    let e = ecoutes.clone();
+    Test::get(&f).on_ecouter(move |_| e.set(e.get() + 1));
+    clique(&f, "A est mieux");
+    assert_eq!(
+        ecoutes.get(),
+        0,
+        "le bouton est posé sur la cassette, pas mêlé à elle"
+    );
+}
+
+#[test]
+fn les_actions_rares_du_duel_sont_sous_autres_actions() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    let passes = Rc::new(Cell::new(0));
+    let p = passes.clone();
+    Test::get(&f).on_passer(move || p.set(p.get() + 1));
+    clique(&f, "Autres actions");
+    clique(&f, "Passer ce duel");
+    assert_eq!(passes.get(), 1);
+}
+
+#[test]
+fn la_duree_d_un_passage_se_choisit_a_la_seconde_pres() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 1600.));
+    Test::get(&f).set_mode_choisi("duels-en-jeu".into());
+    Appli::get(&f).set_ecran(Ecran::NouveauTest);
+    clique(&f, "3 s");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 3);
+    clique(&f, "Personnalisée");
+    assert_eq!(
+        Test::get(&f).get_intervalle_s(),
+        3,
+        "on part de la durée choisie"
+    );
+    clique(&f, "Une seconde de moins");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 3, "jamais moins de 3 s");
+    clique(&f, "Une seconde de plus");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 4);
+    clique(&f, "5 s");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 5);
 }
 
 #[test]
@@ -773,4 +823,38 @@ fn cliquer_une_zone_de_la_courbe_ouvre_ses_duels_et_propose_de_la_retester() {
     assert_eq!(Test::get(&f).get_mode_choisi(), "une-zone");
     assert_eq!(Test::get(&f).get_zone_choisie(), 1);
     assert!(matches!(vers.get(), Ecran::NouveauTest));
+}
+
+#[test]
+fn sur_le_pave_le_point_suit_la_souris_et_les_fleches() {
+    let f = fenetre_principale();
+    let pave = f.global::<crate::Pave>();
+    f.global::<Appli>().set_ecran(Ecran::Pave);
+    pave.set_etape(1);
+    let places = Rc::new(RefCell::new(Vec::new()));
+    let vues = places.clone();
+    pave.on_bouger(move |x, y| vues.borrow_mut().push((x, y)));
+    let surface = trouve(
+        &f,
+        "Pavé d’écoute : flèches pour déplacer le point, Entrée pour valider",
+    );
+    let c = centre(&surface);
+    appuie(&f, c);
+    // À droite et en haut : plus de graves, plus d'aigus.
+    fenetre_glisse(&f, LogicalPosition::new(c.x + 200., c.y - 100.));
+    relache(&f, LogicalPosition::new(c.x + 200., c.y - 100.));
+    touche(&f, &char::from(slint::platform::Key::LeftArrow).to_string());
+    let vues = places.borrow();
+    let premier = vues.first().expect("l'appui place le point");
+    assert!(premier.0.abs() < 0.01 && premier.1.abs() < 0.01);
+    let avant_dernier = vues[vues.len() - 2];
+    assert!(avant_dernier.0 > 0.2 && avant_dernier.1 > 0.2, "{vues:?}");
+    let dernier = vues[vues.len() - 1];
+    assert!((dernier.0 + 0.04).abs() < 0.001, "{vues:?}");
+
+    let validations = Rc::new(Cell::new(0));
+    let n = validations.clone();
+    pave.on_valider(move || n.set(n.get() + 1));
+    clique(&f, "C’est là");
+    assert_eq!(validations.get(), 1);
 }

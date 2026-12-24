@@ -480,7 +480,7 @@ export component Interrupteur {
     }
 }
 
-// Rangée de choix exclusifs : « 10 s · 20 s · 45 s · 2 min ».
+// Rangée de choix exclusifs : « Rapide · Précis ».
 export component Choix inherits HorizontalLayout {
     in property <[string]> options;
     in property <int> choisi: -1;
@@ -496,114 +496,285 @@ export component Choix inherits HorizontalLayout {
     }
 }
 
-// Une bobine de cassette. Elle tourne quand sa platine est en lecture.
-component Bobine inherits Rectangle {
-    in property <color> couleur;
-    in property <bool> tourne;
-    width: 46px;
-    height: 46px;
-    border-radius: 23px;
-    border-width: 3px;
-    border-color: couleur;
-    background: Theme.creux;
-    Rectangle {
-        width: 24px;
-        height: 24px;
-        border-radius: 12px;
-        border-width: 5px;
-        border-color: tourne ? Theme.texte : Theme.trait;
+// La durée d'un passage de A ou B : des durées toutes prêtes, ou la sienne à la seconde près.
+export component ChoixDuree inherits HorizontalLayout {
+    in property <int> secondes;                  // 0 : à chaque tour de boucle
+    in property <bool> boucle: false;            // proposer aussi « À chaque tour de boucle »
+    callback choisit(int);
+    property <int> mini: 3;
+    property <int> maxi: 120;
+    property <[int]> durees: [3, 5, 10, 45, 120];
+    property <int> decalage: boucle ? 1 : 0;
+    property <bool> perso-demandee: false;
+    property <int> rang: secondes == 0 ? -1 : secondes == 3 ? 0 : secondes == 5 ? 1 : secondes == 10 ? 2 : secondes == 45 ? 3 : secondes == 120 ? 4 : 5;
+    property <bool> perso: secondes != 0 && (perso-demandee || rang == 5);
+    spacing: 12px;
+    alignment: start;
+    Choix {
+        options: boucle ? [@tr("À chaque tour de boucle"), @tr("3 s"), @tr("5 s"), @tr("10 s"), @tr("45 s"), @tr("2 min"), @tr("Personnalisée")]
+            : [@tr("3 s"), @tr("5 s"), @tr("10 s"), @tr("45 s"), @tr("2 min"), @tr("Personnalisée")];
+        choisi: (perso ? 5 : rang) + decalage;
+        choisit(i) => {
+            perso-demandee = i - decalage == 5;
+            if (i < decalage) { root.choisit(0); }
+            else if (!perso-demandee) { root.choisit(durees[i - decalage]); }
+            // Depuis « à chaque tour de boucle », il faut bien partir d'une durée.
+            else if (secondes == 0) { root.choisit(10); }
+        }
     }
-    // Trois crans qui rendent la rotation visible.
-    for angle in [0, 120, 240]: Rectangle {
-        property <angle> a: angle * 1deg + (tourne ? animation-tick() / 6ms * 1deg : 0deg);
-        x: parent.width / 2 + cos(a) * 15px - 2px;
-        y: parent.height / 2 + sin(a) * 15px - 2px;
-        width: 4px;
-        height: 4px;
-        border-radius: 2px;
-        background: couleur;
+    if perso: HorizontalLayout {
+        spacing: 4px;
+        Bouton { texte: "−"; accessible-label: @tr("Une seconde de moins"); genre: GenreBouton.discret; actif: secondes > mini; active => { root.choisit(secondes - 1); } }
+        Rectangle {
+            width: 92px;
+            height: Theme.cible;
+            border-radius: self.height / 2;
+            background: Theme.creux;
+            border-width: 1.5px;
+            border-color: saisie.has-focus ? Theme.ambre : Theme.trait;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                saisie := TextInput {
+                    // Ce qu'on tape n'est pris que s'il est dans les bornes ; en quittant le
+                    // champ, on y relit la durée vraiment retenue.
+                    property <int> retenue: root.secondes;
+                    changed retenue => { if (!self.has-focus) { self.text = root.secondes; } }
+                    changed has-focus => { if (!self.has-focus) { self.text = root.secondes; } }
+                    init => { self.text = root.secondes; }
+                    accessible-role: text-input;
+                    accessible-label: @tr("Durée en secondes, de 3 à 120");
+                    input-type: number;
+                    single-line: true;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    font-family: Theme.chiffres;
+                    font-weight: 500;
+                    font-size: 16px;
+                    color: Theme.texte;
+                    selection-background-color: Theme.ambre;
+                    selection-foreground-color: Theme.sur-ambre;
+                    edited => {
+                        if (self.text.to-float() >= mini && self.text.to-float() <= maxi) { root.choisit(round(self.text.to-float())); }
+                    }
+                    accepted => { self.clear-focus(); }
+                }
+                Text { text: @tr("unité, secondes" => "s"); font-family: Theme.chiffres; font-size: 16px; color: Theme.discret; vertical-alignment: center; }
+            }
+        }
+        Bouton { texte: "+"; accessible-label: @tr("Une seconde de plus"); genre: GenreBouton.discret; actif: secondes < maxi; active => { root.choisit(secondes + 1); } }
     }
 }
 
-// La platine cassette d'une version : A en turquoise, B en orange.
-export component Platine inherits Rectangle {
-    in property <bool> est-a: true;
-    in property <bool> lecture: false;
-    in property <int> passages: 0;
-    in property <float> avancement: 0;
-    in property <bool> cliquable: false;         // pendant un duel : un clic fait jouer ce côté
-    callback ecouter();
-    property <color> couleur: est-a ? Theme.a : Theme.b;
+// Une bobine de cassette : le ruban enroulé autour, le moyeu clair et ses crans. Elle tourne
+// quand sa cassette joue.
+component Bobine inherits Rectangle {
+    in property <color> couleur;
+    in property <bool> tourne;
+    in property <float> ruban;                   // part du ruban enroulée ici, de 0 à 1
+    width: 60px;
+    height: 60px;
+    property <length> rayon-ruban: 19px + 11px * clamp(ruban, 0, 1);
+    Rectangle { width: rayon-ruban * 2; height: self.width; border-radius: self.width / 2; background: Theme.trait; }
+    Rectangle { width: 32px; height: 32px; border-radius: 16px; background: couleur; }
+    Rectangle { width: 14px; height: 14px; border-radius: 7px; background: Theme.fond; }
+    // Trois crans qui rendent la rotation visible.
+    for angle in [0, 120, 240]: Rectangle {
+        property <angle> a: angle * 1deg + (tourne ? animation-tick() / 6ms * 1deg : 0deg);
+        x: parent.width / 2 + cos(a) * 10px - 2.5px;
+        y: parent.height / 2 + sin(a) * 10px - 2.5px;
+        width: 5px;
+        height: 5px;
+        border-radius: 2.5px;
+        background: Theme.fond;
+    }
+}
+
+// Répondre à un duel : un bouton plein, avec sa touche écrite dedans. A et B sont dans leur
+// cassette ; « Pareil » est entre les deux.
+export component BoutonReponse inherits Rectangle {
+    in property <string> mot;
+    in property <string> raccourci;
+    in property <color> couleur: Theme.texte;
+    in property <color> encre: Theme.fond;
+    in property <bool> actif: true;
+    callback choisit();
+    height: 54px;
+    min-width: contenu.preferred-width;
+    border-radius: self.height / 2;
+    background: zone.has-hover ? couleur.brighter(0.15) : couleur;
+    opacity: actif ? 1 : 0.35;
     accessible-role: button;
-    accessible-label: est-a ? @tr("Écouter la version A") : @tr("Écouter la version B");
-    accessible-enabled: cliquable;
-    accessible-action-default => { if (cliquable) { root.ecouter(); } }
-    background: cliquable && zone.has-hover ? Theme.doux : Theme.surface;
-    border-radius: Theme.rayon-carte;
-    border-width: lecture || (cliquable && zone.has-hover) ? 1.5px : 0px;
-    border-color: couleur;
-    // Une cassette vue de face, sur une seule ligne : une bobine, le nom et les passages, une bobine.
-    HorizontalLayout {
-        padding: 20px;
-        spacing: 20px;
-        VerticalLayout { alignment: center; horizontal-stretch: 0; Bobine { couleur: lecture ? root.couleur : Theme.trait; tourne: lecture; } }
-        VerticalLayout {
-            alignment: center;
-            spacing: 12px;
-            HorizontalLayout {
-                Text {
-                    text: est-a ? @tr("VERSION A") : @tr("VERSION B");
-                    font-family: Theme.titres;
-                    font-weight: 700;
-                    font-size: 22px;
-                    letter-spacing: 1px;
-                    color: couleur;
-                    vertical-alignment: center;
-                }
-                Rectangle { }
-                Text {
-                    text: lecture ? @tr("Lecture") : cliquable ? @tr("Écouter") : @tr("Pause");
-                    font-family: Theme.courant;
-                    font-weight: 600;
-                    font-size: 14px;
-                    color: lecture ? couleur : Theme.discret;
-                    vertical-alignment: center;
-                }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                for i in 3: Rectangle {
-                    height: 10px;
-                    border-radius: 5px;
-                    background: i < passages ? couleur : Theme.creux;
-                    if i == passages && lecture: Rectangle {
-                        x: 0px;
-                        width: parent.width * clamp(avancement, 0, 1);
-                        border-radius: 5px;
-                        background: couleur;
-                    }
-                }
-            }
-        }
-        VerticalLayout { alignment: center; horizontal-stretch: 0; Bobine { couleur: lecture ? root.couleur : Theme.trait; tourne: lecture; } }
+    accessible-label: mot;
+    accessible-enabled: actif;
+    accessible-action-default => { if (actif) { root.choisit(); } }
+    contenu := HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+        padding-left: 24px;
+        padding-right: 24px;
+        Text { text: mot; font-family: Theme.courant; font-weight: 700; font-size: 18px; color: encre; vertical-alignment: center; }
+        Text { text: raccourci; font-family: Theme.chiffres; font-weight: 500; font-size: 14px; color: encre; vertical-alignment: center; }
     }
     Anneau { visible-anneau: portee.has-focus && portee.au-clavier; }
     zone := TouchArea {
-        enabled: cliquable;
-        mouse-cursor: cliquable ? MouseCursor.pointer : MouseCursor.default;
-        clicked => { portee.focus(); root.ecouter(); }
+        enabled: actif;
+        mouse-cursor: actif ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { portee.focus(); root.choisit(); }
     }
     // `focus-on-click: false` : voir le commentaire de `Bouton`.
     portee := FocusScope {
         property <bool> au-clavier;
         focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
         focus-on-click: false;
-        enabled: cliquable;
+        enabled: actif;
         key-pressed(e) => {
-            if (e.text == " " || e.text == Key.Return) { root.ecouter(); return accept; }
+            if (e.text == " " || e.text == Key.Return) { root.choisit(); return accept; }
             return reject;
         }
     }
+}
+
+// La cassette d'une version, vue de face : A en turquoise, B en orange. Un clic n'importe où
+// la fait jouer ; le bouton du bas répond qu'on la préfère.
+export component Cassette inherits Rectangle {
+    in property <bool> est-a: true;
+    in property <bool> lecture: false;
+    in property <int> passages: 0;
+    in property <float> avancement: 0;
+    in property <string> reste: "";              // temps avant la bascule, « 0:03 »
+    in property <bool> cliquable: false;         // pendant un duel : un clic fait jouer ce côté
+    in property <string> mot;                    // la réponse : « A est mieux »
+    in property <string> raccourci;
+    in property <bool> reponse-possible: false;
+    callback ecouter();
+    callback choisit();
+    property <color> couleur: est-a ? Theme.a : Theme.b;
+    // L'étiquette de celle qui joue est claire, l'autre est en retrait.
+    property <color> papier: lecture ? Theme.texte : zone.has-hover ? Theme.texte.mix(Theme.fond, 0.8) : Theme.texte.mix(Theme.fond, 0.6);
+    // Le ruban passe de la bobine de gauche à celle de droite au fil des trois passages.
+    property <float> deroule: (min(passages, 3) + (lecture && passages < 3 ? clamp(avancement, 0, 1) : 0)) / 3;
+    height: 324px;
+    border-radius: 22px;
+    background: couleur.mix(Theme.fond, lecture ? 0.42 : 0.24);
+
+    // Écouter : toute la coque, sous les dessins (qui ne prennent pas les clics) et sous le bouton.
+    Rectangle {
+        accessible-role: button;
+        accessible-label: est-a ? @tr("Écouter la version A") : @tr("Écouter la version B");
+        accessible-enabled: cliquable;
+        accessible-action-default => { if (cliquable) { root.ecouter(); } }
+        zone := TouchArea {
+            enabled: cliquable;
+            mouse-cursor: cliquable ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { portee.focus(); root.ecouter(); }
+        }
+        // `focus-on-click: false` : voir le commentaire de `Bouton`.
+        portee := FocusScope {
+            property <bool> au-clavier;
+            focus-gained(raison) => { self.au-clavier = raison == FocusReason.tab-navigation; }
+            focus-on-click: false;
+            enabled: cliquable;
+            key-pressed(e) => {
+                if (e.text == " " || e.text == Key.Return) { root.ecouter(); return accept; }
+                return reject;
+            }
+        }
+    }
+
+    // Les quatre vis de la coque.
+    for coin in 4: Rectangle {
+        x: mod(coin, 2) == 0 ? 11px : parent.width - 21px;
+        y: coin < 2 ? 11px : parent.height - 21px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.fond.with-alpha(0.55);
+    }
+
+    // L'étiquette de papier, avec sa bande de couleur.
+    Rectangle {
+        x: 32px;
+        y: 24px;
+        width: parent.width - 64px;
+        height: 206px;
+        border-radius: 10px;
+        clip: true;
+        background: papier;
+        Rectangle { y: 0px; height: 32px; background: lecture ? couleur : couleur.mix(Theme.fond, 0.7); }
+        Text {
+            x: 18px;
+            y: 38px;
+            text: est-a ? @tr("VERSION A") : @tr("VERSION B");
+            font-family: Theme.titres;
+            font-weight: 700;
+            font-size: 34px;
+            color: Theme.fond;
+        }
+        // Les passages déjà entendus, sur trois.
+        HorizontalLayout {
+            x: parent.width - self.width - 18px;
+            y: 58px;
+            width: 96px;
+            height: 8px;
+            spacing: 6px;
+            for i in 3: Rectangle {
+                border-radius: 4px;
+                background: i < passages ? Theme.fond : Theme.fond.with-alpha(0.25);
+                if i == passages && lecture: Rectangle { x: 0px; width: parent.width * clamp(avancement, 0, 1); border-radius: 4px; background: Theme.fond; }
+            }
+        }
+        // La fenêtre et ses deux bobines.
+        Rectangle {
+            y: 90px;
+            width: min(280px, parent.width - 60px);
+            height: 72px;
+            border-radius: 36px;
+            background: Theme.fond;
+            clip: true;
+            Bobine { x: 18px; couleur: papier; tourne: lecture; ruban: 1 - deroule; }
+            Bobine { x: parent.width - self.width - 18px; couleur: papier; tourne: lecture; ruban: deroule; }
+        }
+        HorizontalLayout {
+            x: 18px;
+            y: 170px;
+            width: parent.width - 36px;
+            height: 28px;
+            spacing: 8px;
+            if !lecture && cliquable: VerticalLayout { alignment: center; horizontal-stretch: 0; Signe { code: "▶"; couleur: Theme.fond; taille: 12px; } }
+            Text { text: lecture ? @tr("En lecture") : cliquable ? @tr("Écouter") : @tr("Pause"); font-family: Theme.chiffres; font-weight: 500; font-size: 16px; color: Theme.fond; vertical-alignment: center; }
+            Rectangle { }
+            if lecture && reste != "": Text { text: reste; font-family: Theme.chiffres; font-weight: 500; font-size: 20px; color: Theme.fond; vertical-alignment: center; }
+        }
+    }
+
+    // Le trapèze du bas, là où une vraie cassette est plus épaisse : il porte la réponse.
+    Path {
+        x: 0px;
+        y: 238px;
+        width: parent.width;
+        height: parent.height - self.y;
+        // Repère en pixels : sinon le tracé garderait ses proportions au lieu de suivre la cassette.
+        viewbox-width: self.width / 1px;
+        viewbox-height: self.height / 1px;
+        fill: Theme.fond.with-alpha(0.45);
+        MoveTo { x: root.width / 1px * 0.17; y: 0; }
+        LineTo { x: root.width / 1px * 0.83; y: 0; }
+        LineTo { x: root.width / 1px * 0.88; y: 86; }
+        LineTo { x: root.width / 1px * 0.12; y: 86; }
+        Close { }
+    }
+    BoutonReponse {
+        y: 254px;
+        width: max(self.min-width, parent.width * 0.52);
+        mot: root.mot;
+        raccourci: root.raccourci;
+        couleur: root.couleur;
+        encre: est-a ? Theme.sur-a : Theme.sur-b;
+        actif: reponse-possible;
+        choisit => { root.choisit(); }
+    }
+    Anneau { rayon: 22px; visible-anneau: portee.has-focus && portee.au-clavier; }
 }
 
 // Un fader vertical de l'égaliseur, de -12 à +12 dB. Flèches haut et bas : un demi-dB.

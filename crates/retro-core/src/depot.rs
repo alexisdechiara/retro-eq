@@ -500,7 +500,7 @@ mod tests {
         let r = d.charger_reglages().unwrap();
         assert_eq!(r.langue, Langue::En);
         assert!(!r.bip);
-        assert_eq!(r.intervalle_ms, 20_000);
+        assert_eq!(r.intervalle_ms, 10_000);
     }
 
     #[test]

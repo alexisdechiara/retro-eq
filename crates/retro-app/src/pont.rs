@@ -13,8 +13,8 @@
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
 use crate::controleur::{
-    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive, VueConnaissance,
-    VueCorbeille, VueDuels, VueVerification, VueZone,
+    AvantApres, ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive,
+    VueConnaissance, VueCorbeille, VueDuels, VueVerification, VueZone,
 };
 use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
@@ -40,6 +40,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub mod conflits;
+mod pave;
 mod touches;
 
 /// Nombre de barres du visualiseur.
@@ -99,6 +100,7 @@ struct Modeles {
     barres: Rc<VecModel<f32>>,
     parcours: Rc<VecModel<i32>>,
     echantillons: Rc<VecModel<LigneEchantillon>>,
+    modes: Rc<VecModel<LigneMode>>,
 }
 
 fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>) {
@@ -113,23 +115,25 @@ fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>)
     }
 }
 
-/// Les cassettes de l'écran « Tester », dans la langue demandée.
-pub fn modeles_de_modes(langue: Langue) -> ModelRc<LigneMode> {
-    ModelRc::new(VecModel::from(
-        textes::modes(langue)
-            .into_iter()
-            .map(|mode| LigneMode {
+/// Les cassettes de l'écran « Tester ». `chiffres` donne les duels et les minutes d'un test,
+/// ou (0, 0) s'il n'existe pas encore.
+pub fn lignes_de_modes(langue: Langue, chiffres: impl Fn(&str) -> (u32, u32)) -> Vec<LigneMode> {
+    textes::modes(langue)
+        .into_iter()
+        .map(|mode| {
+            let (duels, minutes) = chiffres(mode.id);
+            LigneMode {
                 id: mode.id.into(),
                 groupe: mode.groupe.into(),
                 nom: mode.nom.into(),
                 description: mode.description.into(),
                 source: mode.source.into(),
-                duels: mode.duels.into(),
-                duree: mode.duree.into(),
+                duels: duels as i32,
+                minutes: minutes as i32,
                 disponible: mode.disponible,
-            })
-            .collect::<Vec<_>>(),
-    ))
+            }
+        })
+        .collect()
 }
 
 fn textes_modele(lignes: Vec<String>) -> ModelRc<SharedString> {
@@ -235,6 +239,7 @@ impl Pont {
                 barres: Rc::new(VecModel::default()),
                 parcours: Rc::new(VecModel::default()),
                 echantillons: Rc::new(VecModel::default()),
+                modes: Rc::new(VecModel::default()),
             },
             mesure: Mesure::new(BANDES),
             // 30 images par seconde pendant 30 secondes.
@@ -440,6 +445,7 @@ impl Pont {
                 resultat.set_courbe_reference(chemin_en_tirets(&vue.courbe_reference).into());
                 resultat.set_courbe_nouvelle(chemin_svg(&vue.courbe_nouvelle).into());
                 resultat.set_active(vue.active);
+                resultat.set_ecoute(AvantApres::code(c.avant_apres()));
                 resultat.set_recommandee(vue.recommandee);
                 resultat.set_preampli_db(vue.preampli_db as f32);
                 // Écart de volume mesuré (ticket 26). Un modèle neuf à chaque fois : ces
@@ -521,7 +527,7 @@ impl Pont {
         if let Err(erreur) = slint::select_bundled_translation(code) {
             eprintln!("langue : {erreur}");
         }
-        fenetre.global::<Test>().set_modes(modeles_de_modes(langue));
+        self.synchroniser_modes(langue);
         fenetre
             .global::<Egaliseur>()
             .set_noms_bandes(textes_modele(textes::noms_bandes(langue)));
@@ -584,8 +590,17 @@ impl Pont {
         true
     }
 
+    fn synchroniser_modes(&self, langue: Langue) {
+        maj(
+            &self.modeles.modes,
+            lignes_de_modes(langue, |mode| self.controleur.chiffres_du_mode(mode)),
+        );
+    }
+
     fn synchroniser_nouveau_test(&self, fenetre: &FenetrePrincipale) {
         self.synchroniser_sons(fenetre);
+        self.synchroniser_pave(fenetre);
+        self.synchroniser_modes(self.controleur.langue());
         let vue = self.controleur.vue_nouveau_test();
         let test = fenetre.global::<Test>();
         test.set_reference(vue.reference.into());
@@ -827,6 +842,15 @@ impl Pont {
         }
 
         self.relever_choix(fenetre);
+        // Quitter l'écran où l'on écoute remet la courbe du jour.
+        let ecran = fenetre.global::<Appli>().get_ecran();
+        if self.controleur.avant_apres().is_some()
+            && !matches!(ecran, Ecran::Resultat | Ecran::Pave)
+        {
+            self.controleur.arreter_avant_apres(t);
+            self.synchroniser(fenetre);
+        }
+        self.suivre_pave(fenetre, ecran, t);
         let autoeq_fini = self.relever_autoeq(fenetre, t);
         if agi || autoeq_fini {
             self.synchroniser(fenetre);
@@ -934,6 +958,15 @@ impl Pont {
             }
         } else {
             self.dernier_appel = false;
+            // Le son qui joue sert aussi à mettre « avant » et « après » au même volume.
+            // Et à garder le même volume partout sur le pavé.
+            if matches!(
+                fenetre.global::<Appli>().get_ecran(),
+                Ecran::Resultat | Ecran::Pave
+            ) && self.mesure.niveau_db() > -70.0
+            {
+                self.controleur.maj_spectre(self.mesure.spectre().clone());
+            }
         }
         // Dès la première seconde, puis toutes les deux secondes.
         if self.images % 60 == 30 {
@@ -977,6 +1010,14 @@ impl Pont {
             Action::Annuler => c.annuler_reponse(t),
             Action::DemarrerOuReprendre => {
                 self.relever_choix(fenetre);
+                // Le pavé demande la souris : la touche ouvre son écran au lieu de lancer.
+                if !self.controleur.test_en_cours()
+                    && self.choix.as_ref().is_some_and(|c| c.mode == "pave")
+                {
+                    montrer_fenetre(fenetre);
+                    fenetre.global::<Appli>().set_ecran(Ecran::Pave);
+                    return;
+                }
                 if self.controleur.demarrer_ou_reprendre(t) {
                     fenetre.global::<Appli>().set_ecran(self.ecran_du_test());
                 }
@@ -1006,11 +1047,12 @@ impl Pont {
     /// - `consentir` : le bouton « Continuer » du premier lancement ;
     /// - `fader:<bande>:<dB>`, `enregistrer`, `annuler` : l'égaliseur ;
     /// - `mode:<id>`, `test` : choisit un mode puis lance un test (bascule toutes les 10 s) ;
-    /// - `avance:<secondes>` : fait passer le temps du test, par pas de 5 s ;
+    /// - `avance:<secondes>` : fait passer le temps du test, par pas de 3 s ;
     /// - `repondre:a|b|pareil`, `pause`, `reprendre`, `arreter` ;
     /// - `finir` ou `finir:<n>` : écoute et répond (A, B, Pareil à tour de rôle) jusqu'à la
     ///   fin du test, ou à n duels ; `finir::graves` répond comme quelqu'un qui préfère
     ///   plus de graves et entend bien que les duels de contrôle sont identiques ;
+    /// - `pave:<n>` : commence le pavé et valide n essais ;
     /// - `couper` : coupe l'égaliseur, ou le remet ;
     /// - `musique:<chemin>` : choisit un morceau et attend qu'il soit lu ; `etape` passe
     ///   l'étape du parcours en cours ;
@@ -1056,6 +1098,13 @@ impl Pont {
                 }
                 "enregistrer" => self.controleur.enregistrer_egaliseur(t),
                 "annuler" => self.controleur.annuler_egaliseur(),
+                "pave" => {
+                    self.controleur.commencer_pave(t);
+                    for _ in 0..a.parse().unwrap_or(0) {
+                        self.controleur.bouger_pave(0.4, -0.2);
+                        self.controleur.valider_pave(t);
+                    }
+                }
                 "couper" => self.controleur.basculer_egaliseur(),
                 "mode" => fenetre.global::<Test>().set_mode_choisi(a.into()),
                 "test" => {
@@ -1142,7 +1191,7 @@ impl Pont {
     /// que l'interface ne fait jamais (le test doit rester à l'aveugle) : c'est un outil
     /// pour fabriquer un résultat lisible sur une capture, rien d'autre.
     fn reponse_qui_aime_les_graves(&self) -> Reponse {
-        use retro_core::{Entree, LectureJournal, Sens, Sujet, Zone};
+        use retro_core::{Entree, LectureJournal, Sens, Signature, Sujet, Zone};
         let dossier = self.controleur.dossier_donnees().join("tests");
         let dernier = std::fs::read_dir(dossier)
             .ok()
@@ -1154,6 +1203,7 @@ impl Pont {
         for entree in lecture.entrees {
             match entree {
                 Entree::TestDemarre { plan, .. } => duels = plan,
+                Entree::PlanEcourte { duel, .. } => duels.truncate(duel as usize),
                 Entree::DuelVerificationAjoute { duel, .. } => duels.push(duel),
                 Entree::DuelRetire { duel, prevu, .. } => {
                     if let Some(place) = duels.get_mut(duel as usize) {
@@ -1173,6 +1223,15 @@ impl Pont {
                 sens,
             } => sens == Sens::Plus,
             Sujet::Verification => true,
+            // Au tournoi, il ne départage que la signature « graves en avant ».
+            Sujet::Rencontre {
+                seconde: Signature::Graves,
+                ..
+            } => true,
+            Sujet::Rencontre {
+                premiere: Signature::Graves,
+                ..
+            } => false,
             _ => return Reponse::Pareil,
         };
         match (variante, duel.reference_est_a) {
@@ -1181,11 +1240,11 @@ impl Pont {
         }
     }
 
-    /// Fait passer `secondes` de temps de test, par pas de 5 s (un passage dure au moins 10 s).
+    /// Fait passer `secondes` de temps de test, par pas de 3 s (le plus court passage).
     fn avancer(&mut self, secondes: u64) {
         let mut reste = secondes * 1000;
         while reste > 0 {
-            let pas = reste.min(5_000);
+            let pas = reste.min(3_000);
             self.avance_ms += pas;
             reste -= pas;
             let t = self.maintenant();
@@ -1278,6 +1337,7 @@ fn pousser_duels(test: &Test, vue: &VueDuels) {
     });
     test.set_duel(vue.duel as i32);
     test.set_total(vue.total as i32);
+    test.set_tour(vue.tour);
     test.set_cote_actif(vue.cote_actif);
     test.set_passages_a(i32::from(vue.passages_a));
     test.set_passages_b(i32::from(vue.passages_b));
@@ -1381,6 +1441,7 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .set_bandes(m.bandes.clone().into());
         let test = fenetre.global::<Test>();
         test.set_journal(m.journal.clone().into());
+        test.set_modes(m.modes.clone().into());
         let sons = fenetre.global::<Sons>();
         sons.set_barres(m.barres.clone().into());
         sons.set_parcours(m.parcours.clone().into());
@@ -1694,6 +1755,38 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let t = p.maintenant();
         p.controleur.revenir_reference(t);
     }));
+    let pave = fenetre.global::<Pave>();
+    pave.on_commencer(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.commencer_pave(t);
+    }));
+    pave.on_bouger(agir!(|p, f, x, y| {
+        p.controleur.bouger_pave(f64::from(x), f64::from(y));
+    }));
+    pave.on_valider(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.valider_pave(t);
+    }));
+    pave.on_abandonner(agir!(|p, f| {
+        let t = p.maintenant();
+        p.controleur.arreter_pave(t);
+    }));
+    pave.on_enregistrer(agir!(|p, f| {
+        let t = p.maintenant();
+        if p.controleur.enregistrer_pave(t) {
+            f.global::<Appli>().set_ecran(Ecran::Accueil);
+        }
+    }));
+    pave.on_ecouter(agir!(|p, f, lequel| {
+        let t = p.maintenant();
+        p.controleur
+            .ecouter_avant_apres(AvantApres::depuis(lequel), t);
+    }));
+    resultat.on_ecouter(agir!(|p, f, lequel| {
+        let t = p.maintenant();
+        p.controleur
+            .ecouter_avant_apres(AvantApres::depuis(lequel), t);
+    }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);
     }));
@@ -1861,6 +1954,10 @@ fn fermer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
     if pont.peut_se_reduire() {
         // Fenêtre cachée, on ne saurait plus d'où vient le son.
         pont.controleur.arreter_ecoute();
+        let t = pont.maintenant();
+        pont.controleur.arreter_avant_apres(t);
+        pont.controleur.arreter_pave(t);
+        pont.synchroniser(fenetre);
         let _ = fenetre.hide();
     } else {
         pont.quitter();

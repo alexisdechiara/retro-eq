@@ -123,9 +123,6 @@ msgstr "X is B"
 msgid "X, c’est…"
 msgstr "X is…"
 
-msgid "{} essais · {}"
-msgstr "{} trials · {}"
-
 msgid "{} joue"
 msgstr "{} is playing"
 
@@ -463,12 +460,6 @@ msgstr "Audio engine (Equalizer APO)"
 msgid "Données de Retro EQ"
 msgstr "Retro EQ data"
 
-msgid "Duel {}"
-msgstr "Duel {}"
-
-msgid "/ {}"
-msgstr "/ {}"
-
 msgid "Source : {}"
 msgstr "Source: {}"
 
@@ -480,15 +471,6 @@ msgstr "A little break?"
 
 msgid "Tu écoutes depuis plus de 40 minutes. Quelques minutes de silence reposent les oreilles et rendent les réponses plus fiables."
 msgstr "You’ve been listening for over 40 minutes. A few minutes of silence rest your ears and make your answers more reliable."
-
-msgid "Prochaine bascule dans"
-msgstr "Next switch in"
-
-msgid "Version A"
-msgstr "Version A"
-
-msgid "Version B"
-msgstr "Version B"
 
 msgid "En pause · appel Discord"
 msgstr "Paused · Discord call"
@@ -610,9 +592,6 @@ msgstr "Restart this duel"
 msgid "Arrêter le test…"
 msgstr "Stop the test…"
 
-msgid "Pendant le test, chaque duel jugé n’affiche que ta réponse. La zone testée, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."
-msgstr "During the test, each judged duel only shows your answer. The zone tested, the control duels and who played the reference are only revealed once the test is finished."
-
 msgid "Aucun duel jugé pour l’instant. Les réponses apparaîtront ici, une par une."
 msgstr "No duel judged yet. Answers will appear here, one by one."
 
@@ -672,9 +651,6 @@ msgstr "A longer interval leaves more time to compare, but makes the test longer
 
 msgid "10 s"
 msgstr "10 s"
-
-msgid "20 s"
-msgstr "20 s"
 
 msgid "45 s"
 msgstr "45 s"
@@ -949,14 +925,8 @@ msgstr "SIDE A"
 msgid "Bientôt"
 msgstr "Soon"
 
-msgid "{} duels · {}"
-msgstr "{} duels · {}"
-
 msgid "Aucun test n’est disponible pour le moment."
 msgstr "No test is available right now."
-
-msgid "Lancer"
-msgstr "Start"
 
 msgid "Ce qui sort de ton casque en ce moment : le niveau du signal et le spectre du son, avec ta courbe d’égaliseur par-dessus."
 msgstr "What comes out of your headset right now: the signal level and the sound spectrum, with your equalizer curve on top."
@@ -966,18 +936,6 @@ msgstr "Signal level"
 
 msgid "Crête"
 msgstr "Peak"
-
-msgid "À tes oreilles"
-msgstr "At your ears"
-
-msgid "Estimé"
-msgstr "Estimated"
-
-msgid "Volume perçu"
-msgstr "Perceived loudness"
-
-msgid "C’est une estimation : l’appli ne peut pas connaître le niveau réel de son à ton oreille, qui dépend du volume de ton casque et de sa sensibilité."
-msgstr "This is an estimate: the app can’t know the actual sound level at your ear, which depends on your headset’s volume and sensitivity."
 
 msgid "Ce que tu entends"
 msgstr "What you hear"
@@ -1195,14 +1153,8 @@ msgstr "Duel {} of {}. The test keeps running while you are here."
 msgid "Duel {} sur {}. Ta référence est remise ; ce duel sera rejoué depuis le début."
 msgstr "Duel {} of {}. Your reference is back; this duel will be replayed from the start."
 
-msgid "Déjà un avis ? Réponds sans attendre la fin."
-msgstr "Already sure? Answer without waiting for the end."
-
 msgid "Pour changer de cassette, termine ou arrête d’abord ce test."
 msgstr "To change cassette, finish or stop this test first."
-
-msgid "Prends ton temps : passe de A à B autant que tu veux, puis réponds."
-msgstr "Take your time: switch between A and B as much as you like, then answer."
 
 msgid "Revenir au test"
 msgstr "Back to the test"
@@ -1408,17 +1360,11 @@ msgstr "Update available: see what changes"
 msgid "Les changements sont enregistrés tout de suite."
 msgstr "Changes are saved right away."
 
-msgid "Choisis un profil pour voir ses versions."
-msgstr "Pick a profile to see its versions."
-
 msgid "Refaire le duel d’essai"
 msgstr "Redo the practice duel"
 
 msgid "Fichiers"
 msgstr "Files"
-
-msgid "Lecture"
-msgstr "Playing"
 
 msgid "Écouter"
 msgstr "Listen"
@@ -1488,3 +1434,160 @@ msgstr "Not now"
 
 msgid "Ne plus demander"
 msgstr "Don’t ask again"
+
+msgid "3 s"
+msgstr "3 s"
+
+msgid "5 s"
+msgstr "5 s"
+
+msgid "Personnalisée"
+msgstr "Custom"
+
+msgid "Une seconde de moins"
+msgstr "One second less"
+
+msgid "Une seconde de plus"
+msgstr "One second more"
+
+msgid "Durée en secondes, de 3 à 120"
+msgstr "Length in seconds, from 3 to 120"
+
+msgid "Duel {} sur {}"
+msgstr "Duel {} of {}"
+
+msgid "A est mieux"
+msgstr "A is better"
+
+msgid "B est mieux"
+msgstr "B is better"
+
+msgid "C’est A"
+msgstr "It’s A"
+
+msgid "C’est B"
+msgstr "It’s B"
+
+msgid "En lecture"
+msgstr "Playing"
+
+msgid "Autres actions"
+msgstr "More actions"
+
+msgid "Réécoute autant que tu veux, réponds quand tu veux."
+msgstr "Listen again as much as you like, answer whenever you want."
+
+msgctxt "unité, secondes"
+msgid "s"
+msgstr "s"
+
+msgid "Active celui que tu veux entendre, ou choisis-en un pour voir ses versions."
+msgstr "Activate the one you want to hear, or pick one to see its versions."
+
+msgid "Activer {}"
+msgstr "Activate {}"
+
+msgid "{} duels · {} min"
+msgstr "{} duels · {} min"
+
+msgid "{} essais · {} min"
+msgstr "{} trials · {} min"
+
+msgid "Préparer ce test"
+msgstr "Set up this test"
+
+msgid "Choisir un autre test"
+msgstr "Choose another test"
+
+msgid "Écouter avant"
+msgstr "Hear before"
+
+msgid "Écouter après"
+msgstr "Hear after"
+
+msgid "Lance un son que tu connais, puis passe de l’un à l’autre."
+msgstr "Play a sound you know, then switch between the two."
+
+msgid "Les deux sont au même volume. Reclique pour arrêter : rien n’est encore activé."
+msgstr "Both are at the same volume. Click again to stop: nothing is activated yet."
+
+msgid "Volume perçu (estimé)"
+msgstr "Perceived volume (estimated)"
+
+msgid "Pavé d’écoute : flèches pour déplacer le point, Entrée pour valider"
+msgstr "Listening pad: arrow keys to move the dot, Enter to confirm"
+
+msgid "moins de graves"
+msgstr "less bass"
+
+msgid "plus de graves"
+msgstr "more bass"
+
+msgid "plus d’aigus"
+msgstr "more treble"
+
+msgid "moins d’aigus"
+msgstr "less treble"
+
+msgid "Le pavé"
+msgstr "The pad"
+
+msgid "Place le point là où le son te plaît"
+msgstr "Put the dot where you like the sound"
+
+msgid "Lance une musique ou un jeu que tu connais bien. Tu déplaces un point : à droite plus de graves, en haut plus d’aigus. Tu le fais trois fois, et Retro EQ garde la moyenne."
+msgstr "Play some music or a game you know well. You move a dot: right for more bass, up for more treble. You do it three times, and Retro EQ keeps the average."
+
+msgid "Le volume baisse un peu pendant l’écoute, pour rester le même partout sur le pavé. Ton profil ne change que si tu enregistres."
+msgstr "The volume drops a little while you listen, so it stays the same all over the pad. Your profile only changes if you save."
+
+msgid "Essai {} sur 3"
+msgstr "Try {} of 3"
+
+msgid "Écoute, déplace, écoute encore."
+msgstr "Listen, move, listen again."
+
+msgid "Nouveau départ, et le pavé s’est décalé : fie-toi à ton oreille, pas à l’endroit."
+msgstr "Fresh start, and the pad has shifted: trust your ear, not the spot."
+
+msgid "C’est là"
+msgstr "That’s it"
+
+msgid "Ton réglage actuel te convient déjà"
+msgstr "Your current setting already suits you"
+
+msgid "Tes trois essais se confirment"
+msgstr "Your three tries agree"
+
+msgid "Tes essais s’écartent"
+msgstr "Your tries differ"
+
+msgid "Graves {} · Aigus {}"
+msgstr "Bass {} · Treble {}"
+
+msgid "Jusqu’à {} dB entre un essai et la moyenne. Recommence sur un son que tu connais mieux, ou enregistre et vérifie avec les duels."
+msgstr "Up to {} dB between a try and the average. Start again with a sound you know better, or save and check with duels."
+
+msgid "Points turquoise : tes essais. Point ambre : la moyenne. Pour affiner à l’aveugle, continue avec les duels en jeu."
+msgstr "Teal dots: your tries. Amber dot: the average. To refine blind, carry on with in-game duels."
+
+msgid "La moyenne de tes essais tombe sur le son que tu as déjà. Pour affiner, essaie les duels en jeu."
+msgstr "The average of your tries lands on the sound you already have. To refine, try the in-game duels."
+
+msgid "Enregistrer et activer"
+msgstr "Save and activate"
+
+msgid "Recommencer"
+msgstr "Start over"
+
+msgid "Quart de finale"
+msgstr "Quarter-final"
+
+msgid "Demi-finale"
+msgstr "Semi-final"
+
+msgid "Finale"
+msgstr "Final"
+
+msgid "Pendant le test, chaque duel jugé n’affiche que ta réponse. Ce qui était comparé, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."
+msgstr "During the test, each judged duel only shows your answer. What was compared, the control duels and which side was the reference are only revealed once the test is over."

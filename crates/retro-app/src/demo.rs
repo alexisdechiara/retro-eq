@@ -5,7 +5,7 @@
 use crate::controleur::{VueArchive, VueConnaissance, VueCorbeille, VueZone};
 use crate::courbes::{chemin_en_tirets, chemin_svg};
 use crate::pont::{
-    ligne_zone, lignes_archives, lignes_corbeille, modeles_de_modes, pousser_connaissance,
+    ligne_zone, lignes_archives, lignes_corbeille, lignes_de_modes, pousser_connaissance,
 };
 use crate::textes;
 use crate::*;
@@ -124,7 +124,7 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         }
         .into(),
     );
-    test.set_duree(textes::duree_test(12, 20, l).into());
+    test.set_duree(textes::duree_test(12, 10, l).into());
     test.set_zones(textes(
         &textes::noms_zones(l)
             .iter()
@@ -155,7 +155,15 @@ pub fn remplir(fenetre: &FenetrePrincipale, langue: Langue) {
         ligne_journal(2, Reponse::A, l),
         ligne_journal(1, Reponse::A, l),
     ]));
-    test.set_modes(modeles_de_modes(l));
+    test.set_modes(modele(lignes_de_modes(l, |mode| match mode {
+        "parcours" => (21, 21),
+        "duels-en-jeu" | "musique" => (12, 12),
+        "abx" => (10, 5),
+        "pave" => (3, 3),
+        "tournoi" => (7, 7),
+        "audition" => (0, 0),
+        _ => (6, 6),
+    })));
     remplir_alertes_test(&test);
     remplir_essai(fenetre, l);
 
@@ -494,7 +502,7 @@ fn remplir_empreinte(fenetre: &FenetrePrincipale, l: Langue) {
     };
     let gouts = [
         GoutsAppli {
-            appli: "VALORANT-Win64-Shipping".into(),
+            appli: "Valorant".into(),
             duels: 14,
             tendances: vec![
                 tendance(Zone::Presence, Sens::Plus, 3, 0, Confiance::Probable),
@@ -502,7 +510,7 @@ fn remplir_empreinte(fenetre: &FenetrePrincipale, l: Langue) {
             ],
         },
         GoutsAppli {
-            appli: "chrome".into(),
+            appli: "Chrome".into(),
             duels: 6,
             tendances: vec![tendance(Zone::Graves, Sens::Plus, 2, 1, Confiance::Indice)],
         },

@@ -112,7 +112,6 @@ export component EcranVisualiseur inherits VerticalLayout {
     }
 
     HorizontalLayout {
-        spacing: 24px;
         // Niveau : la moyenne en grand, puis le direct et les crêtes.
         Carte {
             horizontal-stretch: 1;
@@ -200,10 +199,12 @@ export component EcranVisualiseur inherits VerticalLayout {
                 Mesure { nom: @tr("En direct"); valeur: pret ? niveau-texte : "–"; }
                 Mesure { nom: @tr("Crête"); valeur: pret ? crete-texte : "–"; encre: Visualiseur.crete-db > -1 ? Theme.erreur : Theme.a; }
                 Mesure { nom: @tr("Crête la plus haute"); valeur: pret ? Format.nombre(Visualiseur.crete-max-db, false) : "–"; encre: marge < 1 ? Theme.erreur : Theme.texte; }
+                Mesure { nom: @tr("Volume perçu (estimé)"); valeur: Visualiseur.capture-active ? lufs-texte : "–"; unite: "LUFS"; }
             }
             HorizontalLayout {
                 spacing: 12px;
                 Paragraphe {
+                    horizontal-stretch: 1;
                     text: !pret ? @tr("Les mesures apparaissent dès qu’un son passe.") : marge < 1 ? @tr("Le signal a saturé : baisse le préampli dans l’égaliseur.") : @tr("Il reste {} dB avant la saturation (0 dB). Trait clair : la moyenne. Trait ambre : la crête la plus haute.", Format.nombre(marge, false));
                     font-size: 14px;
                     vertical-alignment: center;
@@ -213,25 +214,6 @@ export component EcranVisualiseur inherits VerticalLayout {
                     horizontal-stretch: 0;
                     Bouton { texte: @tr("Remettre à zéro"); genre: GenreBouton.lien; actif: pret; active => { Visualiseur.remettre-a-zero(); } }
                 }
-            }
-        }
-        // Volume perçu, estimé.
-        Carte {
-            horizontal-stretch: 1;
-            HorizontalLayout {
-                spacing: 12px;
-                TitreSection { contenu: @tr("À tes oreilles"); }
-                Rectangle { }
-                Pastille { texte: @tr("Estimé").to-uppercase(); taille: 14px; }
-            }
-            Mesure {
-                nom: @tr("Volume perçu");
-                valeur: Visualiseur.capture-active ? lufs-texte : "–";
-                unite: "LUFS";
-            }
-            Paragraphe {
-                text: @tr("C’est une estimation : l’appli ne peut pas connaître le niveau réel de son à ton oreille, qui dépend du volume de ton casque et de sa sensibilité.");
-                font-size: 15px;
             }
         }
     }

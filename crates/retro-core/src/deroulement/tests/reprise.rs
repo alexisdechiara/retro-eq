@@ -312,10 +312,13 @@ fn la_reprise_retrouve_le_duel_de_verification_du_journal() {
 
 #[test]
 fn les_reglages_des_variantes_sont_ceux_du_journal() {
-    // Air a un pas de 1 dB : avec un plancher à 0,5 dB, un duel perdu le divise par deux.
+    // Air a un pas de 1 dB : avec un plancher à 0,5 dB, deux duels sans victoire le divisent par deux.
     let mut p = parametres(
-        Mode::DuelsEnJeu { precis: false },
-        vec![zone(Zone::Air, Sens::Plus, true), controle()],
+        PLAN_FIXE,
+        vec![
+            zone(Zone::Air, Sens::Plus, true),
+            zone(Zone::Air, Sens::Plus, true),
+        ],
     );
     p.variantes = ReglagesVariantes {
         pas_initial_db: 4.0,

@@ -1,7 +1,7 @@
 //! Les phrases des tickets 26 à 28, dans les deux langues : l'écart de volume mesuré
 //! (écran Résultat), la comparaison de deux versions d'un profil, et l'Empreinte.
 
-use super::{choisir, db, duels, fois, ligne_journal, sens_de_zone};
+use super::{choisir, db, duels, fois, ligne_journal, nom_signature, sens_de_zone};
 use retro_core::{
     BilanDuels, Cote, DuelClos, DuelFini, GoutsAppli, Langue, Preference, Sujet,
     SEUIL_ECART_VOLUME_DB,
@@ -91,6 +91,21 @@ pub fn ecart_volume(duel: &DuelClos, l: Langue) -> (String, String, String) {
         (Sujet::Controle, Langue::En) => format!(
             "two identical versions, yet one side measured {ecart_sans_signe} louder: the sound changed between passes"
         ),
+        (Sujet::Rencontre { premiere, seconde }, _) => {
+            let (premiere, seconde) = (nom_signature(premiere, l), nom_signature(seconde, l));
+            let sens = match (plus_fort, l) {
+                (true, Langue::Fr) => "plus fort que",
+                (false, Langue::Fr) => "moins fort que",
+                (true, Langue::En) => "louder than",
+                (false, Langue::En) => "quieter than",
+            };
+            match l {
+                Langue::Fr => {
+                    format!("« {seconde} » sonnait {ecart_sans_signe} {sens} « {premiere} »")
+                }
+                Langue::En => format!("“{seconde}” sounded {ecart_sans_signe} {sens} “{premiere}”"),
+            }
+        }
         (sujet, Langue::Fr) => {
             let cote = match sujet {
                 Sujet::Verification => "la nouvelle version",

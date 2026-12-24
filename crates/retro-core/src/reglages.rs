@@ -4,12 +4,13 @@ use crate::touches::Touches;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Plus court intervalle entre deux bascules (ms) : en dessous, on n'a pas le temps d'écouter.
-pub const INTERVALLE_MIN_MS: u32 = 10_000;
+/// Plus court intervalle entre deux bascules (ms) : en dessous, on n'a pas le temps d'écouter,
+/// et le changement de courbe du moteur prendrait une trop grande part du passage.
+pub const INTERVALLE_MIN_MS: u32 = 3_000;
 /// Plus long intervalle (ms).
 pub const INTERVALLE_MAX_MS: u32 = 120_000;
 /// Intervalle par défaut (ms).
-pub const INTERVALLE_DEFAUT_MS: u32 = 20_000;
+pub const INTERVALLE_DEFAUT_MS: u32 = 10_000;
 /// Écoute cumulée sans pause après laquelle on conseille une pause : 40 minutes.
 pub const PAUSE_CONSEILLEE_MS: u64 = 40 * 60 * 1000;
 
@@ -29,7 +30,7 @@ fn lire_delai_reponse<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> 
     u32::deserialize(d).map(borner_delai_reponse)
 }
 
-/// Ramène un intervalle dans `10 000..=120 000` ms.
+/// Ramène un intervalle dans `3 000..=120 000` ms.
 pub fn borner_intervalle(ms: u32) -> u32 {
     ms.clamp(INTERVALLE_MIN_MS, INTERVALLE_MAX_MS)
 }
@@ -84,7 +85,7 @@ impl Default for ReglagesTest {
 }
 
 impl ReglagesTest {
-    /// Des réglages avec cet intervalle (borné à 10 s – 120 s) et ce réglage de bip.
+    /// Des réglages avec cet intervalle (borné à 3 s – 120 s) et ce réglage de bip.
     pub fn nouveau(intervalle_ms: u32, bip: bool) -> Self {
         ReglagesTest {
             intervalle_ms: borner_intervalle(intervalle_ms),
@@ -93,7 +94,7 @@ impl ReglagesTest {
         }
     }
 
-    /// Durée d'un passage, en ms (toujours dans 10 000..=120 000).
+    /// Durée d'un passage, en ms (toujours dans 3 000..=120 000).
     pub fn intervalle_ms(&self) -> u32 {
         self.intervalle_ms
     }
@@ -248,7 +249,7 @@ mod tests {
     #[test]
     fn valeurs_par_defaut_d_un_test() {
         let r = ReglagesTest::default();
-        assert_eq!(r.intervalle_ms(), 20_000);
+        assert_eq!(r.intervalle_ms(), 10_000);
         assert!(r.bip());
         assert_eq!(r.pause_conseillee_apres_ms(), 40 * 60 * 1000);
     }
@@ -278,8 +279,8 @@ mod tests {
 
     #[test]
     fn l_intervalle_est_borne() {
-        assert_eq!(ReglagesTest::nouveau(1, true).intervalle_ms(), 10_000);
-        assert_eq!(ReglagesTest::nouveau(10_000, true).intervalle_ms(), 10_000);
+        assert_eq!(ReglagesTest::nouveau(1, true).intervalle_ms(), 3_000);
+        assert_eq!(ReglagesTest::nouveau(3_000, true).intervalle_ms(), 3_000);
         assert_eq!(ReglagesTest::nouveau(45_000, true).intervalle_ms(), 45_000);
         assert_eq!(
             ReglagesTest::nouveau(120_000, true).intervalle_ms(),
@@ -294,7 +295,7 @@ mod tests {
     #[test]
     fn un_intervalle_hors_limites_est_borne_a_la_lecture() {
         let r: ReglagesTest = serde_json::from_str(r#"{"intervalle_ms": 5}"#).unwrap();
-        assert_eq!(r.intervalle_ms(), 10_000);
+        assert_eq!(r.intervalle_ms(), 3_000);
         let a: ReglagesAppli = serde_json::from_str(r#"{"intervalle_ms": 500000}"#).unwrap();
         assert_eq!(a.intervalle_ms, 120_000);
     }
@@ -313,7 +314,7 @@ mod tests {
         let a: ReglagesAppli = serde_json::from_str(r#"{"langue":"en"}"#).unwrap();
         assert_eq!(a.langue, Langue::En);
         assert_eq!(a.navigation, Navigation::Onglets);
-        assert_eq!(a.intervalle_ms, 20_000);
+        assert_eq!(a.intervalle_ms, 10_000);
         assert!(a.fermer_reduit);
         // La vérification des mises à jour est active par défaut, même pour un vieux fichier.
         assert!(a.verifier_mises_a_jour);

@@ -2,7 +2,8 @@
 
 use super::{Deroulement, Phase};
 use crate::journal::RaisonPause;
-use crate::plan::{Cote, Preference, Reponse, Sujet};
+use crate::plan::{Cote, Mode, Preference, Reponse, Sujet};
+use crate::tournoi::{tour, Tour};
 use crate::zone::Zone;
 
 /// L'état d'un test, vu de l'extérieur.
@@ -77,6 +78,8 @@ pub struct VueTest {
     /// Parcours complet : la zone de l'étape en cours. L'écran l'annonce, c'est voulu : le
     /// sens du changement et le côté qui le joue restent secrets.
     pub etape: Option<Zone>,
+    /// Tournoi : quart, demie ou finale. Quelles signatures jouent reste secret.
+    pub tour: Option<Tour>,
     /// Le duel en cours est le duel de vérification (référence contre nouvelle version).
     pub est_verification: bool,
     /// Une pause a déjà été conseillée pendant ce test.
@@ -174,6 +177,7 @@ impl Deroulement {
             },
             reponse_possible: self.reponse_possible(),
             etape: self.etape(),
+            tour: tour(courant).filter(|_| self.mode == Mode::Tournoi),
             est_verification: en_jeu && duel.is_some_and(|d| d.sujet == Sujet::Verification),
             pause_conseillee: self.pause_conseillee,
             historique,

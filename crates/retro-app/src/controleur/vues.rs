@@ -125,6 +125,8 @@ pub struct VueDuels {
     pub etat: EtatTestVue,
     pub duel: u32,
     pub total: u32,
+    /// Tournoi : 0 ailleurs, 1 quart de finale, 2 demi-finale, 3 finale.
+    pub tour: i32,
     /// 0 aucun, 1 A, 2 B.
     pub cote_actif: i32,
     pub passages_a: u8,
@@ -157,6 +159,7 @@ impl Default for VueDuels {
             etat: EtatTestVue::Pret,
             duel: 1,
             total: 12,
+            tour: 0,
             cote_actif: 0,
             passages_a: 0,
             passages_b: 0,

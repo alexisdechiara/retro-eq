@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, GenreBouton, Touche, Interrupteur, Separateur, Pastille } from "../composants.slint";
+import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, ChoixDuree, GenreBouton, Touche, Interrupteur, Separateur, Pastille } from "../composants.slint";
 import { Appli, Ecran, MiseAJour, Reglages, LigneJeu, LigneRaccourci } from "../etat.slint";
 
 // Une ligne de réglage : titre et aide à gauche, le contrôle à droite.
@@ -125,7 +125,6 @@ export component EcranReglages inherits VerticalLayout {
     alignment: start;
     spacing: 24px;
     property <bool> confirme-origine: false;
-    property <int> idx-intervalle: Reglages.intervalle-s == 10 ? 0 : Reglages.intervalle-s == 20 ? 1 : Reglages.intervalle-s == 45 ? 2 : Reglages.intervalle-s == 120 ? 3 : -1;
 
     VerticalLayout {
         spacing: 8px;
@@ -205,11 +204,7 @@ export component EcranReglages inherits VerticalLayout {
             spacing: 10px;
             Text { text: @tr("Bascule entre A et B"); font-family: Theme.courant; font-weight: 600; font-size: 16px; color: Theme.texte; }
             Text { text: @tr("Intervalle par défaut entre deux passages. Tu peux le changer pour chaque test."); font-family: Theme.courant; font-size: 14px; color: Theme.discret; wrap: word-wrap; }
-            Choix {
-                options: [@tr("10 s"), @tr("20 s"), @tr("45 s"), @tr("2 min")];
-                choisi: idx-intervalle;
-                choisit(i) => { Reglages.regler-intervalle([10, 20, 45, 120][i]); }
-            }
+            ChoixDuree { secondes: Reglages.intervalle-s; choisit(s) => { Reglages.regler-intervalle(s); } }
         }
         Separateur { }
         Interrupteur {

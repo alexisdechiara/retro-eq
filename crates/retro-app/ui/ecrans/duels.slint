@@ -1,11 +1,10 @@
 import { Theme } from "../theme.slint";
 import { Test, Appli, Ecran, EtatTest, Clavier, Sons } from "../etat.slint";
-import { Paragraphe, Bouton, Depliant, GenreBouton, Carte, Pastille, Touche, Segments, Platine, Separateur, Signe } from "../composants.slint";
+import { Paragraphe, TitreSection, Bouton, GenreBouton, Carte, Pastille, Touche, Cassette, BoutonReponse, Separateur, Signe } from "../composants.slint";
 import { EtapesTest } from "nouveau_test_parts.slint";
 import { CarteSonDuel, BandeEtapes } from "sons.slint";
 
-// Un grand bouton de réponse : A, Pareil, B. Utilisable à la souris comme au clavier.
-// Exporté : l'écran du duel d'essai (essai.slint) s'en sert aussi.
+// Un grand bouton de réponse du test à l'aveugle (verification.slint), à la souris comme au clavier.
 export component Reponse inherits Rectangle {
     in property <string> lettre;
     in property <string> mot;
@@ -109,185 +108,178 @@ export component Bandeau inherits Rectangle {
     }
 }
 
-// Le cœur d'un duel, commun aux vrais duels et au duel d'essai : le compte à rebours ou la
-// question, puis les trois réponses. Les réponses sont là pendant tout le duel, à la même
-// place, pour répondre à la souris sans attendre la fin (ticket 34).
-export component CentreDuel inherits VerticalLayout {
+// Le cœur d'un duel, commun aux vrais duels et au duel d'essai : la question, les deux
+// cassettes avec leur réponse dedans, et « Pareil » entre elles. Tout reste à la même place du
+// début à la fin du duel, pour répondre à la souris sans attendre (ticket 34, ADR-0017).
+export component DuelCassettes inherits VerticalLayout {
     in property <string> question;
-    spacing: 14px;
-    HorizontalLayout {
-        height: 72px;
-        spacing: 14px;
-        alignment: start;
-        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: @tr("Prochaine bascule dans"); font-family: Theme.courant; font-size: 20px; color: Theme.discret; vertical-alignment: center; horizontal-stretch: 0; }
-        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: Test.compte-a-rebours; font-family: Theme.chiffres; font-weight: 500; font-size: 56px; color: Theme.texte; vertical-alignment: center; horizontal-stretch: 0; }
-        if Test.etat == EtatTest.ecoute && Test.retour == "": Text { text: Test.suite != "" ? "· " + Test.suite : ""; font-family: Theme.courant; font-size: 18px; color: Theme.discret; vertical-alignment: center; }
-        if Test.etat == EtatTest.ecoute && Test.retour != "": Text { text: Test.retour; font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.ambre; vertical-alignment: center; }
-        if Test.etat == EtatTest.attente-reponse: Text { text: question; font-family: Theme.titres; font-weight: 700; font-size: 40px; letter-spacing: 1px; color: Theme.texte; vertical-alignment: center; }
+    in property <string> mot-a;
+    in property <string> mot-b;
+    in property <bool> compact: false;           // une carte de son est affichée au-dessus : tout tient encore à l'écran
+    property <bool> en-cours: Test.etat == EtatTest.ecoute || Test.etat == EtatTest.attente-reponse;
+    spacing: compact ? 12px : 20px;
+    if en-cours: VerticalLayout {
+        spacing: 4px;
+        // Juste après une réponse, sa confirmation prend la place de la question.
+        Text {
+            text: (Test.retour != "" ? Test.retour : question).to-uppercase();
+            font-family: Theme.titres;
+            font-weight: 700;
+            font-size: compact ? 40px : 54px;
+            color: Test.retour != "" ? Theme.ambre : Theme.texte;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Text {
+            text: !Test.reponse-possible ? @tr("Écoute les deux versions pour pouvoir répondre.") : @tr("Réécoute autant que tu veux, réponds quand tu veux.");
+            font-family: Theme.courant;
+            font-size: 16px;
+            color: Theme.discret;
+            horizontal-alignment: center;
+        }
     }
     HorizontalLayout {
-        spacing: 20px;
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "A"; mot: @tr("Version A"); raccourci: Clavier.a; couleur: Theme.a; encre: Theme.sur-a; actif: Test.reponse-possible; choisit => { Test.repondre(1); } } }
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "="; mot: @tr("Pareil"); raccourci: Clavier.pareil; couleur: Theme.texte; encre: Theme.fond; actif: Test.reponse-possible; choisit => { Test.repondre(0); } } }
-        Rectangle { horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; min-height: 90px; Reponse { lettre: "B"; mot: @tr("Version B"); raccourci: Clavier.b; couleur: Theme.b; encre: Theme.sur-b; actif: Test.reponse-possible; choisit => { Test.repondre(2); } } }
+        spacing: 48px;
+        opacity: en-cours ? 1 : 0.4;
+        Cassette {
+            horizontal-stretch: 1;
+            preferred-width: 510px;
+            min-width: 300px;
+            est-a: true;
+            lecture: en-cours && Test.cote-actif == 1;
+            cliquable: en-cours;
+            passages: Test.passages-a;
+            avancement: Test.avancement;
+            reste: Test.etat == EtatTest.ecoute ? Test.compte-a-rebours : "";
+            mot: mot-a;
+            raccourci: Clavier.a;
+            reponse-possible: en-cours && Test.reponse-possible;
+            ecouter => { Test.ecouter(1); }
+            choisit => { Test.repondre(1); }
+        }
+        Cassette {
+            horizontal-stretch: 1;
+            preferred-width: 510px;
+            min-width: 300px;
+            est-a: false;
+            lecture: en-cours && Test.cote-actif == 2;
+            cliquable: en-cours;
+            passages: Test.passages-b;
+            avancement: Test.avancement;
+            reste: Test.etat == EtatTest.ecoute ? Test.compte-a-rebours : "";
+            mot: mot-b;
+            raccourci: Clavier.b;
+            reponse-possible: en-cours && Test.reponse-possible;
+            ecouter => { Test.ecouter(2); }
+            choisit => { Test.repondre(2); }
+        }
     }
-    Paragraphe {
-        text: !Test.reponse-possible ? @tr("Écoute les deux versions pour pouvoir répondre.")
-            : Test.etat == EtatTest.ecoute ? @tr("Déjà un avis ? Réponds sans attendre la fin.")
-            : @tr("Prends ton temps : passe de A à B autant que tu veux, puis réponds.");
+    HorizontalLayout {
+        alignment: center;
+        opacity: en-cours ? 1 : 0.4;
+        BoutonReponse { width: max(self.min-width, 260px); mot: @tr("Pareil"); raccourci: Clavier.pareil; actif: en-cours && Test.reponse-possible; choisit => { Test.repondre(0); } }
     }
 }
 
-// Les deux platines d'un duel. Un clic fait jouer ce côté, autant de fois qu'on veut.
-export component PlatinesDuel inherits HorizontalLayout {
-    in property <bool> actives: true;            // faux : aucun duel en cours sur cet écran
-    property <bool> en-cours: actives && (Test.etat == EtatTest.ecoute || Test.etat == EtatTest.attente-reponse);
-    spacing: 22px;
-    Platine {
-        est-a: true;
-        lecture: en-cours && Test.cote-actif == 1;
-        cliquable: en-cours;
-        passages: actives ? Test.passages-a : 0;
-        avancement: Test.avancement;
-        ecouter => { Test.ecouter(1); }
-    }
-    Platine {
-        est-a: false;
-        lecture: en-cours && Test.cote-actif == 2;
-        cliquable: en-cours;
-        passages: actives ? Test.passages-b : 0;
-        avancement: Test.avancement;
-        ecouter => { Test.ecouter(2); }
-    }
+// Une touche refusée par le système ne répondra pas : on le dit toujours, jamais replié.
+export component AlerteTouches inherits Paragraphe {
+    text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
+    color: Theme.erreur;
 }
 
 export component Duels inherits VerticalLayout {
     alignment: start;
-    spacing: 0px;
+    spacing: 16px;
 
     property <bool> en-pause: Test.etat == EtatTest.pause || Test.etat == EtatTest.pause-appel;
     property <bool> en-cours: Test.etat == EtatTest.ecoute || Test.etat == EtatTest.attente-reponse;
     property <bool> parcours: Test.mode-en-cours == "parcours";
     property <bool> son-fourni: Sons.duel-nom != "";
     property <bool> actif: Test.etat != EtatTest.termine && Test.etat != EtatTest.pret;
+    // Ce dont on n'a pas besoin pour répondre (autres actions, touches, journal) est replié.
+    property <bool> details: false;
 
-    EtapesTest { courante: Test.etat == EtatTest.termine ? 4 : 3; padding-bottom: 16px; }
+    if Test.etat == EtatTest.termine: EtapesTest { courante: 4; }
 
-    // Titre, source et appli.
-    HorizontalLayout {
-        spacing: 24px;
-        padding-bottom: 14px;
-        HorizontalLayout {
-            spacing: 14px;
-            alignment: start;
-            horizontal-stretch: 0;
-            Text { text: @tr("Duel {}", Test.duel).to-uppercase(); font-family: Theme.titres; font-weight: 700; font-size: 44px; letter-spacing: 1px; color: Theme.texte; vertical-alignment: center; }
-            Text { text: @tr("/ {}", Test.total); font-family: Theme.titres; font-weight: 700; font-size: 44px; color: Theme.discret; vertical-alignment: center; }
-        }
-        Rectangle { }
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: end;
-            horizontal-stretch: 0;
-            VerticalLayout {
-                alignment: end;
-                padding-bottom: 12px;
-                horizontal-stretch: 0;
-                HorizontalLayout {
-                    spacing: 10px;
-                    if Test.source != "" && !son-fourni: Pastille { texte: @tr("Source : {}", Test.source); taille: 14px; }
-                    if Test.appli != "" && !son-fourni: Pastille { texte: @tr("Appli détectée : {}", Test.appli); taille: 14px; }
-                }
-            }
-        }
-    }
-    Segments {
-        total: Test.total;
-        faits: Test.etat == EtatTest.termine ? Test.total : max(0, Test.duel - 1);
-        en-cours: Test.etat != EtatTest.termine;
-        avancement: 1;
-        epaisseur: 6px;
+    if Test.etat != EtatTest.termine: Text {
+        text: @tr("Duel {} sur {}", Test.duel, Test.total) + (parcours && Sons.etape > 0 ? "  ·  " + @tr("Étape {} sur 7", Sons.etape) : "")
+            + (Test.tour == 1 ? "  ·  " + @tr("Quart de finale") : Test.tour == 2 ? "  ·  " + @tr("Demi-finale") : Test.tour == 3 ? "  ·  " + @tr("Finale") : "");
+        font-family: Theme.courant;
+        font-size: 17px;
+        color: Theme.discret;
+        horizontal-alignment: center;
     }
 
-    if son-fourni && actif: VerticalLayout {
-        padding-top: 18px;
-        spacing: 16px;
-        if parcours: BandeEtapes { }
-        CarteSonDuel { en-cours: root.en-cours; }
+    if Test.pause-conseillee: Bandeau {
+        fort: false;
+        signe: "☕";
+        titre: @tr("Une petite pause ?");
+        texte: @tr("Tu écoutes depuis plus de 40 minutes. Quelques minutes de silence reposent les oreilles et rendent les réponses plus fiables.");
+    }
+    if Test.etat == EtatTest.pause-appel: Bandeau {
+        signe: "II";
+        titre: @tr("En pause · appel Discord");
+        texte: @tr("Ta référence est remise pendant l’appel. Le test reprend tout seul à la fin de l’appel ; le duel en cours est alors rejoué depuis son premier passage.");
+    }
+    if Test.etat == EtatTest.pause: Bandeau {
+        signe: "II";
+        titre: Test.pause-sans-reponse ? @tr("En pause : pas de réponse") : @tr("Test en pause");
+        texte: @tr("Ta référence est remise et rien ne bascule tant que tu ne reprends pas. À la reprise, ce duel est rejoué depuis son premier passage, avec un nouveau tirage de A et B.");
+        Bouton { texte: @tr("Reprendre"); prefixe: "▶"; genre: GenreBouton.principal; active => { Test.reprendre(); } }
+    }
+    if Test.etat == EtatTest.pret: Bandeau {
+        signe: "▶";
+        titre: @tr("Prêt pour ce duel");
+        texte: @tr("Lance l’écoute quand tu es prêt : A et B alternent, tu réponds à la fin.");
+        Bouton { texte: @tr("Commencer"); prefixe: "▶"; genre: GenreBouton.principal; active => { Test.demarrer(); } }
+    }
+    if Test.etat == EtatTest.termine: Bandeau {
+        signe: "✓";
+        titre: @tr("Test terminé");
+        texte: @tr("Tous les duels sont jugés. Ton résultat est prêt.");
+        Bouton { texte: @tr("Voir le résultat"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Ecran.resultat); } }
     }
 
-    // Le centre : compte à rebours, question, pause ou fin selon l'état.
-    VerticalLayout {
-        padding-top: 26px;
-        padding-bottom: 26px;
-        spacing: 16px;
-        if Test.pause-conseillee: Bandeau {
-            fort: false;
-            signe: "☕";
-            titre: @tr("Une petite pause ?");
-            texte: @tr("Tu écoutes depuis plus de 40 minutes. Quelques minutes de silence reposent les oreilles et rendent les réponses plus fiables.");
-        }
-        if en-cours: CentreDuel { question: @tr("Laquelle préfères-tu ?"); }
-        if Test.etat == EtatTest.pause-appel: Bandeau {
-            signe: "II";
-            titre: @tr("En pause · appel Discord");
-            texte: @tr("Ta référence est remise pendant l’appel. Le test reprend tout seul à la fin de l’appel ; le duel en cours est alors rejoué depuis son premier passage.");
-        }
-        if Test.etat == EtatTest.pause: Bandeau {
-            signe: "II";
-            titre: Test.pause-sans-reponse ? @tr("En pause : pas de réponse") : @tr("Test en pause");
-            texte: @tr("Ta référence est remise et rien ne bascule tant que tu ne reprends pas. À la reprise, ce duel est rejoué depuis son premier passage, avec un nouveau tirage de A et B.");
-            Bouton { texte: @tr("Reprendre"); prefixe: "▶"; genre: GenreBouton.principal; active => { Test.reprendre(); } }
-        }
-        if Test.etat == EtatTest.pret: Bandeau {
-            signe: "▶";
-            titre: @tr("Prêt pour ce duel");
-            texte: @tr("Lance l’écoute quand tu es prêt : A et B alternent, tu réponds à la fin.");
-            Bouton { texte: @tr("Commencer"); prefixe: "▶"; genre: GenreBouton.principal; active => { Test.demarrer(); } }
-        }
-        if Test.etat == EtatTest.termine: Bandeau {
-            signe: "✓";
-            titre: @tr("Test terminé");
-            texte: @tr("Tous les duels sont jugés. Ton résultat est prêt.");
-            Bouton { texte: @tr("Voir le résultat"); prefixe: "▶"; genre: GenreBouton.principal; active => { Appli.aller(Ecran.resultat); } }
-        }
-    }
+    if son-fourni && actif: CarteSonDuel { en-cours: root.en-cours; }
+    if actif: DuelCassettes { compact: son-fourni; question: @tr("Laquelle préfères-tu ?"); mot-a: @tr("A est mieux"); mot-b: @tr("B est mieux"); }
+    if actif && Test.touches-mortes != "": AlerteTouches { }
 
-    PlatinesDuel { opacity: en-pause ? 0.4 : 1; }
-
-    // Les raccourcis et les actions, tant que le test n'est ni prêt ni terminé.
-    if actif: VerticalLayout {
-        padding-top: 26px;
-        spacing: 14px;
-        // Une touche refusée par le système ne répondra pas : on le dit là où on lit les touches.
-        if Test.touches-mortes != "": Paragraphe {
-            text: @tr("Raccourcis sans effet pendant ce test : {}. Une autre appli les garde : ferme-la, ou réponds depuis cette fenêtre.", Test.touches-mortes);
-            color: Theme.erreur;
-        }
-        Paragraphe { text: @tr("Clique sur une cassette, ou maintiens {} ou {}, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel.", Clavier.a, Clavier.b); }
-        HorizontalLayout {
-            spacing: 8px;
-            if !en-pause: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; active => { Test.pause(); } }
-            if en-pause: Bouton { texte: @tr("Reprendre"); prefixe: "▶"; active => { Test.reprendre(); } }
-            Bouton { texte: @tr("Passer ce duel"); genre: GenreBouton.discret; active => { Test.passer(); } }
-            if parcours && Sons.etape > 0 && en-cours: Bouton { texte: @tr("Passer cette étape"); genre: GenreBouton.discret; active => { Sons.passer-etape(); } }
-            Bouton { texte: @tr("Recommencer ce duel"); genre: GenreBouton.discret; active => { Test.recommencer(); } }
-            Bouton { texte: @tr("Arrêter le test…"); genre: GenreBouton.discret; active => { Test.arreter(); } }
-            // Les touches A, Pareil et B sont écrites sur les boutons de réponse : restent ces deux-là.
-            Rectangle { }
-            Raccourci { touche: Clavier.plus-tard; action: @tr("Plus tard"); }
-            Rectangle { width: 6px; }
-            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
-        }
-    }
-
-    // Le journal des duels déjà jugés, replié : on y revient, on ne le lit pas en écoutant.
-    VerticalLayout {
-        padding-top: 14px;
+    if actif: HorizontalLayout {
+        alignment: center;
         spacing: 8px;
-        journal := Depliant { texte: @tr("Journal des réponses ({})", Test.journal.length); }
-        if journal.ouvert: Paragraphe { text: @tr("Pendant le test, chaque duel jugé n’affiche que ta réponse. La zone testée, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."); }
-        if journal.ouvert: Carte {
+        if en-cours: Bouton { texte: @tr("Mettre en pause"); prefixe: "⏸"; genre: GenreBouton.discret; active => { Test.pause(); } }
+        Bouton {
+            texte: @tr("Autres actions");
+            prefixe: details ? "▾" : "▸";
+            genre: GenreBouton.discret;
+            accessible-expandable: true;
+            accessible-expanded: details;
+            active => { details = !details; }
+        }
+    }
+    if details || !actif: VerticalLayout {
+        spacing: 14px;
+        if actif: HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Bouton { texte: @tr("Passer ce duel"); active => { Test.passer(); } }
+            if parcours && Sons.etape > 0 && en-cours: Bouton { texte: @tr("Passer cette étape"); active => { Sons.passer-etape(); } }
+            Bouton { texte: @tr("Recommencer ce duel"); active => { Test.recommencer(); } }
+            Bouton { texte: @tr("Arrêter le test…"); active => { Test.arreter(); } }
+        }
+        if actif: HorizontalLayout {
+            alignment: center;
+            spacing: 22px;
+            Raccourci { touche: Clavier.plus-tard; action: @tr("Plus tard"); }
+            Raccourci { touche: Clavier.annuler; action: @tr("Annuler"); }
+            if Test.source != "" && !son-fourni: Pastille { texte: @tr("Source : {}", Test.source); taille: 14px; }
+            if Test.appli != "" && !son-fourni: Pastille { texte: @tr("Appli détectée : {}", Test.appli); taille: 14px; }
+        }
+        if actif: Paragraphe { horizontal-alignment: center; text: @tr("Clique sur une cassette, ou maintiens {} ou {}, pour écouter A ou B quand tu veux. La bascule automatique s’arrête alors pour ce duel.", Clavier.a, Clavier.b); }
+        if actif && parcours: BandeEtapes { }
+        TitreSection { contenu: @tr("Journal des réponses ({})", Test.journal.length); }
+        Paragraphe { text: @tr("Pendant le test, chaque duel jugé n’affiche que ta réponse. Ce qui était comparé, les duels de contrôle et qui jouait la référence ne sont révélés qu’une fois le test terminé."); }
+        Carte {
             remplissage: 16px;
             if Test.journal.length == 0: Paragraphe { text: @tr("Aucun duel jugé pour l’instant. Les réponses apparaîtront ici, une par une."); }
             for ligne[i] in Test.journal: VerticalLayout {

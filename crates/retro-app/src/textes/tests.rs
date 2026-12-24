@@ -475,3 +475,14 @@ fn les_modes_ont_les_memes_ids_dans_les_deux_langues() {
     assert_eq!(nom_preset("À plat", EN), "Flat");
     assert_eq!(nom_preset("À plat", FR), "À plat");
 }
+
+#[test]
+fn une_appli_est_nommee_comme_on_la_connait() {
+    assert_eq!(nom_appli("VALORANT-Win64-Shipping"), "Valorant");
+    assert_eq!(nom_appli("chrome"), "Chrome");
+    assert_eq!(nom_appli("cs2"), "CS2");
+    assert_eq!(nom_appli("vlc"), "VLC");
+    assert_eq!(nom_appli("RocketLeague"), "RocketLeague");
+    assert_eq!(nom_appli("-Win64-Shipping"), "-Win64-Shipping");
+    assert_eq!(nom_appli(""), "");
+}

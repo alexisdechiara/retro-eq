@@ -19,9 +19,9 @@ use crate::http::ErreurReseau;
 use retro_core::autoeq_base::ErreurBase;
 use retro_core::formats::{ErreurFormat, RaisonIgnoree};
 use retro_core::{
-    BilanControles, BilanDuels, Commande, ComptesSens, Confiance, Cote, DuelFini, ErreurDepot,
-    ErreurProfil, ErreurReprise, Langue, Origine, Preference, Reponse, ResultatZone, Sens, Sujet,
-    Touches, Zone, BANDES_HZ,
+    sans_preference, BilanControles, BilanDuels, BilanTournoi, Commande, ComptesSens, Confiance,
+    Cote, DuelFini, ErreurDepot, ErreurProfil, ErreurReprise, Langue, Origine, Preference, Reponse,
+    ResultatZone, Sens, Signature, Sujet, Touches, Zone, BANDES_HZ,
 };
 use retro_engine::ErreurMoteur;
 
@@ -261,8 +261,6 @@ pub struct TexteMode {
     pub nom: &'static str,
     pub description: &'static str,
     pub source: &'static str,
-    pub duels: &'static str,
-    pub duree: &'static str,
     /// Faux pour les modes prévus après la v1 (ADR-0011) : affichés avec « Bientôt ».
     pub disponible: bool,
 }
@@ -277,29 +275,49 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
     let affiner = choisir(l, "Affiner", "Fine-tune");
     let verifier = choisir(l, "Vérifier", "Verify");
     let pc = source_pc(l);
-    let m = |id, groupe, nom, description, source, duels, duree, disponible| TexteMode {
+    let m = |id, groupe, nom, description, source, disponible| TexteMode {
         id,
         groupe,
         nom,
         description,
         source,
-        duels,
-        duree,
         disponible,
     };
     vec![
+        m(
+            "pave",
+            trouver,
+            choisir(l, "Le pavé", "The pad"),
+            choisir(
+                l,
+                "Déplace un point jusqu’à ce que ça te plaise. Le plus rapide pour trouver une direction.",
+                "Move a dot until you like what you hear. The fastest way to find a direction.",
+            ),
+            pc,
+            true,
+        ),
+        m(
+            "tournoi",
+            trouver,
+            choisir(l, "Le tournoi", "The tournament"),
+            choisir(
+                l,
+                "Huit caractères de son très différents s’affrontent à l’aveugle, jusqu’à la finale. Un bon premier test.",
+                "Eight very different sound characters face off blind, up to the final. A good first test.",
+            ),
+            pc,
+            true,
+        ),
         m(
             "duels-en-jeu",
             trouver,
             choisir(l, "Duels en jeu", "In-game duels"),
             choisir(
                 l,
-                "Le son bascule tout seul pendant que tu joues, regardes ou parles sur Discord.",
-                "The sound switches by itself while you play, watch or chat on Discord.",
+                "Le son bascule tout seul pendant que tu joues ou regardes, et chaque réponse choisit le duel suivant.",
+                "The sound switches by itself while you play or watch, and each answer picks the next duel.",
             ),
             pc,
-            "12",
-            "25 min",
             true,
         ),
         m(
@@ -312,8 +330,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A prepared sound for each zone, from deep bass up to air. The most thorough.",
             ),
             choisir(l, "Échantillons préparés", "Prepared samples"),
-            "21",
-            "20 min",
             true,
         ),
         m(
@@ -326,8 +342,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Your favourite track on loop, on the section you pick.",
             ),
             choisir(l, "Ton fichier audio", "Your audio file"),
-            "12",
-            "25 min",
             true,
         ),
         m(
@@ -340,8 +354,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A sound chosen for a single zone: voice, footsteps, cymbals, bass.",
             ),
             choisir(l, "Un échantillon", "One sample"),
-            "6",
-            "6 min",
             true,
         ),
         m(
@@ -354,8 +366,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Know what’s off? The duels only test the treble, or only the bass.",
             ),
             pc,
-            "6",
-            "12 min",
             true,
         ),
         m(
@@ -368,8 +378,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Two profiles head to head, for example Harman against your everyday profile.",
             ),
             pc,
-            "6",
-            "12 min",
             true,
         ),
         m(
@@ -382,8 +390,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A, B, then a random X: can you really tell your profile apart?",
             ),
             pc,
-            "10",
-            "5 min",
             true,
         ),
         m(
@@ -396,11 +402,32 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Measures what your ears pick up, zone by zone, to adapt the curve.",
             ),
             choisir(l, "Sons purs", "Pure tones"),
-            "—",
-            "—",
             false,
         ),
     ]
+}
+
+/// Le nom d'une appli tel qu'on le montre. Windows donne celui du fichier : « chrome »,
+/// « VALORANT-Win64-Shipping » (la fin vient d'Unreal Engine et ne dit rien au joueur).
+pub fn nom_appli(fichier: &str) -> String {
+    let nom = ["-Win64-Shipping", "-WinGDK-Shipping", "-Win32-Shipping"]
+        .iter()
+        .find_map(|fin| fichier.strip_suffix(fin))
+        .filter(|nom| !nom.is_empty())
+        .unwrap_or(fichier);
+    // Un nom qui mêle déjà majuscules et minuscules a été choisi : on n'y touche pas. Un sigle
+    // court ou chiffré (« cs2 », « VLC ») s'écrit en capitales.
+    let mele = nom.chars().any(char::is_lowercase) && nom.chars().any(char::is_uppercase);
+    if mele {
+        nom.to_string()
+    } else if nom.chars().count() <= 3 {
+        nom.to_uppercase()
+    } else {
+        let mut lettres = nom.chars();
+        lettres.next().map_or_else(String::new, |premiere| {
+            premiere.to_uppercase().collect::<String>() + &lettres.as_str().to_lowercase()
+        })
+    }
 }
 
 /// Une fréquence lisible : « 250 Hz », « 2 kHz ». Le séparateur décimal suit la langue.
@@ -429,9 +456,19 @@ pub fn plage_zone(zone: Zone, l: Langue) -> String {
     }
 }
 
+/// Les minutes d'un test : six passages par duel.
+pub fn minutes_test(nombre_duels: u32, intervalle_s: u32) -> u32 {
+    (nombre_duels * 6 * intervalle_s).div_ceil(60)
+}
+
+/// Les minutes d'un test à l'aveugle, à raison d'un essai par demi-minute.
+pub fn minutes_verification(essais: u32) -> u32 {
+    essais.div_ceil(2)
+}
+
 /// Résumé de la durée d'un test : « 12 duels · environ 24 min · bascule toutes les 20 s ».
 pub fn duree_test(nombre_duels: u32, intervalle_s: u32, l: Langue) -> String {
-    let minutes = (nombre_duels * 6 * intervalle_s).div_ceil(60);
+    let minutes = minutes_test(nombre_duels, intervalle_s);
     let bascule = if intervalle_s >= 60 && intervalle_s.is_multiple_of(60) {
         format!("{} min", intervalle_s / 60)
     } else {
@@ -457,6 +494,12 @@ pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> 
             l,
             "Parcours complet · 7 étapes de 3 duels",
             "Full run · 7 stages of 3 duels",
+        )
+        .to_string(),
+        "tournoi" => choisir(
+            l,
+            "Le tournoi · 8 sons, 4 quarts, 2 demies, 1 finale",
+            "The tournament · 8 sounds, 4 quarters, 2 semis, 1 final",
         )
         .to_string(),
         "une-zone" | "echantillons" => {
@@ -496,7 +539,7 @@ pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> 
 
 /// Un essai prend une trentaine de secondes : écouter A, B, X, et y revenir une fois.
 pub fn duree_verification(essais: u32, l: Langue) -> String {
-    let minutes = essais.div_ceil(2);
+    let minutes = minutes_verification(essais);
     match l {
         Langue::Fr => format!("{essais} essais · environ {minutes} min · à ton rythme"),
         Langue::En => format!("{essais} trials · about {minutes} min · at your own pace"),
@@ -671,7 +714,29 @@ pub fn ligne_journal(duel: &DuelFini, revele: bool, l: Langue) -> (String, Strin
         (Sujet::AutreProfil, Langue::En) => format!("Duel {n} · other profile"),
         (Sujet::Verification, Langue::Fr) => format!("Duel {n} · vérification"),
         (Sujet::Verification, Langue::En) => format!("Duel {n} · check"),
+        (Sujet::Rencontre { premiere, seconde }, _) => format!(
+            "Duel {n} · {} {} {}",
+            nom_signature(premiere, l),
+            choisir(l, "contre", "vs"),
+            nom_signature(seconde, l)
+        ),
     };
+    // Une rencontre n'a ni référence ni variante : on nomme celle qui passe.
+    if let Sujet::Rencontre { premiere, seconde } = duel.sujet {
+        let passe = match preference {
+            Preference::Variante => seconde,
+            Preference::Reference => premiere,
+            Preference::Aucune => sans_preference(premiere, seconde),
+        };
+        let nom = nom_signature(passe, l);
+        let detail = match (preference, l) {
+            (Preference::Aucune, Langue::Fr) => format!("Pareil · « {nom} » passe"),
+            (Preference::Aucune, Langue::En) => format!("Same · “{nom}” goes through"),
+            (_, Langue::Fr) => format!("« {nom} » préféré"),
+            (_, Langue::En) => format!("“{nom}” preferred"),
+        };
+        return (titre, detail);
+    }
     let detail = match (duel.sujet, preference) {
         (Sujet::Controle, Preference::Aucune) => {
             choisir(l, "Pareil · bonne réponse", "Same · correct answer")
@@ -724,6 +789,79 @@ pub fn niveau_confiance(confiance: Confiance) -> i32 {
         Confiance::Probable => 1,
         Confiance::Sur => 2,
     }
+}
+
+/// Le nom d'une signature du tournoi.
+pub fn nom_signature(signature: Signature, l: Langue) -> &'static str {
+    match signature {
+        Signature::Neutre => choisir(l, "Ton réglage du jour", "Your current setting"),
+        Signature::Chaude => choisir(l, "Son chaud", "Warm sound"),
+        Signature::EnV => choisir(l, "Son en V", "V-shaped sound"),
+        Signature::Claire => choisir(l, "Son clair", "Bright sound"),
+        Signature::Graves => choisir(l, "Graves en avant", "Bass forward"),
+        Signature::Voix => choisir(l, "Voix en avant", "Vocals forward"),
+        Signature::Douce => choisir(l, "Son doux", "Smooth sound"),
+        Signature::Detaillee => choisir(l, "Son détaillé", "Detailed sound"),
+    }
+}
+
+/// Ce que chaque signature change, en mots de tous les jours.
+fn effet_signature(signature: Signature, l: Langue) -> &'static str {
+    match signature {
+        Signature::Neutre => "",
+        Signature::Chaude => choisir(
+            l,
+            "plus de graves, aigus adoucis",
+            "more bass, softer treble",
+        ),
+        Signature::EnV => choisir(
+            l,
+            "graves et aigus poussés, médiums en retrait",
+            "boosted bass and treble, recessed mids",
+        ),
+        Signature::Claire => choisir(l, "moins de graves, plus d’aigus", "less bass, more treble"),
+        Signature::Graves => choisir(l, "graves nettement poussés", "clearly boosted bass"),
+        Signature::Voix => choisir(
+            l,
+            "voix poussées, graves allégés",
+            "boosted vocals, lighter bass",
+        ),
+        Signature::Douce => choisir(l, "présence et aigus adoucis", "softer presence and treble"),
+        Signature::Detaillee => choisir(
+            l,
+            "bas-médiums allégés, plus d’air",
+            "lighter low mids, more air",
+        ),
+    }
+}
+
+/// Le résumé d'un tournoi : la gagnante, ce qu'elle change, et ce que ce résultat vaut.
+pub fn resume_tournoi(bilan: &BilanTournoi, l: Langue) -> String {
+    let (gagnante, finaliste) = (
+        nom_signature(bilan.gagnante, l),
+        nom_signature(bilan.finaliste, l),
+    );
+    if bilan.gagnante == Signature::Neutre {
+        return match l {
+            Langue::Fr => format!("Ton réglage du jour gagne le tournoi, devant « {finaliste} » : rien ne change."),
+            Langue::En => format!("Your current setting wins the tournament, ahead of “{finaliste}”: nothing changes."),
+        };
+    }
+    let effet = effet_signature(bilan.gagnante, l);
+    match l {
+        Langue::Fr => format!("« {gagnante} » gagne le tournoi, devant « {finaliste} » : {effet}. C’est un point de départ, à affiner avec des duels."),
+        Langue::En => format!("“{gagnante}” wins the tournament, ahead of “{finaliste}”: {effet}. It’s a starting point, to refine with duels."),
+    }
+}
+
+/// Le résumé d'un tournoi dont la finale a été passée.
+pub fn tournoi_sans_finale(l: Langue) -> String {
+    choisir(
+        l,
+        "La finale n’a pas été jugée : personne ne gagne, ton réglage est gardé tel quel.",
+        "The final was not judged: nobody wins, your setting is kept as it is.",
+    )
+    .to_string()
 }
 
 /// Le résumé d'un résultat par zones : « 2 zones changent, 3 restent comme avant. »
@@ -1021,6 +1159,7 @@ pub fn origine(origine: &Origine, l: Langue) -> String {
         .to_string(),
         Origine::Test { .. } => choisir(l, "Issue d’un test", "From a test").to_string(),
         Origine::Verification => choisir(l, "Vérifiée à l’aveugle", "Verified blind").to_string(),
+        Origine::Pave => choisir(l, "Placée sur le pavé", "Placed on the pad").to_string(),
     }
 }
 
@@ -1043,6 +1182,7 @@ pub fn resume_profil(origine_active: &Origine, l: Langue) -> String {
         Origine::Manuel => choisir(l, "Réglé à la main", "Set by hand").to_string(),
         Origine::Test { .. } => choisir(l, "Issu d’un test", "From a test").to_string(),
         Origine::Verification => choisir(l, "Vérifié à l’aveugle", "Verified blind").to_string(),
+        Origine::Pave => choisir(l, "Placé sur le pavé", "Placed on the pad").to_string(),
     }
 }
 

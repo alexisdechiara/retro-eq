@@ -153,7 +153,8 @@ fn demarrer_ou_repondre_dans_la_fenetre_ne_note_aucune_appli() {
     // La question arrive pendant qu'on est dans le Bloc-notes ; on revient répondre.
     banc.premier_plan.mettre(Some("Notepad"));
     banc.une_seconde();
-    banc.pont.borrow_mut().avancer(200);
+    // Six passages de 10 s, sans aller jusqu'aux 2 min de la pause sans réponse.
+    banc.pont.borrow_mut().avancer(80);
     banc.premier_plan.mettre(None);
     test.invoke_repondre(0);
     assert_eq!(banc.appli_du_premier_passage(1), None);

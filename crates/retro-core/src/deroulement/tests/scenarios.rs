@@ -72,7 +72,7 @@ fn demarrer_journalise_le_test_puis_lance_le_premier_passage() {
             profil_id: "casque".into(),
             version_reference: 3,
             courbe_reference: reference(),
-            mode: Mode::DuelsEnJeu { precis: false },
+            mode: PLAN_FIXE,
             plan: vec![graves_plus(true), controle()],
             reglages: ReglagesTest::nouveau(10_000, true),
             variantes: ReglagesVariantes::default(),
@@ -363,10 +363,7 @@ fn une_reponse_peut_arriver_avant_la_fin_des_passages() {
 
 #[test]
 fn sans_le_reglage_bip_aucun_bip() {
-    let mut p = parametres(
-        Mode::DuelsEnJeu { precis: false },
-        vec![controle(), controle()],
-    );
+    let mut p = parametres(PLAN_FIXE, vec![controle(), controle()]);
     p.reglages = ReglagesTest::nouveau(INTERVALLE as u32, false);
     let mut b = Banc::avec(p);
     b.demarrer();
@@ -1174,7 +1171,7 @@ fn abandonner_depuis_la_question_ou_une_pause_ou_avant_le_depart() {
 
 #[test]
 fn la_pause_est_conseillee_une_seule_fois_apres_le_temps_d_ecoute_cumule() {
-    let mut p = parametres(Mode::DuelsEnJeu { precis: false }, vec![controle(); 4]);
+    let mut p = parametres(PLAN_FIXE, vec![controle(); 4]);
     p.reglages = p.reglages.avec_pause_conseillee_apres_ms(25_000);
     let mut b = Banc::avec(p);
     b.demarrer();
@@ -1200,7 +1197,7 @@ fn la_pause_est_conseillee_une_seule_fois_apres_le_temps_d_ecoute_cumule() {
 
 #[test]
 fn une_pause_de_plus_de_5_minutes_remet_le_compteur_d_ecoute_a_zero() {
-    let mut p = parametres(Mode::DuelsEnJeu { precis: false }, vec![controle(); 4]);
+    let mut p = parametres(PLAN_FIXE, vec![controle(); 4]);
     p.reglages = p.reglages.avec_pause_conseillee_apres_ms(25_000);
     let mut b = Banc::avec(p);
     b.demarrer();
@@ -1220,7 +1217,7 @@ fn une_pause_de_plus_de_5_minutes_remet_le_compteur_d_ecoute_a_zero() {
 
 #[test]
 fn le_temps_passe_devant_la_question_ou_pc_endormi_ne_compte_pas_comme_ecoute() {
-    let mut p = parametres(Mode::DuelsEnJeu { precis: false }, vec![controle(); 2]);
+    let mut p = parametres(PLAN_FIXE, vec![controle(); 2]);
     p.reglages = p.reglages.avec_pause_conseillee_apres_ms(65_000);
     let mut b = Banc::avec(p);
     b.demarrer();
@@ -1290,7 +1287,7 @@ fn chaque_reecoute_relance_le_delai_de_reponse() {
 
 #[test]
 fn le_delai_de_reponse_est_reglable() {
-    let mut p = parametres(Mode::DuelsEnJeu { precis: false }, vec![controle()]);
+    let mut p = parametres(PLAN_FIXE, vec![controle()]);
     p.reglages = p.reglages.avec_delai_reponse_ms(30_000);
     let mut b = Banc::avec(p);
     b.demarrer();
@@ -1308,7 +1305,7 @@ fn un_duel_rejoue_est_compte_selon_son_nouveau_tirage() {
     let mut orientations_changees = 0;
     let mut ordres = std::collections::HashSet::new();
     for n in 0..40 {
-        let mut p = parametres(Mode::DuelsEnJeu { precis: false }, plan_gagnant());
+        let mut p = parametres(PLAN_FIXE, plan_gagnant());
         p.test_id = format!("t{n}");
         let mut b = Banc::avec(p);
         b.demarrer();
@@ -1350,7 +1347,7 @@ fn un_duel_rejoue_est_compte_selon_son_nouveau_tirage() {
 #[test]
 fn le_meme_test_retire_toujours_les_memes_duels() {
     let jouer = |id: &str| {
-        let mut p = parametres(Mode::DuelsEnJeu { precis: false }, plan_gagnant());
+        let mut p = parametres(PLAN_FIXE, plan_gagnant());
         p.test_id = id.into();
         let mut b = Banc::avec(p);
         b.demarrer();

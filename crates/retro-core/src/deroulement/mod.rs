@@ -35,11 +35,13 @@ pub use vue::{DuelFini, EtatTest, VueTest};
 use crate::hasard::HasardGraine;
 use crate::journal::{Entree, RaisonPause};
 use crate::plan::{
-    retirer_duel, sujet_du_troisieme, Cote, DuelPrevu, Mode, Reponse, Sujet, DUELS_PAR_ETAPE,
+    retirer_duel, sujet_apres, sujet_du_troisieme, Cote, DuelPrevu, Mode, Reponse, Sujet,
+    DUELS_PAR_ETAPE,
 };
 use crate::profil::Version;
 use crate::reglages::ReglagesTest;
 use crate::resultat::{calculer_resultat, ResultatTest};
+use crate::tournoi;
 use crate::zone::{variante, ReglagesVariantes, Zone};
 use retro_dsp::{egaliser_volumes, Courbe, Spectre, VolumeIntegre};
 
@@ -153,6 +155,10 @@ pub struct ParametresTest {
     pub verification: DuelPrevu,
 }
 
+/// Contrôles répondus avant de pouvoir finir un test plus tôt que prévu : autant que dans un
+/// test rapide entier.
+const CONTROLES_POUR_ECOURTER: usize = 2;
+
 /// Une pause plus longue que cela repose l'oreille : le compteur d'écoute qui mène au
 /// conseil de pause repart de zéro (« 40 minutes d'écoute sans pause »).
 pub const PAUSE_QUI_REPOSE_MS: u64 = 5 * 60 * 1000;
@@ -194,6 +200,9 @@ pub struct Deroulement {
     /// Le plan tel qu'il est réellement joué : les duels retirés y remplacent ceux
     /// d'origine, et le duel de vérification vient en dernier quand `verification_ajoutee`.
     plan: Vec<DuelPrevu>,
+    /// Le plan du départ, avant que les réponses ne le changent : il garde l'ordre voulu des
+    /// zones à essayer.
+    plan_depart: Vec<DuelPrevu>,
     /// Vrai quand le duel courant a été interrompu : il sera retiré avant d'être rejoué.
     a_retirer: bool,
     /// Graine des nouveaux tirages, dérivée de l'identifiant du test.
@@ -251,6 +260,7 @@ impl Deroulement {
             profil_id,
             version: reference,
             mode,
+            plan_depart: plan.clone(),
             plan,
             a_retirer: false,
             graine,
@@ -373,13 +383,30 @@ impl Deroulement {
         self.plan.get(self.indice_courant()).copied()
     }
 
-    /// Le sujet que le duel courant doit avoir. C'est celui du plan, sauf au troisième duel
-    /// d'une étape du parcours, que les réponses aux deux premiers décident.
+    /// Le sujet que le duel courant doit avoir. C'est celui du plan, sauf quand les réponses
+    /// déjà données en décident : duels en jeu, tournoi, troisième duel d'une étape du parcours.
     fn sujet_a_jouer(&self) -> Option<Sujet> {
         let duel = self.duel_courant()?;
         let i = self.indice_courant();
+        if duel.sujet == Sujet::Verification {
+            return Some(duel.sujet);
+        }
+        // Un duel que les réponses avaient changé en contrôle peut redevenir un duel de zone
+        // après une annulation : c'est le plan du départ qui dit ce qu'il était.
+        let au_depart = self.plan_depart.get(i).map_or(duel.sujet, |d| d.sujet);
+        match (&self.mode, au_depart) {
+            (Mode::DuelsEnJeu { .. }, Sujet::Zone { .. }) => {
+                // Plus rien à apprendre : on mesure le hasard, avant de finir plus tôt.
+                return Some(self.zone_suivante().unwrap_or(Sujet::Controle));
+            }
+            (Mode::Tournoi, Sujet::Rencontre { .. }) => {
+                let decide = tournoi::rencontre(i, &self.plan, &self.issues);
+                return Some(decide.unwrap_or(duel.sujet));
+            }
+            _ => {}
+        }
         let troisieme = i % DUELS_PAR_ETAPE == DUELS_PAR_ETAPE - 1;
-        if self.mode != Mode::Parcours || !troisieme || duel.sujet == Sujet::Verification {
+        if self.mode != Mode::Parcours || !troisieme {
             return Some(duel.sujet);
         }
         let debut = i + 1 - DUELS_PAR_ETAPE;
@@ -387,6 +414,32 @@ impl Deroulement {
             .filter_map(|j| Some((*self.plan.get(j)?, *self.issues.get(j)?)))
             .collect();
         Some(sujet_du_troisieme(&deux))
+    }
+
+    /// Duels en jeu : ce que le prochain duel de zone doit comparer (ADR-0020).
+    fn zone_suivante(&self) -> Option<Sujet> {
+        let joues: Vec<_> = self
+            .plan
+            .iter()
+            .copied()
+            .zip(self.issues.iter().copied())
+            .collect();
+        sujet_apres(&self.plan_depart, &joues)
+    }
+
+    /// Duels en jeu : chaque zone a sa réponse, et assez de contrôles ont été répondus pour
+    /// savoir si l'on peut s'y fier. Continuer ne ferait écouter que des duels identiques.
+    fn plus_rien_a_apprendre(&self) -> bool {
+        let controles = self
+            .plan
+            .iter()
+            .zip(&self.issues)
+            .filter(|(d, issue)| d.est_controle() && issue.is_some())
+            .count();
+        matches!(self.mode, Mode::DuelsEnJeu { .. })
+            && !self.verification_ajoutee
+            && controles >= CONTROLES_POUR_ECOURTER
+            && self.zone_suivante().is_none()
     }
 
     /// Vrai pendant l'écoute ou l'attente de la réponse : un duel est « sur la table ».
@@ -458,6 +511,13 @@ impl Deroulement {
                 // Plan incohérent avec le mode : le duel se comporte comme un contrôle.
                 _ => reference.clone(),
             },
+            Sujet::Rencontre { premiere, seconde } => {
+                return egaliser_volumes(
+                    &premiere.courbe(reference),
+                    &seconde.courbe(reference),
+                    self.spectre_du_duel(),
+                );
+            }
             Sujet::Verification => self.resultat().nouvelle_courbe,
         };
         egaliser_volumes(reference, &autre, self.spectre_du_duel())
@@ -591,6 +651,14 @@ impl Deroulement {
         let Some(duel) = self.duel_courant() else {
             return self.fin_de_plan(t, effets);
         };
+        if self.plus_rien_a_apprendre() {
+            self.plan.truncate(self.indice_courant());
+            effets.push(Effet::Journaliser(Entree::PlanEcourte {
+                duel: self.indice_courant() as u32,
+                horodatage_ms: t,
+            }));
+            return self.fin_de_plan(t, effets);
+        }
         let sujet = self.sujet_a_jouer().unwrap_or(duel.sujet);
         if std::mem::take(&mut self.a_retirer) || sujet != duel.sujet {
             // Le duel a été interrompu et la référence entendue : ce qu'on a pu deviner
@@ -692,7 +760,7 @@ impl Deroulement {
     fn fin_de_plan(&mut self, t: u64, effets: &mut Vec<Effet>) {
         let mode_verifie = matches!(
             self.mode,
-            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. } | Mode::Parcours
+            Mode::DuelsEnJeu { .. } | Mode::UneSeuleZone { .. } | Mode::Parcours | Mode::Tournoi
         );
         if mode_verifie && !self.verification_ajoutee && self.resultat().a_des_changements() {
             let duel = DuelPrevu {
@@ -730,6 +798,11 @@ impl Deroulement {
         if self.verification_ajoutee && duel < self.duels_du_plan() {
             self.plan.pop();
             self.verification_ajoutee = false;
+        }
+        // Un plan écourté retrouve ses duels : la réponse défaite l'avait raccourci.
+        if !self.verification_ajoutee {
+            let fin = self.plan_depart.get(self.plan.len()..).unwrap_or_default();
+            self.plan.extend_from_slice(fin);
         }
     }
 
