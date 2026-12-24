@@ -119,6 +119,12 @@ pub enum ErreurControleur {
     BaseAutoEq(#[from] ErreurBase),
     #[error("Ce résultat n’est plus dans la base : refais la recherche.")]
     ResultatAutoEqInconnu,
+    /// La courbe mesurée d'un casque n'a pas pu être téléchargée.
+    #[error("mesure d'un casque : {0}")]
+    MesureAutoEqReseau(ErreurReseau),
+    /// La courbe mesurée est arrivée, mais elle ne se lit pas.
+    #[error("mesure d'un casque illisible")]
+    MesureAutoEqIllisible,
     #[error("Le téléchargement AutoEQ s’est arrêté sur une erreur inattendue.")]
     AutoEqInterrompu,
 }
@@ -1325,7 +1331,7 @@ impl Controleur {
             let nom = import.nom.clone().unwrap_or_else(|| {
                 chemin
                     .file_stem()
-                    .map(|n| n.to_string_lossy().into_owned())
+                    .map(|n| formats::sans_suffixe_squig(&n.to_string_lossy()).to_string())
                     .unwrap_or_else(|| textes::profil_importe(l).to_string())
             });
             let (id, mut annonce) = c.creer_profil_importe(import, nom, nom_format, t)?;
@@ -1384,6 +1390,7 @@ impl Controleur {
     }
 
     fn ecrire_export(&mut self, nom: &str, courbe: &Courbe, format: &str) -> Issue<Option<String>> {
+        let l = self.reglages.langue;
         let (contenu, suffixe) = match format {
             "peace" => (formats::peace::ecrire(courbe), ".peace"),
             "apo" => (formats::equalizer_apo::ecrire(courbe), ".txt"),
@@ -1392,6 +1399,7 @@ impl Controleur {
                 formats::wavelet::exporter(|f| courbe.reponse_db(f), courbe.preampli_db),
                 " GraphicEQ.txt",
             ),
+            "fiche" => (textes::fiche(nom, courbe, l), textes::suffixe_fiche(l)),
             _ => return Err(ErreurControleur::FormatInconnu),
         };
         // Le nom du profil devient un nom de fichier : on retire ce que Windows refuse.
@@ -1416,11 +1424,12 @@ impl Controleur {
             })?;
         Ok(Some(textes::annonce_export(
             &chemin.display().to_string(),
-            self.reglages.langue,
+            l,
         )))
     }
 
-    /// Exporte la version active d'un profil. `format` : « peace », « apo », « autoeq », « wavelet ».
+    /// Exporte la version active d'un profil. `format` : « peace », « apo », « autoeq », « wavelet »,
+    /// ou « fiche » (les valeurs à recopier à la main).
     pub fn exporter_profil(&mut self, id: &str, format: &str) {
         self.tenter(|c| {
             let profil = c.profil(id)?;

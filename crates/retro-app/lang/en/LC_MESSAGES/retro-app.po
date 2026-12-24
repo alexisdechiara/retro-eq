@@ -855,8 +855,8 @@ msgstr "Side rail"
 msgid "Importer et exporter"
 msgstr "Import and export"
 
-msgid "Retro EQ lit les fichiers Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt) et Wavelet (GraphicEQ, reproduit de façon approchée). Les fichiers importés deviennent des profils."
-msgstr "Retro EQ reads Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt) and Wavelet (GraphicEQ, reproduced approximately) files. Imported files become profiles."
+msgid "Retro EQ lit les fichiers Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt), squig.link (Filters.txt) et Wavelet (GraphicEQ, reproduit de façon approchée). Les fichiers importés deviennent des profils."
+msgstr "Retro EQ reads Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt), squig.link (Filters.txt) and Wavelet (GraphicEQ, reproduced approximately) files. Imported files become profiles."
 
 msgid "Exporter le profil actif"
 msgstr "Export the active profile"
@@ -1051,8 +1051,40 @@ msgstr "Your headphones’ name, for example INZONE H9"
 msgid "Mettre à jour la base"
 msgstr "Update the database"
 
-msgid "Téléchargement des réglages de ce casque…"
-msgstr "Downloading this headphone’s settings…"
+msgid "Téléchargement en cours…"
+msgstr "Downloading…"
+
+# ui/ecrans/aide_export.slint
+msgid "AutoEQ se lit aussi dans Poweramp, EasyEffects et squig.link. « À recopier » donne les valeurs à entrer à la main dans une appli sans import : INZONE Hub, Sound Connect, Spotify, SteelSeries Sonar."
+msgstr "AutoEQ files also open in Poweramp, EasyEffects and squig.link. “Copy by hand” gives the values to enter yourself in an app without import: INZONE Hub, Sound Connect, Spotify, SteelSeries Sonar."
+
+# ui/ecrans/profils.slint, ui/ecrans/reglages.slint, ui/ecrans/resultat.slint
+msgid "À recopier"
+msgstr "Copy by hand"
+
+# ui/ecrans/autoeq.slint
+msgid "Ouvrir squig.link"
+msgstr "Open squig.link"
+
+# ui/ecrans/autoeq.slint
+msgid "Voir la courbe"
+msgstr "See the curve"
+
+# ui/ecrans/autoeq.slint
+msgid "squig.link rassemble les mesures d’autres testeurs. Affiche ton casque et une cible, ouvre l’égaliseur du site, lance son « AutoEQ » puis « Export » : Retro EQ importe le fichier obtenu."
+msgstr "squig.link gathers measurements by other reviewers. Show your headphone and a target, open the site’s equalizer, run its “AutoEQ” then “Export”: Retro EQ imports the resulting file."
+
+# ui/ecrans/autoeq.slint
+msgid "{} · mesuré par {}"
+msgstr "{} · measured by {}"
+
+# ui/ecrans/autoeq.slint
+msgid "— la cible d’AutoEQ"
+msgstr "— AutoEQ’s target"
+
+# ui/ecrans/autoeq.slint
+msgid "— ton casque, sans réglage"
+msgstr "— your headphone, without EQ"
 
 msgid "Tape le nom de ton casque. Si plusieurs sources l’ont mesuré, elles apparaissent toutes : à toi de choisir."
 msgstr "Type your headphones’ name. If several sources measured them, they all appear: you choose."

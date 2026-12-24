@@ -183,7 +183,7 @@ export global Resultat {
     callback activer();
     callback revenir-reference();
     callback garder-ancien();                    // ne rien activer, et le dire
-    callback exporter(string);                   // « peace », « apo », « autoeq », « wavelet »
+    callback exporter(string);                   // « peace », « apo », « autoeq », « wavelet », « fiche »
     callback nouveau-test();
 }
 
@@ -337,6 +337,11 @@ export global AutoEq {
     in property <string> erreur: "";
     in property <[LigneAutoEq]> resultats;
     in-out property <string> requete: "";
+    in property <string> mesure-nom: "";         // le casque dont la courbe est affichée ; vide : aucune
+    in property <string> mesure-source: "";
+    in property <string> mesure-courbe: "";
+    in property <string> mesure-cible: "";
+    callback voir-courbe(int);
     callback ouvrir();
     callback fermer();
     callback mettre-a-jour();

@@ -1,0 +1,11 @@
+// La ligne d'aide sous les boutons d'export : quel fichier va dans quelle appli.
+// Partagée par Mes profils, Résultat et Réglages.
+import { Paragraphe } from "../composants.slint";
+
+export component AideExport inherits Paragraphe {
+    font-size: 14px;
+    // Une phrase longue demande par défaut toute sa largeur : elle élargirait
+    // la carte qui la porte. Elle prend plutôt la place qu'on lui laisse.
+    preferred-width: 0px;
+    text: @tr("AutoEQ se lit aussi dans Poweramp, EasyEffects et squig.link. « À recopier » donne les valeurs à entrer à la main dans une appli sans import : INZONE Hub, Sound Connect, Spotify, SteelSeries Sonar.");
+}

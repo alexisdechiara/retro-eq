@@ -1,3 +1,4 @@
+import { AideExport } from "aide_export.slint";
 import { Theme } from "../theme.slint";
 import { Appli, Ecran, Profils, LigneProfil, LigneRangee, AutoEq, Clavier } from "../etat.slint";
 import { PanneauAutoEq } from "autoeq.slint";
@@ -125,7 +126,9 @@ component Detail inherits Carte {
         Bouton { texte: "Equalizer APO"; active => { Profils.exporter(p.id, "apo"); } }
         Bouton { texte: "AutoEQ"; active => { Profils.exporter(p.id, "autoeq"); } }
         Bouton { texte: "Wavelet"; active => { Profils.exporter(p.id, "wavelet"); } }
+        Bouton { texte: @tr("À recopier"); active => { Profils.exporter(p.id, "fiche"); } }
     }
+    if export.ouvert: AideExport { }
 }
 
 // L'Empreinte d'un profil (ticket 28) : les réponses de tous ses tests terminés, regroupées

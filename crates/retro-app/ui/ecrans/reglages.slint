@@ -1,3 +1,4 @@
+import { AideExport } from "aide_export.slint";
 import { Theme } from "../theme.slint";
 import { Titre, TitreSection, Etiquette, Paragraphe, Chiffres, Carte, Bouton, Choix, GenreBouton, Touche, Interrupteur, Separateur, Pastille } from "../composants.slint";
 import { Appli, Ecran, MiseAJour, Reglages, LigneJeu, LigneRaccourci } from "../etat.slint";
@@ -265,7 +266,7 @@ export component EcranReglages inherits VerticalLayout {
     if Reglages.rubrique == 3: Carte {
         TitreSection { contenu: @tr("Importer et exporter"); }
         Separateur { }
-        Paragraphe { text: @tr("Retro EQ lit les fichiers Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt) et Wavelet (GraphicEQ, reproduit de façon approchée). Les fichiers importés deviennent des profils."); }
+        Paragraphe { text: @tr("Retro EQ lit les fichiers Peace (.peace), Equalizer APO (.txt), AutoEQ (ParametricEQ.txt), squig.link (Filters.txt) et Wavelet (GraphicEQ, reproduit de façon approchée). Les fichiers importés deviennent des profils."); }
         HorizontalLayout {
             alignment: start;
             Bouton { texte: @tr("Importer un fichier…"); prefixe: "↧"; active => { Reglages.importer(); } }
@@ -279,7 +280,9 @@ export component EcranReglages inherits VerticalLayout {
             Bouton { texte: "Equalizer APO"; active => { Reglages.exporter("apo"); } }
             Bouton { texte: "AutoEQ"; active => { Reglages.exporter("autoeq"); } }
             Bouton { texte: "Wavelet"; active => { Reglages.exporter("wavelet"); } }
+            Bouton { texte: @tr("À recopier"); active => { Reglages.exporter("fiche"); } }
         }
+        AideExport { }
     }
 
     if Reglages.rubrique == 4: Carte {

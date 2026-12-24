@@ -10,6 +10,7 @@
 use super::*;
 use crate::http::{telecharger, ClientHttp, ClientUreq};
 use retro_core::autoeq_base::{self, BaseAutoEq, EntreeBase, Resultat, URL_INDEX};
+use retro_core::mesure_casque::{self, PointMesure};
 use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -18,6 +19,9 @@ use std::sync::Arc;
 const LIMITE_INDEX: u64 = 8 * 1024 * 1024;
 /// Un réglage fait environ 0,5 Ko : 256 Ko de marge.
 const LIMITE_REGLAGE: u64 = 256 * 1024;
+
+/// Le tableau d'une mesure fait environ 42 Ko : 1 Mo de marge.
+const LIMITE_MESURE: u64 = 1024 * 1024;
 
 /// Où en est la base, pour l'écran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,16 +45,27 @@ pub struct VueResultatAutoEq {
     pub hors_ligne: bool,
 }
 
+/// La courbe mesurée d'un casque, regardée avant de créer (ou non) un profil.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VueMesureAutoEq {
+    pub nom: String,
+    pub source: String,
+    pub plateforme: Option<String>,
+    pub points: Vec<PointMesure>,
+}
+
 /// Le panneau « Chercher mon casque ».
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct VueAutoEq {
     pub etat: EtatBaseAutoEq,
-    /// Un casque est en cours de téléchargement.
+    /// Un casque (ses réglages ou sa courbe) est en cours de téléchargement.
     pub import_en_cours: bool,
     /// « 8 850 casques · mise à jour le 25/11 » ; vide si la base est absente.
     pub resume: String,
     pub requete: String,
     pub resultats: Vec<VueResultatAutoEq>,
+    /// La courbe demandée par « Voir la courbe », jusqu'à la recherche suivante.
+    pub mesure: Option<VueMesureAutoEq>,
     /// Le dernier échec, dans la langue de l'utilisateur ; vide s'il n'y en a pas.
     pub erreur: String,
 }
@@ -59,6 +74,7 @@ pub struct VueAutoEq {
 enum Reponse {
     Index(Result<Vec<u8>, ErreurReseau>),
     Casque(EntreeBase, Result<Vec<u8>, ErreurReseau>),
+    Mesure(EntreeBase, Result<Vec<u8>, ErreurReseau>),
     /// Le fil de travail a paniqué (un bogue) avant de répondre.
     Panne,
 }
@@ -67,6 +83,7 @@ enum Reponse {
 enum Tache {
     Index,
     Casque,
+    Mesure,
 }
 
 /// L'état de la base dans le contrôleur.
@@ -76,6 +93,7 @@ pub(super) struct Etat {
     disque_lu: bool,
     requete: String,
     resultats: Vec<Resultat>,
+    mesure: Option<VueMesureAutoEq>,
     /// Les fichiers de réglages déjà gardés sur ce PC.
     telecharges: HashSet<String>,
     tache: Option<Tache>,
@@ -93,6 +111,7 @@ impl Default for Etat {
             disque_lu: false,
             requete: String::new(),
             resultats: Vec::new(),
+            mesure: None,
             telecharges: HashSet::new(),
             tache: None,
             erreur: String::new(),
@@ -101,6 +120,17 @@ impl Default for Etat {
             reception,
         }
     }
+}
+
+/// Écrit un fichier téléchargé, en créant son dossier. Faux si le disque refuse : ce n'est
+/// qu'une copie, il suffira de retélécharger.
+fn garder(chemin: &Path, octets: &[u8]) -> bool {
+    chemin
+        .parent()
+        .map(std::fs::create_dir_all)
+        .transpose()
+        .and_then(|_| std::fs::write(chemin, octets))
+        .is_ok()
 }
 
 impl Controleur {
@@ -122,6 +152,13 @@ impl Controleur {
         self.dossier_autoeq()
             .join("fichiers")
             .join(entree.nom_de_fichier_garde())
+    }
+
+    fn fichier_mesure(&self, entree: &EntreeBase) -> PathBuf {
+        self.dossier_autoeq()
+            .join("mesures")
+            .join(entree.nom_de_fichier_garde())
+            .with_extension("csv")
     }
 
     /// Ouverture du panneau : relit l'index gardé et la liste des casques déjà téléchargés.
@@ -161,6 +198,7 @@ impl Controleur {
     /// Cherche un casque. Instantané : tout est en mémoire.
     pub fn autoeq_chercher(&mut self, requete: &str) {
         self.autoeq.requete = requete.to_string();
+        self.autoeq.mesure = None;
         self.autoeq.resultats = match &self.autoeq.base {
             Some(base) => autoeq_base::chercher(requete, base),
             None => Vec::new(),
@@ -186,21 +224,7 @@ impl Controleur {
     /// sont déjà sur ce PC, le profil est créé tout de suite et son identifiant rendu ;
     /// sinon ils sont téléchargés, et le profil naît à l'appel de [`Self::autoeq_relever`].
     pub fn autoeq_choisir(&mut self, rang: usize, t: u64) -> Option<String> {
-        if self.autoeq.tache.is_some() {
-            return None;
-        }
-        self.autoeq.erreur.clear();
-        let entree = self
-            .autoeq
-            .resultats
-            .get(rang)
-            .zip(self.autoeq.base.as_ref())
-            .and_then(|(r, base)| base.entrees().get(r.indice))
-            .cloned();
-        let Some(entree) = entree else {
-            self.autoeq_echec(ErreurControleur::ResultatAutoEqInconnu);
-            return None;
-        };
+        let entree = self.autoeq_entree_du_rang(rang)?;
         if let Ok(octets) = std::fs::read(self.fichier_reglage(&entree)) {
             return self.autoeq_creer_profil(&entree, &octets, t, false);
         }
@@ -212,6 +236,70 @@ impl Controleur {
             ));
         });
         None
+    }
+
+    /// Le casque du résultat n° `rang`. `None` si un téléchargement est déjà en cours, ou si
+    /// ce résultat n'existe plus (et alors on le dit).
+    fn autoeq_entree_du_rang(&mut self, rang: usize) -> Option<EntreeBase> {
+        if self.autoeq.tache.is_some() {
+            return None;
+        }
+        self.autoeq.erreur.clear();
+        let entree = self
+            .autoeq
+            .resultats
+            .get(rang)
+            .zip(self.autoeq.base.as_ref())
+            .and_then(|(r, base)| base.entrees().get(r.indice))
+            .cloned();
+        if entree.is_none() {
+            self.autoeq_echec(ErreurControleur::ResultatAutoEqInconnu);
+        }
+        entree
+    }
+
+    /// Montre la courbe mesurée du résultat n° `rang` : tout de suite si elle est déjà sur ce
+    /// PC, sinon après son téléchargement (relevé par [`Self::autoeq_relever`]).
+    pub fn autoeq_voir_courbe(&mut self, rang: usize) {
+        let Some(entree) = self.autoeq_entree_du_rang(rang) else {
+            return;
+        };
+        self.autoeq.mesure = None;
+        // Une copie gardée mais abîmée n'est pas une impasse : on la retélécharge.
+        if let Some(points) = std::fs::read(self.fichier_mesure(&entree))
+            .ok()
+            .and_then(|octets| mesure_casque::lire(&String::from_utf8_lossy(&octets)).ok())
+        {
+            self.autoeq_montrer_mesure(&entree, points);
+            return;
+        }
+        let url = entree.url_mesure();
+        self.lancer(Tache::Mesure, move |telechargeur, envoi| {
+            let _ = envoi.send(Reponse::Mesure(
+                entree,
+                telecharger(&*telechargeur, &url, LIMITE_MESURE),
+            ));
+        });
+    }
+
+    fn autoeq_montrer_mesure(&mut self, entree: &EntreeBase, points: Vec<PointMesure>) {
+        self.autoeq.mesure = Some(VueMesureAutoEq {
+            nom: entree.nom.clone(),
+            source: entree.source.clone(),
+            plateforme: entree.plateforme().map(str::to_string),
+            points,
+        });
+    }
+
+    /// Une mesure est arrivée : on la montre, et on la garde pour la revoir hors ligne.
+    fn autoeq_recevoir_mesure(&mut self, entree: &EntreeBase, octets: &[u8]) {
+        match mesure_casque::lire(&String::from_utf8_lossy(octets)) {
+            Ok(points) => {
+                garder(&self.fichier_mesure(entree), octets);
+                self.autoeq_montrer_mesure(entree, points);
+            }
+            Err(_) => self.autoeq_echec(ErreurControleur::MesureAutoEqIllisible),
+        }
     }
 
     /// Un téléchargement est en cours (le pont ne relève la réponse que dans ce cas).
@@ -264,6 +352,7 @@ impl Controleur {
             self.autoeq_echec(match tache {
                 Tache::Index => ErreurControleur::BaseAutoEqReseau(erreur),
                 Tache::Casque => ErreurControleur::CasqueAutoEqReseau(erreur),
+                Tache::Mesure => ErreurControleur::MesureAutoEqReseau(erreur),
             });
         }
     }
@@ -286,6 +375,14 @@ impl Controleur {
             }
             Reponse::Casque(_, Err(e)) => {
                 self.autoeq_echec(ErreurControleur::CasqueAutoEqReseau(e));
+                None
+            }
+            Reponse::Mesure(entree, Ok(octets)) => {
+                self.autoeq_recevoir_mesure(&entree, &octets);
+                None
+            }
+            Reponse::Mesure(_, Err(e)) => {
+                self.autoeq_echec(ErreurControleur::MesureAutoEqReseau(e));
                 None
             }
             Reponse::Panne => {
@@ -368,13 +465,7 @@ impl Controleur {
     /// Garde les réglages sur le disque pour pouvoir les importer hors ligne. Un échec ici
     /// n'empêche pas l'import : au pire, il faudra retélécharger.
     fn autoeq_garder_reglage(&mut self, entree: &EntreeBase, octets: &[u8]) {
-        let chemin = self.fichier_reglage(entree);
-        let ecrit = chemin
-            .parent()
-            .map(std::fs::create_dir_all)
-            .transpose()
-            .and_then(|_| std::fs::write(&chemin, octets));
-        if ecrit.is_ok() {
+        if garder(&self.fichier_reglage(entree), octets) {
             self.autoeq
                 .telecharges
                 .insert(entree.nom_de_fichier_garde());
@@ -420,8 +511,9 @@ impl Controleur {
         };
         VueAutoEq {
             etat,
-            import_en_cours: self.autoeq.tache == Some(Tache::Casque),
+            import_en_cours: matches!(self.autoeq.tache, Some(Tache::Casque | Tache::Mesure)),
             resume,
+            mesure: self.autoeq.mesure.clone(),
             requete: self.autoeq.requete.clone(),
             resultats,
             erreur: self.autoeq.erreur.clone(),
@@ -675,6 +767,71 @@ Filter 3: ON HSC Fc 10000 Hz Gain -6.9 dB Q 0.70
         assert!(c.depot.charger_profil(&id).is_ok());
     }
 
+    fn mesure() -> String {
+        let mut t = String::from("frequency,raw,smoothed,target\n");
+        for i in 0..30 {
+            t.push_str(&format!("{:.2},0,{i},2\n", 20.0 * 1.25_f64.powi(i)));
+        }
+        t
+    }
+
+    fn url_mesure(c: &mut Controleur) -> String {
+        c.autoeq_chercher("acme studio h9");
+        let indice = c.autoeq.resultats[0].indice;
+        c.autoeq.base.as_ref().unwrap().entrees()[indice].url_mesure()
+    }
+
+    #[test]
+    fn voir_la_courbe_la_telecharge_puis_la_garde_sans_creer_de_profil() {
+        let banc = Banc::nouveau();
+        let mut c = avec_base(&banc);
+        let url = url_mesure(&mut c);
+        assert!(url.ends_with("/Labo%20Beta/over-ear/Acme%20Studio%20H9/Acme%20Studio%20H9.csv"));
+        banc.faux.texte(&url, &mesure());
+        let profils = c.vue_profils().len();
+
+        c.autoeq_voir_courbe(0);
+        assert!(c.vue_autoeq().import_en_cours);
+        assert_eq!(c.autoeq_attendre(T0), None);
+        let m = c.vue_autoeq().mesure.unwrap();
+        assert_eq!(
+            (m.nom.as_str(), m.source.as_str()),
+            ("Acme Studio H9", "Labo Beta")
+        );
+        assert_eq!(m.points.len(), 30);
+        assert_eq!(c.vue_profils().len(), profils);
+
+        // Une nouvelle recherche la referme ; la revoir ne demande plus le réseau.
+        c.autoeq_chercher("acme studio h9");
+        assert!(c.vue_autoeq().mesure.is_none());
+        banc.faux.couper_le_reseau();
+        c.autoeq_voir_courbe(0);
+        assert!(!c.autoeq_occupe());
+        assert!(c.vue_autoeq().mesure.is_some());
+    }
+
+    #[test]
+    fn une_courbe_illisible_ou_absente_est_dite_et_n_est_pas_gardee() {
+        let banc = Banc::nouveau();
+        let mut c = avec_base(&banc);
+        let url = url_mesure(&mut c);
+        banc.faux.texte(&url, "pas un tableau");
+        c.autoeq_voir_courbe(0);
+        c.autoeq_attendre(T0);
+        let vue = c.vue_autoeq();
+        assert!(
+            vue.mesure.is_none() && vue.erreur.contains("illisible"),
+            "{}",
+            vue.erreur
+        );
+        assert!(!banc.dossier.path().join("donnees/autoeq/mesures").exists());
+
+        banc.faux.couper_le_reseau();
+        c.autoeq_voir_courbe(0);
+        c.autoeq_attendre(T0);
+        assert!(c.vue_autoeq().erreur.contains("courbe de ce casque"));
+    }
+
     #[test]
     fn un_casque_deja_telecharge_s_importe_hors_ligne() {
         let banc = Banc::nouveau();
@@ -917,6 +1074,11 @@ Filter 3: ON HSC Fc 10000 Hz Gain -6.9 dB Q 0.70
         }
 
         c.autoeq_chercher("INZONE H9");
+        c.autoeq_voir_courbe(0);
+        c.autoeq_attendre(T0);
+        let mesure = c.vue_autoeq().mesure.expect("la courbe du casque");
+        println!("mesure : {} points", mesure.points.len());
+        assert!(mesure.points.len() > 500);
         assert!(c
             .vue_autoeq()
             .resultats

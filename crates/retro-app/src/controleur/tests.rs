@@ -644,6 +644,36 @@ fn l_export_wavelet_se_reimporte_par_approximation_et_le_dit() {
 }
 
 #[test]
+fn la_fiche_a_recopier_s_ecrit_et_ne_se_reimporte_pas() {
+    let banc = Banc::nouveau();
+    let mut c = banc.ouvrir_autorise();
+    c.exporter_profil_actif("fiche");
+    let annonce = c.prendre_annonce().unwrap();
+    assert!(!annonce.erreur, "{}", annonce.texte);
+    let fichier = banc
+        .dossier
+        .path()
+        .join("exports/Mon profil v1 à recopier.txt");
+    let texte = std::fs::read_to_string(&fichier).unwrap();
+    assert!(texte.contains("INZONE Hub") && texte.contains("SPOTIFY"));
+    assert!(c.importer(&fichier, T0 + 1).is_none());
+}
+
+#[test]
+fn un_fichier_de_squig_link_donne_le_nom_du_casque_au_profil() {
+    let banc = Banc::nouveau();
+    let mut c = banc.ouvrir_autorise();
+    let fichier = banc.dossier.path().join("Acme H9 Filters.txt");
+    std::fs::write(
+        &fichier,
+        "Preamp: -3.0 dB\r\nFilter 1: ON PK Fc 100 Hz Gain 3.0 dB Q 1.000\r\n",
+    )
+    .unwrap();
+    let id = c.importer(&fichier, T0 + 1).unwrap();
+    assert_eq!(banc.depot().charger_profil(&id).unwrap().nom(), "Acme H9");
+}
+
+#[test]
 fn un_fichier_inconnu_ou_absent_donne_un_message_pas_un_plantage() {
     let banc = Banc::nouveau();
     let mut c = banc.ouvrir_autorise();

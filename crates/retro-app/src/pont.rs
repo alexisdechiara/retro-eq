@@ -16,7 +16,7 @@ use crate::controleur::{
     ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive, VueConnaissance,
     VueCorbeille, VueDuels, VueVerification, VueZone,
 };
-use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
+use crate::courbes::{chemin_de_points, chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
 use crate::lecture::Lecture;
 use crate::mini::Mini;
@@ -546,6 +546,18 @@ impl Pont {
         autoeq.set_import_en_cours(vue.import_en_cours);
         autoeq.set_resume(vue.resume.into());
         autoeq.set_erreur(vue.erreur.into());
+        let (mut nom, mut source) = (String::new(), String::new());
+        let (mut courbe, mut cible) = (String::new(), String::new());
+        if let Some(m) = vue.mesure {
+            source = textes::source_et_banc(&m.source, m.plateforme.as_deref());
+            nom = m.nom;
+            courbe = chemin_de_points(m.points.iter().map(|p| (p.frequence_hz, p.mesure_db)));
+            cible = chemin_de_points(m.points.iter().map(|p| (p.frequence_hz, p.cible_db)));
+        }
+        autoeq.set_mesure_nom(nom.into());
+        autoeq.set_mesure_source(source.into());
+        autoeq.set_mesure_courbe(courbe.into());
+        autoeq.set_mesure_cible(cible.into());
         maj(
             &self.modeles.autoeq,
             vue.resultats
@@ -1570,6 +1582,9 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
     }));
     autoeq.on_chercher(agir!(|p, f, requete| {
         p.controleur.autoeq_chercher(&requete);
+    }));
+    autoeq.on_voir_courbe(agir!(|p, f, rang| {
+        p.controleur.autoeq_voir_courbe(rang.max(0) as usize);
     }));
     autoeq.on_choisir(agir!(|p, f, rang| {
         let t = p.maintenant();

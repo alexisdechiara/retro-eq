@@ -527,7 +527,7 @@ fn remplir_empreinte(fenetre: &FenetrePrincipale, l: Langue) {
 }
 
 /// Le panneau de recherche AutoEQ. Les résultats sont de vraies entrées de la base (relevées
-/// le 25/11/2026) ; `RETRO_EQ_DEMO_AUTOEQ` (« absente », « vide », « erreur », « import »)
+/// le 25/11/2026) ; `RETRO_EQ_DEMO_AUTOEQ` (« absente », « vide », « erreur », « import », « courbe »)
 /// montre les autres états pour les captures.
 fn remplir_autoeq(fenetre: &FenetrePrincipale, l: Langue) {
     let autoeq = fenetre.global::<AutoEq>();
@@ -570,6 +570,18 @@ fn remplir_autoeq(fenetre: &FenetrePrincipale, l: Langue) {
         ]
     };
     autoeq.set_resultats(modele(resultats));
+    if etat == "courbe" {
+        // Une courbe inventée : les vraies mesures ne sont pas embarquées (ADR-0013).
+        let forme = |gains| {
+            let c = courbe_10_bandes(gains);
+            chemin_svg(&c)
+        };
+        autoeq.set_mesure_nom("Sony INZONE H9".into());
+        autoeq.set_mesure_source("Rtings (HMS II.3)".into());
+        autoeq
+            .set_mesure_courbe(forme([-2.0, 1.0, 4.0, 3.0, 0.0, -4.0, 3.0, 5.0, 2.0, -3.0]).into());
+        autoeq.set_mesure_cible(forme([5.0, 4.0, 1.0, -1.0, 0.0, 1.0, 6.0, 7.0, 1.0, -6.0]).into());
+    }
 }
 
 /// Les alertes de l'écran Duels et de la mini-fenêtre, choisies avec la variable
