@@ -512,7 +512,7 @@ fn un_clic_sur_une_reponse_de_duel_repond_au_premier_clic() {
     Test::get(&f).on_repondre(move |v| r.borrow_mut().push(v));
     Test::get(&f).set_etat(crate::EtatTest::AttenteReponse);
     Appli::get(&f).set_ecran(Ecran::Duels);
-    clique(&f, "Version B");
+    clique(&f, "B est mieux");
     assert_eq!(*reponses.borrow(), vec![2]);
 }
 
@@ -593,13 +593,63 @@ fn on_repond_a_la_souris_sans_attendre_la_question() {
     Test::get(&f).on_repondre(move |choix| r.borrow_mut().push(choix));
     // Un seul côté entendu : les boutons sont là, mais inactifs.
     Test::get(&f).set_reponse_possible(false);
-    clique(&f, "Version A");
+    clique(&f, "A est mieux");
     assert!(reponses.borrow().is_empty());
     Test::get(&f).set_reponse_possible(true);
-    clique(&f, "Version A");
+    clique(&f, "A est mieux");
     clique(&f, "Pareil");
-    clique(&f, "Version B");
+    clique(&f, "B est mieux");
     assert_eq!(*reponses.borrow(), vec![1, 0, 2]);
+}
+
+#[test]
+fn repondre_dans_la_cassette_ne_la_fait_pas_jouer() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    Test::get(&f).set_reponse_possible(true);
+    let ecoutes = Rc::new(Cell::new(0));
+    let e = ecoutes.clone();
+    Test::get(&f).on_ecouter(move |_| e.set(e.get() + 1));
+    clique(&f, "A est mieux");
+    assert_eq!(
+        ecoutes.get(),
+        0,
+        "le bouton est posé sur la cassette, pas mêlé à elle"
+    );
+}
+
+#[test]
+fn les_actions_rares_du_duel_sont_sous_autres_actions() {
+    let f = fenetre_principale();
+    en_duel(&f, crate::EtatTest::Ecoute);
+    let passes = Rc::new(Cell::new(0));
+    let p = passes.clone();
+    Test::get(&f).on_passer(move || p.set(p.get() + 1));
+    clique(&f, "Autres actions");
+    clique(&f, "Passer ce duel");
+    assert_eq!(passes.get(), 1);
+}
+
+#[test]
+fn la_duree_d_un_passage_se_choisit_a_la_seconde_pres() {
+    let f = fenetre_principale();
+    f.window().set_size(slint::LogicalSize::new(1280., 1600.));
+    Test::get(&f).set_mode_choisi("duels-en-jeu".into());
+    Appli::get(&f).set_ecran(Ecran::NouveauTest);
+    clique(&f, "3 s");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 3);
+    clique(&f, "Personnalisée");
+    assert_eq!(
+        Test::get(&f).get_intervalle_s(),
+        3,
+        "on part de la durée choisie"
+    );
+    clique(&f, "Une seconde de moins");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 3, "jamais moins de 3 s");
+    clique(&f, "Une seconde de plus");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 4);
+    clique(&f, "5 s");
+    assert_eq!(Test::get(&f).get_intervalle_s(), 5);
 }
 
 #[test]

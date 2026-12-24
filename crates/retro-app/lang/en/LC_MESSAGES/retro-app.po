@@ -463,12 +463,6 @@ msgstr "Audio engine (Equalizer APO)"
 msgid "Données de Retro EQ"
 msgstr "Retro EQ data"
 
-msgid "Duel {}"
-msgstr "Duel {}"
-
-msgid "/ {}"
-msgstr "/ {}"
-
 msgid "Source : {}"
 msgstr "Source: {}"
 
@@ -480,15 +474,6 @@ msgstr "A little break?"
 
 msgid "Tu écoutes depuis plus de 40 minutes. Quelques minutes de silence reposent les oreilles et rendent les réponses plus fiables."
 msgstr "You’ve been listening for over 40 minutes. A few minutes of silence rest your ears and make your answers more reliable."
-
-msgid "Prochaine bascule dans"
-msgstr "Next switch in"
-
-msgid "Version A"
-msgstr "Version A"
-
-msgid "Version B"
-msgstr "Version B"
 
 msgid "En pause · appel Discord"
 msgstr "Paused · Discord call"
@@ -672,9 +657,6 @@ msgstr "A longer interval leaves more time to compare, but makes the test longer
 
 msgid "10 s"
 msgstr "10 s"
-
-msgid "20 s"
-msgstr "20 s"
 
 msgid "45 s"
 msgstr "45 s"
@@ -1195,14 +1177,8 @@ msgstr "Duel {} of {}. The test keeps running while you are here."
 msgid "Duel {} sur {}. Ta référence est remise ; ce duel sera rejoué depuis le début."
 msgstr "Duel {} of {}. Your reference is back; this duel will be replayed from the start."
 
-msgid "Déjà un avis ? Réponds sans attendre la fin."
-msgstr "Already sure? Answer without waiting for the end."
-
 msgid "Pour changer de cassette, termine ou arrête d’abord ce test."
 msgstr "To change cassette, finish or stop this test first."
-
-msgid "Prends ton temps : passe de A à B autant que tu veux, puis réponds."
-msgstr "Take your time: switch between A and B as much as you like, then answer."
 
 msgid "Revenir au test"
 msgstr "Back to the test"
@@ -1417,9 +1393,6 @@ msgstr "Redo the practice duel"
 msgid "Fichiers"
 msgstr "Files"
 
-msgid "Lecture"
-msgstr "Playing"
-
 msgid "Écouter"
 msgstr "Listen"
 
@@ -1428,3 +1401,49 @@ msgstr "Quick"
 
 msgid "Précis"
 msgstr "Thorough"
+
+msgid "3 s"
+msgstr "3 s"
+
+msgid "5 s"
+msgstr "5 s"
+
+msgid "Personnalisée"
+msgstr "Custom"
+
+msgid "Une seconde de moins"
+msgstr "One second less"
+
+msgid "Une seconde de plus"
+msgstr "One second more"
+
+msgid "Durée en secondes, de 3 à 120"
+msgstr "Length in seconds, from 3 to 120"
+
+msgid "Duel {} sur {}"
+msgstr "Duel {} of {}"
+
+msgid "A est mieux"
+msgstr "A is better"
+
+msgid "B est mieux"
+msgstr "B is better"
+
+msgid "C’est A"
+msgstr "It’s A"
+
+msgid "C’est B"
+msgstr "It’s B"
+
+msgid "En lecture"
+msgstr "Playing"
+
+msgid "Autres actions"
+msgstr "More actions"
+
+msgid "Réécoute autant que tu veux, réponds quand tu veux."
+msgstr "Listen again as much as you like, answer whenever you want."
+
+msgctxt "unité, secondes"
+msgid "s"
+msgstr "s"
