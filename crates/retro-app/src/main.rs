@@ -14,8 +14,9 @@
 //!   aux réglages enregistrés). Sans elle, `--demo` est en français et l'appli suit ses
 //!   réglages, ou la langue du système au tout premier lancement.
 //!
-//! Variables d'environnement : `RETRO_EQ_DEMO_MAJ` et `RETRO_EQ_DEMO_TEST` (avec `--demo` :
-//! l'état des mises à jour et les alertes du test montrés, voir `demo.rs`),
+//! Variables d'environnement : `RETRO_EQ_DEMO_MAJ`, `RETRO_EQ_DEMO_TEST` et
+//! `RETRO_EQ_DEMO_CONFLIT` (avec `--demo` : l'état des mises à jour, les alertes du test et la
+//! question sur une appli gênante montrés, voir `demo.rs`),
 //! `RETRO_EQ_DONNEES` (dossier de données),
 //! `RETRO_EQ_CONFIG_APO` (dossier `config` d'Equalizer APO, au lieu de le chercher),
 //! `RETRO_EQ_SCENARIO` (suite d'actions d'essai, voir `Pont::jouer_scenario`) et, hors

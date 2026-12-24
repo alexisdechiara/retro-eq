@@ -1982,6 +1982,66 @@ pub fn controle_moteur(
     }
 }
 
+/// `appli` : l'appli gênante ouverte ; `conflit` sans appli : réglage remplacé par on ne sait qui.
+pub fn controle_autres_applis(appli: Option<&str>, conflit: bool, l: Langue) -> TexteControle {
+    match (appli, l) {
+        (Some(nom), Langue::Fr) => controle(
+            &format!("{nom} est ouvert"),
+            "Il peut remplacer ton profil ou s’y ajouter.",
+            "Voir quoi faire",
+        ),
+        (Some(nom), Langue::En) => controle(
+            &format!("{nom} is open"),
+            "It can replace your profile or add to it.",
+            "See what to do",
+        ),
+        (None, _) if conflit => controle(
+            choisir(l, "Ton profil a été remplacé", "Your profile was replaced"),
+            choisir(
+                l,
+                "Une autre appli a changé la configuration d’Equalizer APO.",
+                "Another app changed Equalizer APO’s configuration.",
+            ),
+            choisir(l, "Remettre mon profil", "Restore my profile"),
+        ),
+        (None, _) => controle(
+            choisir(
+                l,
+                "Aucune appli connue ne prend le dessus",
+                "No known app is taking over",
+            ),
+            choisir(
+                l,
+                "Peace, FxSound et SteelSeries Sonar sont fermés.",
+                "Peace, FxSound and SteelSeries Sonar are closed.",
+            ),
+            "",
+        ),
+    }
+}
+
+pub fn annonce_appli_fermee(nom: &str, l: Langue) -> String {
+    match l {
+        Langue::Fr => format!("{nom} est fermé, ton profil est remis."),
+        Langue::En => format!("{nom} is closed and your profile is back."),
+    }
+}
+
+pub fn annonce_appli_ignoree(nom: &str, l: Langue) -> String {
+    match l {
+        Langue::Fr => format!(
+            "Retro EQ ne te parlera plus de {nom}. Pour changer d’avis : Réglages, Diagnostic."
+        ),
+        Langue::En => format!(
+            "Retro EQ won’t mention {nom} again. To change your mind: Settings, Diagnostic."
+        ),
+    }
+}
+
+pub fn annonce_profil_remis(l: Langue) -> &'static str {
+    choisir(l, "Ton profil est remis.", "Your profile is back.")
+}
+
 /// `touches` : les combinaisons choisies, pour dire lesquelles sont prises et quand.
 pub fn controle_raccourcis(
     touches: &Touches,

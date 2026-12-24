@@ -10,6 +10,7 @@
 //! [`Annonce`] (le message en bas de la fenêtre), que le pont vient chercher.
 
 mod autoeq;
+mod conflits;
 mod dates;
 mod debut;
 mod essai;
@@ -312,6 +313,8 @@ pub struct Controleur {
     bilan_verification: Option<verification::DernierBilan>,
     /// Le morceau et les échantillons choisis (voir `sons.rs`).
     sons: sons::Etat,
+    /// Les applis qui prennent le dessus (voir `conflits.rs`).
+    conflits: conflits::Etat,
 }
 
 impl Controleur {
@@ -417,6 +420,7 @@ impl Controleur {
             verification: None,
             bilan_verification: None,
             sons: sons::Etat::default(),
+            conflits: conflits::Etat::default(),
         };
         c.vider_corbeille_perimee(maintenant_ms);
         c.charger_mises_a_jour();

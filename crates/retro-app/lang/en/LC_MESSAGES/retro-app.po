@@ -1428,3 +1428,63 @@ msgstr "Quick"
 
 msgid "Précis"
 msgstr "Thorough"
+
+msgid "Fermeture de {}…"
+msgstr "Closing {}…"
+
+msgid "{} est toujours ouvert"
+msgstr "{} is still open"
+
+msgid "Retro EQ n’arrive pas à fermer {}"
+msgstr "Retro EQ can’t close {}"
+
+msgid "Une autre appli a remplacé ton profil"
+msgstr "Another app replaced your profile"
+
+msgid "{} modifie aussi le son"
+msgstr "{} is also changing the sound"
+
+msgid "{} a remplacé ton profil"
+msgstr "{} replaced your profile"
+
+msgid "{} est ouvert en même temps que Retro EQ"
+msgstr "{} is open at the same time as Retro EQ"
+
+msgid "Ton profil sera remis juste après."
+msgstr "Your profile will be restored right after."
+
+msgid "Il attend peut-être une réponse de ta part, ou s’est seulement réduit. Le forcer l’arrête net : ce que tu n’y as pas enregistré sera perdu."
+msgstr "It may be waiting for an answer from you, or it only minimised itself. Forcing it stops it at once: anything you haven’t saved there will be lost."
+
+msgid "Windows l’en empêche peut-être. Quitte-le depuis son icône près de l’horloge : Retro EQ remettra ton profil."
+msgstr "Windows may be preventing it. Quit it from its icon near the clock: Retro EQ will restore your profile."
+
+msgid "La configuration d’Equalizer APO a changé sans passer par Retro EQ. Retro EQ peut remettre ton profil : les autres réglages sont mis de côté, pas effacés."
+msgstr "Equalizer APO’s configuration changed without going through Retro EQ. Retro EQ can restore your profile: the other settings are set aside, not deleted."
+
+msgid "Ses effets s’ajoutent à ton profil et faussent les duels. Retro EQ ne le ferme pas lui-même, cela pourrait couper le son du PC : quitte-le depuis son icône près de l’horloge."
+msgstr "Its effects add to your profile and skew the duels. Retro EQ won’t close it itself, as that could cut your PC’s sound: quit it from its icon near the clock."
+
+msgid "Ce que tu entends est son réglage, pas le tien. Retro EQ peut fermer {}, puis remettre ton profil."
+msgstr "What you hear is its setting, not yours. Retro EQ can close {}, then restore your profile."
+
+msgid "Les deux règlent le même moteur audio : si tu touches à {}, il remplacera ton profil. Retro EQ peut le fermer pour toi."
+msgstr "Both control the same audio engine: if you change anything in {}, it will replace your profile. Retro EQ can close it for you."
+
+msgid "Remettre mon profil"
+msgstr "Restore my profile"
+
+msgid "Fermer {}"
+msgstr "Close {}"
+
+msgid "Forcer la fermeture"
+msgstr "Force it to close"
+
+msgid "J’ai compris"
+msgstr "Got it"
+
+msgid "Pas maintenant"
+msgstr "Not now"
+
+msgid "Ne plus demander"
+msgstr "Don’t ask again"

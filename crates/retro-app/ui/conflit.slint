@@ -1,0 +1,72 @@
+// La question posée quand une autre appli prend le dessus sur Retro EQ (Peace, FxSound…).
+// Une boîte par-dessus l'écran courant, sous la barre de titre : la fenêtre reste déplaçable.
+
+import { Theme } from "theme.slint";
+import { Bouton, GenreBouton, Carte, TitreSection, Paragraphe } from "composants.slint";
+
+export enum EtapeConflit { aucun, demande, fermeture, resiste, impossible }
+
+// Rempli par Rust (`pont/conflits.rs`).
+export global Conflit {
+    in property <EtapeConflit> etape: EtapeConflit.aucun;
+    in property <string> appli: "";              // vide : on ne sait pas qui a remplacé le réglage
+    in property <bool> fermable: true;           // Retro EQ peut la fermer sans couper le son
+    in property <bool> remplace: false;          // le profil est remplacé en ce moment
+    callback fermer(bool);                       // vrai : de force
+    callback plus-tard();
+    callback ignorer();
+    callback reprendre();
+}
+
+export component BoiteConflit inherits Rectangle {
+    background: Theme.fond.with-alpha(0.85);
+    // Ce qui est dessous ne doit pas recevoir les clics.
+    TouchArea { }
+    portee := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Escape && Conflit.etape != EtapeConflit.fermeture) {
+                Conflit.plus-tard();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    init => { portee.focus(); }
+    Carte {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(parent.width - 48px, 620px);
+        height: self.preferred-height;
+        accessible-role: groupbox;
+        accessible-label: titre.contenu;
+        titre := TitreSection {
+            wrap: word-wrap;
+            contenu: Conflit.etape == EtapeConflit.fermeture ? @tr("Fermeture de {}…", Conflit.appli)
+                : Conflit.etape == EtapeConflit.resiste ? @tr("{} est toujours ouvert", Conflit.appli)
+                : Conflit.etape == EtapeConflit.impossible ? @tr("Retro EQ n’arrive pas à fermer {}", Conflit.appli)
+                : Conflit.appli == "" ? @tr("Une autre appli a remplacé ton profil")
+                : !Conflit.fermable ? @tr("{} modifie aussi le son", Conflit.appli)
+                : Conflit.remplace ? @tr("{} a remplacé ton profil", Conflit.appli)
+                : @tr("{} est ouvert en même temps que Retro EQ", Conflit.appli);
+        }
+        Paragraphe {
+            text: Conflit.etape == EtapeConflit.fermeture ? @tr("Ton profil sera remis juste après.")
+                : Conflit.etape == EtapeConflit.resiste ? @tr("Il attend peut-être une réponse de ta part, ou s’est seulement réduit. Le forcer l’arrête net : ce que tu n’y as pas enregistré sera perdu.")
+                : Conflit.etape == EtapeConflit.impossible ? @tr("Windows l’en empêche peut-être. Quitte-le depuis son icône près de l’horloge : Retro EQ remettra ton profil.")
+                : Conflit.appli == "" ? @tr("La configuration d’Equalizer APO a changé sans passer par Retro EQ. Retro EQ peut remettre ton profil : les autres réglages sont mis de côté, pas effacés.")
+                : !Conflit.fermable ? @tr("Ses effets s’ajoutent à ton profil et faussent les duels. Retro EQ ne le ferme pas lui-même, cela pourrait couper le son du PC : quitte-le depuis son icône près de l’horloge.")
+                : Conflit.remplace ? @tr("Ce que tu entends est son réglage, pas le tien. Retro EQ peut fermer {}, puis remettre ton profil.", Conflit.appli)
+                : @tr("Les deux règlent le même moteur audio : si tu touches à {}, il remplacera ton profil. Retro EQ peut le fermer pour toi.", Conflit.appli);
+        }
+        if Conflit.etape != EtapeConflit.fermeture: HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if Conflit.appli == "": Bouton { texte: @tr("Remettre mon profil"); genre: GenreBouton.principal; active => { Conflit.reprendre(); } }
+            if Conflit.fermable && Conflit.appli != "" && Conflit.etape == EtapeConflit.demande: Bouton { texte: @tr("Fermer {}", Conflit.appli); genre: GenreBouton.principal; active => { Conflit.fermer(false); } }
+            if Conflit.etape == EtapeConflit.resiste: Bouton { texte: @tr("Forcer la fermeture"); genre: GenreBouton.principal; active => { Conflit.fermer(true); } }
+            Bouton { texte: !Conflit.fermable || Conflit.etape == EtapeConflit.impossible ? @tr("J’ai compris") : @tr("Pas maintenant"); active => { Conflit.plus-tard(); } }
+            if Conflit.appli != "" && Conflit.etape == EtapeConflit.demande: Bouton { texte: @tr("Ne plus demander"); genre: GenreBouton.discret; active => { Conflit.ignorer(); } }
+        }
+    }
+}

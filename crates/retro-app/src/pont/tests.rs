@@ -6,7 +6,8 @@
 use super::*;
 use crate::controleur::Options;
 use retro_audio::simule::{
-    BipMuet, CaptureSimulee, DetecteurAppelSimule, PleinEcranFixe, SortiesFixes,
+    ApplicationsSimulees, BipMuet, CaptureSimulee, DetecteurAppelSimule, PleinEcranFixe,
+    SortiesFixes,
 };
 use retro_core::{Commande, Entree, LectureJournal, Refus};
 use retro_engine::MoteurSimule;
@@ -35,6 +36,8 @@ struct Banc {
     fenetre: FenetrePrincipale,
     pont: Rc<RefCell<Pont>>,
     premier_plan: PremierPlanPilote,
+    applications: ApplicationsSimulees,
+    moteur: MoteurSimule,
     _minuteur: slint::Timer,
 }
 
@@ -50,15 +53,17 @@ impl Banc {
             langue_systeme: Langue::Fr,
             langue_imposee: None,
         };
+        let moteur = MoteurSimule::nouveau();
         let mut controleur = Controleur::ouvrir(
             dossier.path().join("donnees"),
-            Box::new(MoteurSimule::nouveau()),
+            Box::new(moteur.clone()),
             options,
             horloge_systeme(),
         )
         .unwrap();
         controleur.autoriser_moteur();
         let premier_plan = PremierPlanPilote::default();
+        let applications = ApplicationsSimulees::default();
         let systeme = Systeme {
             capture: Box::new(CaptureSimulee::new()),
             premier_plan: Box::new(premier_plan.clone()),
@@ -66,6 +71,7 @@ impl Banc {
             plein_ecran: Box::new(PleinEcranFixe(false)),
             sorties: Box::new(SortiesFixes(Vec::new())),
             bip: Box::new(BipMuet::default()),
+            applications: Box::new(applications.clone()),
         };
         let fenetre = FenetrePrincipale::new().unwrap();
         let lecteur = Lecteur::new(retro_audio::simule::sortie_simulee);
@@ -77,6 +83,8 @@ impl Banc {
             fenetre,
             pont,
             premier_plan,
+            applications,
+            moteur,
             _minuteur: minuteur,
         }
     }
@@ -261,4 +269,94 @@ fn une_seconde_instance_ramene_la_fenetre() {
     crate::instance::demander_la_fenetre(&banc.dossier.path().join("donnees"));
     banc.une_seconde();
     assert!(banc.fenetre.window().is_visible());
+}
+
+/// Peace ouvert au démarrage : on demande, on ne ferme qu'après l'accord, et le profil n'est
+/// remis qu'une fois Peace vraiment parti.
+#[test]
+fn peace_est_ferme_apres_accord_puis_le_profil_est_remis() {
+    let banc = Banc::nouveau();
+    let conflit = banc.fenetre.global::<Conflit>();
+    banc.applications.mettre(&["explorer.exe", "Peace.exe"]);
+    banc.moteur.definir_remplace(true);
+    banc.une_seconde();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Demande);
+    assert_eq!(conflit.get_appli(), "Peace");
+    assert!(conflit.get_remplace());
+    assert!(banc.applications.fermetures().is_empty());
+
+    conflit.invoke_fermer(false);
+    assert_eq!(
+        banc.applications.fermetures(),
+        [("Peace.exe".to_string(), false)]
+    );
+    assert_eq!(conflit.get_etape(), EtapeConflit::Fermeture);
+    let avant = banc.moteur.courbes_appliquees().len();
+    banc.une_seconde();
+    banc.une_seconde();
+    assert_eq!(banc.moteur.courbes_appliquees().len(), avant);
+
+    // Toujours là après quelques secondes : on propose de forcer.
+    banc.pont.borrow_mut().avance_ms += 5_000;
+    banc.une_seconde();
+    banc.une_seconde();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Resiste);
+    conflit.invoke_fermer(true);
+    assert_eq!(banc.applications.fermetures().len(), 2);
+    assert!(banc.applications.fermetures()[1].1);
+
+    banc.applications.mettre(&["explorer.exe"]);
+    banc.une_seconde();
+    banc.une_seconde();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Aucun);
+    assert_eq!(banc.moteur.courbes_appliquees().len(), avant + 1);
+    let annonce = banc.fenetre.global::<Appli>().get_annonce();
+    assert!(annonce.contains("Peace est fermé"), "{annonce}");
+}
+
+/// « Ne plus demander » est retenu, et le Diagnostic permet d'y revenir.
+#[test]
+fn ne_plus_demander_se_defait_depuis_le_diagnostic() {
+    let banc = Banc::nouveau();
+    let conflit = banc.fenetre.global::<Conflit>();
+    banc.applications.mettre(&["Peace.exe"]);
+    banc.une_seconde();
+    conflit.invoke_ignorer();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Aucun);
+    assert!(banc.applications.fermetures().is_empty());
+    let reglages = banc.dossier.path().join("donnees/reglages.json");
+    assert!(std::fs::read_to_string(reglages)
+        .unwrap()
+        .contains("Peace.exe"));
+    // Fermé puis rouvert : toujours rien.
+    for ouvertes in [&[][..], &["Peace.exe"][..]] {
+        banc.applications.mettre(ouvertes);
+        banc.une_seconde();
+        banc.une_seconde();
+        assert_eq!(conflit.get_etape(), EtapeConflit::Aucun);
+    }
+
+    let diagnostic = banc.fenetre.global::<Diagnostic>();
+    let rang = diagnostic
+        .get_controles()
+        .iter()
+        .position(|c| c.titre.contains("Peace"))
+        .unwrap();
+    diagnostic.invoke_agir(rang as i32);
+    assert_eq!(conflit.get_etape(), EtapeConflit::Demande);
+}
+
+/// Réglage remplacé sans appli connue : on ne ferme rien, on remet le profil sur demande.
+#[test]
+fn un_remplacement_inconnu_se_repare_sur_demande() {
+    let banc = Banc::nouveau();
+    let conflit = banc.fenetre.global::<Conflit>();
+    banc.moteur.definir_remplace(true);
+    banc.une_seconde();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Demande);
+    assert_eq!(conflit.get_appli(), "");
+    let avant = banc.moteur.courbes_appliquees().len();
+    conflit.invoke_reprendre();
+    assert_eq!(conflit.get_etape(), EtapeConflit::Aucun);
+    assert_eq!(banc.moteur.courbes_appliquees().len(), avant + 1);
 }

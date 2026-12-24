@@ -7,6 +7,7 @@
 
 use crate::textes::{self, TexteControle};
 use retro_audio::{InfoSortie, Traitements};
+use retro_core::conflits::{AppliGenante, Constat};
 use retro_core::Langue;
 use retro_engine::SortieAudio;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,8 @@ pub enum Etat {
 pub enum Cible {
     Lien(&'static str),
     Dossier(PathBuf),
+    /// Repose la question sur cette appli ; `None` : remet le profil remplacé.
+    Conflit(Option<AppliGenante>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +54,8 @@ pub struct Contexte<'a> {
     pub raccourcis_disponibles: bool,
     /// La langue des phrases.
     pub langue: Langue,
+    /// Les applis qui prennent le dessus, constatées en dernier.
+    pub autres_applis: &'a Constat,
 }
 
 pub const LIEN_EQUALIZER_APO: &str = "https://sourceforge.net/projects/equalizerapo/";
@@ -165,6 +170,15 @@ pub fn controles(contexte: &Contexte) -> (Vec<Controle>, String) {
         None,
     ));
 
+    let genante = contexte.autres_applis.ouvertes.first().copied();
+    let conflit = genante.is_some() || contexte.autres_applis.remplace;
+    liste.push(ligne(
+        textes::controle_autres_applis(genante.map(AppliGenante::nom), conflit, contexte.langue),
+        if conflit { Etat::Attention } else { Etat::Ok },
+        // Avant l'accord du premier lancement, il n'y a pas encore de profil à défendre.
+        (conflit && contexte.moteur_autorise).then_some(Cible::Conflit(genante)),
+    ));
+
     let compte = |etat| liste.iter().filter(|c| c.etat == etat).count();
     let bilan = textes::bilan_autotest(
         compte(Etat::Ok),
@@ -211,6 +225,7 @@ mod tests {
             conflits: &[],
             raccourcis_disponibles: true,
             langue: Langue::Fr,
+            autres_applis: Box::leak(Box::default()),
         }
     }
 
@@ -218,14 +233,14 @@ mod tests {
     fn ce_que_l_appli_ne_peut_pas_lire_n_est_jamais_vert() {
         let dossier = tempfile::tempdir().unwrap();
         let (liste, bilan) = controles(&contexte(Some(dossier.path()), 2, true));
-        assert_eq!(liste.len(), 6);
+        assert_eq!(liste.len(), 7);
         assert_eq!(liste[0].etat, Etat::Ok);
         assert_eq!(liste[1].etat, Etat::Ok);
         for controle in &liste[2..5] {
             assert_eq!(controle.etat, Etat::Attention, "{}", controle.titre);
         }
         assert_eq!(liste[5].etat, Etat::Ok);
-        assert_eq!(bilan, "3 bons · 3 à vérifier toi-même");
+        assert_eq!(bilan, "4 bons · 3 à vérifier toi-même");
     }
 
     #[test]
@@ -316,6 +331,29 @@ mod tests {
     }
 
     #[test]
+    fn une_appli_genante_ouverte_est_signalee_avec_de_quoi_agir() {
+        let constat = |ouvertes: &[AppliGenante], remplace| Constat {
+            ouvertes: ouvertes.iter().copied().collect(),
+            remplace,
+        };
+        let derniere = |constat: &Constat, autorise| {
+            let mut c = contexte(None, 2, autorise);
+            c.autres_applis = constat;
+            controles(&c).0.pop().unwrap()
+        };
+        let peace = derniere(&constat(&[AppliGenante::Peace], false), true);
+        assert_eq!(peace.etat, Etat::Attention);
+        assert!(peace.titre.contains("Peace"));
+        assert_eq!(peace.cible, Some(Cible::Conflit(Some(AppliGenante::Peace))));
+        let inconnue = derniere(&constat(&[], true), true);
+        assert_eq!(inconnue.cible, Some(Cible::Conflit(None)));
+        assert_eq!(derniere(&constat(&[], false), true).etat, Etat::Ok);
+        // Avant l'accord, on le dit sans proposer d'agir.
+        let avant = derniere(&constat(&[AppliGenante::Peace], false), false);
+        assert_eq!(avant.cible, None);
+    }
+
+    #[test]
     fn une_sortie_inconnue_du_moteur_est_signalee() {
         let sortie = |id: &str| InfoSortie {
             id: id.to_string(),
@@ -348,6 +386,6 @@ mod tests {
         };
         let (liste, bilan) = controles(&en);
         assert_eq!(liste[0].titre, "Audio output detected");
-        assert_eq!(bilan, "3 good · 3 to check yourself");
+        assert_eq!(bilan, "4 good · 3 to check yourself");
     }
 }
