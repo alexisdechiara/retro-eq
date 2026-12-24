@@ -2,7 +2,7 @@
 
 use crate::touches::Touches;
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Plus court intervalle entre deux bascules (ms) : en dessous, on n'a pas le temps d'écouter.
 pub const INTERVALLE_MIN_MS: u32 = 10_000;
@@ -199,6 +199,9 @@ pub struct ReglagesAppli {
     /// Vérifie une fois par jour, au démarrage, si une version plus récente existe sur
     /// GitHub. Coupé : l'appli ne contacte jamais le réseau de son propre chef.
     pub verifier_mises_a_jour: bool,
+    /// Les applis pour lesquelles l'utilisateur a choisi « Ne plus demander », par nom
+    /// d'exécutable (voir `conflits::AppliGenante`). Un nom inconnu est gardé tel quel.
+    pub applis_ignorees: BTreeSet<String>,
 }
 
 impl Default for ReglagesAppli {
@@ -216,6 +219,7 @@ impl Default for ReglagesAppli {
             egaliseur_coupe: false,
             pause_appels: vrai(),
             verifier_mises_a_jour: vrai(),
+            applis_ignorees: BTreeSet::new(),
         }
     }
 }

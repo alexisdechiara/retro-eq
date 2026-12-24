@@ -11,6 +11,7 @@ pub mod abx;
 pub mod analyse_son;
 pub mod autoeq_base;
 pub mod confiance;
+pub mod conflits;
 pub mod connaissance;
 pub mod depot;
 pub mod deroulement;
