@@ -337,8 +337,8 @@ impl Controleur {
 
     /// La durée d'un passage de A ou B, en secondes. Un échantillon dure 10 s : on change de
     /// version à chaque tour.
-    pub(super) fn intervalle_choisi_s(&self) -> u32 {
-        let secondes = match (self.choix.mode.as_str(), self.sons.bascule) {
+    pub(super) fn intervalle_du_mode_s(&self, mode: &str) -> u32 {
+        let secondes = match (mode, self.sons.bascule) {
             ("echantillons" | "parcours", _) => 10,
             ("musique", BasculeMusique::Secondes(s)) => s,
             ("musique", BasculeMusique::TourDeBoucle) => {

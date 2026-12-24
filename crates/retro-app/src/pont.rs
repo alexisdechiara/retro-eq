@@ -13,8 +13,8 @@
 use crate::autotest::{self, Cible};
 use crate::barre::{Barre, EvenementBarre};
 use crate::controleur::{
-    ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive, VueConnaissance,
-    VueCorbeille, VueDuels, VueVerification, VueZone,
+    AvantApres, ChoixTest, Controleur, EtatBaseAutoEq, EtatTestVue, Proposition, VueArchive,
+    VueConnaissance, VueCorbeille, VueDuels, VueVerification, VueZone,
 };
 use crate::courbes::{chemin_en_tirets, chemin_svg, place_de_zone};
 use crate::http::{ClientHttp, ClientUreq, ErreurHttp};
@@ -95,6 +95,7 @@ struct Modeles {
     barres: Rc<VecModel<f32>>,
     parcours: Rc<VecModel<i32>>,
     echantillons: Rc<VecModel<LigneEchantillon>>,
+    modes: Rc<VecModel<LigneMode>>,
 }
 
 fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>) {
@@ -109,23 +110,25 @@ fn maj<T: Clone + PartialEq + 'static>(modele: &Rc<VecModel<T>>, lignes: Vec<T>)
     }
 }
 
-/// Les cassettes de l'écran « Tester », dans la langue demandée.
-pub fn modeles_de_modes(langue: Langue) -> ModelRc<LigneMode> {
-    ModelRc::new(VecModel::from(
-        textes::modes(langue)
-            .into_iter()
-            .map(|mode| LigneMode {
+/// Les cassettes de l'écran « Tester ». `chiffres` donne les duels et les minutes d'un test,
+/// ou (0, 0) s'il n'existe pas encore.
+pub fn lignes_de_modes(langue: Langue, chiffres: impl Fn(&str) -> (u32, u32)) -> Vec<LigneMode> {
+    textes::modes(langue)
+        .into_iter()
+        .map(|mode| {
+            let (duels, minutes) = chiffres(mode.id);
+            LigneMode {
                 id: mode.id.into(),
                 groupe: mode.groupe.into(),
                 nom: mode.nom.into(),
                 description: mode.description.into(),
                 source: mode.source.into(),
-                duels: mode.duels.into(),
-                duree: mode.duree.into(),
+                duels: duels as i32,
+                minutes: minutes as i32,
                 disponible: mode.disponible,
-            })
-            .collect::<Vec<_>>(),
-    ))
+            }
+        })
+        .collect()
 }
 
 fn textes_modele(lignes: Vec<String>) -> ModelRc<SharedString> {
@@ -231,6 +234,7 @@ impl Pont {
                 barres: Rc::new(VecModel::default()),
                 parcours: Rc::new(VecModel::default()),
                 echantillons: Rc::new(VecModel::default()),
+                modes: Rc::new(VecModel::default()),
             },
             mesure: Mesure::new(BANDES),
             // 30 images par seconde pendant 30 secondes.
@@ -436,6 +440,11 @@ impl Pont {
                 resultat.set_courbe_reference(chemin_en_tirets(&vue.courbe_reference).into());
                 resultat.set_courbe_nouvelle(chemin_svg(&vue.courbe_nouvelle).into());
                 resultat.set_active(vue.active);
+                resultat.set_ecoute(match c.avant_apres() {
+                    None => 0,
+                    Some(AvantApres::Avant) => 1,
+                    Some(AvantApres::Apres) => 2,
+                });
                 resultat.set_recommandee(vue.recommandee);
                 resultat.set_preampli_db(vue.preampli_db as f32);
                 // Écart de volume mesuré (ticket 26). Un modèle neuf à chaque fois : ces
@@ -517,7 +526,7 @@ impl Pont {
         if let Err(erreur) = slint::select_bundled_translation(code) {
             eprintln!("langue : {erreur}");
         }
-        fenetre.global::<Test>().set_modes(modeles_de_modes(langue));
+        self.synchroniser_modes(langue);
         fenetre
             .global::<Egaliseur>()
             .set_noms_bandes(textes_modele(textes::noms_bandes(langue)));
@@ -580,8 +589,16 @@ impl Pont {
         true
     }
 
+    fn synchroniser_modes(&self, langue: Langue) {
+        maj(
+            &self.modeles.modes,
+            lignes_de_modes(langue, |mode| self.controleur.chiffres_du_mode(mode)),
+        );
+    }
+
     fn synchroniser_nouveau_test(&self, fenetre: &FenetrePrincipale) {
         self.synchroniser_sons(fenetre);
+        self.synchroniser_modes(self.controleur.langue());
         let vue = self.controleur.vue_nouveau_test();
         let test = fenetre.global::<Test>();
         test.set_reference(vue.reference.into());
@@ -822,6 +839,13 @@ impl Pont {
         }
 
         self.relever_choix(fenetre);
+        // Quitter l'écran Résultat remet la courbe du jour.
+        if self.controleur.avant_apres().is_some()
+            && fenetre.global::<Appli>().get_ecran() != Ecran::Resultat
+        {
+            self.controleur.arreter_avant_apres(t);
+            self.synchroniser(fenetre);
+        }
         let autoeq_fini = self.relever_autoeq(fenetre, t);
         if agi || autoeq_fini {
             self.synchroniser(fenetre);
@@ -929,6 +953,12 @@ impl Pont {
             }
         } else {
             self.dernier_appel = false;
+            // Le son qui joue sert aussi à mettre « avant » et « après » au même volume.
+            if fenetre.global::<Appli>().get_ecran() == Ecran::Resultat
+                && self.mesure.niveau_db() > -70.0
+            {
+                self.controleur.maj_spectre(self.mesure.spectre().clone());
+            }
         }
         if self.images.is_multiple_of(150) {
             self.synchroniser_sorties(fenetre);
@@ -1372,6 +1402,7 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
             .set_bandes(m.bandes.clone().into());
         let test = fenetre.global::<Test>();
         test.set_journal(m.journal.clone().into());
+        test.set_modes(m.modes.clone().into());
         let sons = fenetre.global::<Sons>();
         sons.set_barres(m.barres.clone().into());
         sons.set_parcours(m.parcours.clone().into());
@@ -1685,6 +1716,15 @@ pub fn brancher(fenetre: &FenetrePrincipale, pont: Pont) -> (Rc<RefCell<Pont>>, 
         let t = p.maintenant();
         p.controleur.revenir_reference(t);
     }));
+    resultat.on_ecouter(agir!(|p, f, lequel| {
+        let t = p.maintenant();
+        let lequel = if lequel == 1 {
+            AvantApres::Avant
+        } else {
+            AvantApres::Apres
+        };
+        p.controleur.ecouter_avant_apres(lequel, t);
+    }));
     resultat.on_exporter(agir!(|p, f, format| {
         p.controleur.exporter_resultat(&format);
     }));
@@ -1819,6 +1859,9 @@ fn fermer(pont: &mut Pont, fenetre: &FenetrePrincipale) {
     if pont.peut_se_reduire() {
         // Fenêtre cachée, on ne saurait plus d'où vient le son.
         pont.controleur.arreter_ecoute();
+        let t = pont.maintenant();
+        pont.controleur.arreter_avant_apres(t);
+        pont.synchroniser(fenetre);
         let _ = fenetre.hide();
     } else {
         pont.quitter();

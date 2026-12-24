@@ -12,6 +12,7 @@ use tempfile::TempDir;
 // Le début d'un test (réduction de bruit, duel d'essai, conseil de pause, touches mortes :
 // tickets 24, 25, 29 et 30) est testé à part, dans `tests/debut.rs`. C'est un module enfant :
 // il se sert du banc d'essai et des outils définis ici.
+mod avant_apres;
 mod debut;
 
 // Les tests des tickets 26 à 28, dans leur propre fichier (`tests/mesures_versions_empreinte.rs`) :

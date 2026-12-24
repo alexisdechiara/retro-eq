@@ -18,7 +18,7 @@ export struct LigneJeu { titre: string, note: string, etat: string, libre: bool,
 export struct LigneAppli { nom: string, duels: int, preference: string }
 export struct LigneEcartVolume { titre: string, ecart: string, detail: string }
 export struct LigneEmpreinte { appli: string, duels: int, tendances: string, confiance: int }
-export struct LigneMode { id: string, groupe: string, nom: string, description: string, source: string, duels: string, duree: string, disponible: bool }
+export struct LigneMode { id: string, groupe: string, nom: string, description: string, source: string, duels: int, minutes: int, disponible: bool }
 
 export struct LigneConnue { nom: string, niveau: int }  // −1 jamais testée, puis comme la confiance
 
@@ -180,6 +180,8 @@ export global Resultat {
     in property <float> preampli-db: 0;
     in property <string> volume: "";             // bilan de l'écart de volume mesuré (ticket 26)
     in property <[LigneEcartVolume]> ecarts-volume; // duels dont l'écart dépasse le seuil
+    in property <int> ecoute: 0;                 // le réglage écouté : 0 aucun, 1 avant, 2 après
+    callback ecouter(int);                       // 1 avant, 2 après ; celui qui joue déjà s'arrête
     callback activer();
     callback revenir-reference();
     callback garder-ancien();                    // ne rien activer, et le dire

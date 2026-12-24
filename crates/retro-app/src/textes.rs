@@ -261,8 +261,6 @@ pub struct TexteMode {
     pub nom: &'static str,
     pub description: &'static str,
     pub source: &'static str,
-    pub duels: &'static str,
-    pub duree: &'static str,
     /// Faux pour les modes prévus après la v1 (ADR-0011) : affichés avec « Bientôt ».
     pub disponible: bool,
 }
@@ -277,14 +275,12 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
     let affiner = choisir(l, "Affiner", "Fine-tune");
     let verifier = choisir(l, "Vérifier", "Verify");
     let pc = source_pc(l);
-    let m = |id, groupe, nom, description, source, duels, duree, disponible| TexteMode {
+    let m = |id, groupe, nom, description, source, disponible| TexteMode {
         id,
         groupe,
         nom,
         description,
         source,
-        duels,
-        duree,
         disponible,
     };
     vec![
@@ -298,8 +294,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "The sound switches by itself while you play, watch or chat on Discord.",
             ),
             pc,
-            "12",
-            "25 min",
             true,
         ),
         m(
@@ -312,8 +306,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A prepared sound for each zone, from deep bass up to air. The most thorough.",
             ),
             choisir(l, "Échantillons préparés", "Prepared samples"),
-            "21",
-            "20 min",
             true,
         ),
         m(
@@ -326,8 +318,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Your favourite track on loop, on the section you pick.",
             ),
             choisir(l, "Ton fichier audio", "Your audio file"),
-            "12",
-            "25 min",
             true,
         ),
         m(
@@ -340,8 +330,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A sound chosen for a single zone: voice, footsteps, cymbals, bass.",
             ),
             choisir(l, "Un échantillon", "One sample"),
-            "6",
-            "6 min",
             true,
         ),
         m(
@@ -354,8 +342,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Know what’s off? The duels only test the treble, or only the bass.",
             ),
             pc,
-            "6",
-            "12 min",
             true,
         ),
         m(
@@ -368,8 +354,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Two profiles head to head, for example Harman against your everyday profile.",
             ),
             pc,
-            "6",
-            "12 min",
             true,
         ),
         m(
@@ -382,8 +366,6 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "A, B, then a random X: can you really tell your profile apart?",
             ),
             pc,
-            "10",
-            "5 min",
             true,
         ),
         m(
@@ -396,11 +378,32 @@ pub fn modes(l: Langue) -> Vec<TexteMode> {
                 "Measures what your ears pick up, zone by zone, to adapt the curve.",
             ),
             choisir(l, "Sons purs", "Pure tones"),
-            "—",
-            "—",
             false,
         ),
     ]
+}
+
+/// Le nom d'une appli tel qu'on le montre. Windows donne celui du fichier : « chrome »,
+/// « VALORANT-Win64-Shipping » (la fin vient d'Unreal Engine et ne dit rien au joueur).
+pub fn nom_appli(fichier: &str) -> String {
+    let nom = ["-Win64-Shipping", "-WinGDK-Shipping", "-Win32-Shipping"]
+        .iter()
+        .find_map(|fin| fichier.strip_suffix(fin))
+        .filter(|nom| !nom.is_empty())
+        .unwrap_or(fichier);
+    // Un nom qui mêle déjà majuscules et minuscules a été choisi : on n'y touche pas. Un sigle
+    // court ou chiffré (« cs2 », « VLC ») s'écrit en capitales.
+    let mele = nom.chars().any(char::is_lowercase) && nom.chars().any(char::is_uppercase);
+    if mele {
+        nom.to_string()
+    } else if nom.chars().count() <= 3 {
+        nom.to_uppercase()
+    } else {
+        let mut lettres = nom.chars();
+        lettres.next().map_or_else(String::new, |premiere| {
+            premiere.to_uppercase().collect::<String>() + &lettres.as_str().to_lowercase()
+        })
+    }
 }
 
 /// Une fréquence lisible : « 250 Hz », « 2 kHz ». Le séparateur décimal suit la langue.
@@ -429,9 +432,19 @@ pub fn plage_zone(zone: Zone, l: Langue) -> String {
     }
 }
 
+/// Les minutes d'un test : six passages par duel.
+pub fn minutes_test(nombre_duels: u32, intervalle_s: u32) -> u32 {
+    (nombre_duels * 6 * intervalle_s).div_ceil(60)
+}
+
+/// Les minutes d'un test à l'aveugle, à raison d'un essai par demi-minute.
+pub fn minutes_verification(essais: u32) -> u32 {
+    essais.div_ceil(2)
+}
+
 /// Résumé de la durée d'un test : « 12 duels · environ 24 min · bascule toutes les 20 s ».
 pub fn duree_test(nombre_duels: u32, intervalle_s: u32, l: Langue) -> String {
-    let minutes = (nombre_duels * 6 * intervalle_s).div_ceil(60);
+    let minutes = minutes_test(nombre_duels, intervalle_s);
     let bascule = if intervalle_s >= 60 && intervalle_s.is_multiple_of(60) {
         format!("{} min", intervalle_s / 60)
     } else {
@@ -496,7 +509,7 @@ pub fn nom_mode(id: &str, zone: Option<Zone>, autre_profil: &str, l: Langue) -> 
 
 /// Un essai prend une trentaine de secondes : écouter A, B, X, et y revenir une fois.
 pub fn duree_verification(essais: u32, l: Langue) -> String {
-    let minutes = essais.div_ceil(2);
+    let minutes = minutes_verification(essais);
     match l {
         Langue::Fr => format!("{essais} essais · environ {minutes} min · à ton rythme"),
         Langue::En => format!("{essais} trials · about {minutes} min · at your own pace"),

@@ -123,9 +123,6 @@ msgstr "X is B"
 msgid "X, c’est…"
 msgstr "X is…"
 
-msgid "{} essais · {}"
-msgstr "{} trials · {}"
-
 msgid "{} joue"
 msgstr "{} is playing"
 
@@ -931,14 +928,8 @@ msgstr "SIDE A"
 msgid "Bientôt"
 msgstr "Soon"
 
-msgid "{} duels · {}"
-msgstr "{} duels · {}"
-
 msgid "Aucun test n’est disponible pour le moment."
 msgstr "No test is available right now."
-
-msgid "Lancer"
-msgstr "Start"
 
 msgid "Ce qui sort de ton casque en ce moment : le niveau du signal et le spectre du son, avec ta courbe d’égaliseur par-dessus."
 msgstr "What comes out of your headset right now: the signal level and the sound spectrum, with your equalizer curve on top."
@@ -948,18 +939,6 @@ msgstr "Signal level"
 
 msgid "Crête"
 msgstr "Peak"
-
-msgid "À tes oreilles"
-msgstr "At your ears"
-
-msgid "Estimé"
-msgstr "Estimated"
-
-msgid "Volume perçu"
-msgstr "Perceived loudness"
-
-msgid "C’est une estimation : l’appli ne peut pas connaître le niveau réel de son à ton oreille, qui dépend du volume de ton casque et de sa sensibilité."
-msgstr "This is an estimate: the app can’t know the actual sound level at your ear, which depends on your headset’s volume and sensitivity."
 
 msgid "Ce que tu entends"
 msgstr "What you hear"
@@ -1384,9 +1363,6 @@ msgstr "Update available: see what changes"
 msgid "Les changements sont enregistrés tout de suite."
 msgstr "Changes are saved right away."
 
-msgid "Choisis un profil pour voir ses versions."
-msgstr "Pick a profile to see its versions."
-
 msgid "Refaire le duel d’essai"
 msgstr "Redo the practice duel"
 
@@ -1447,3 +1423,36 @@ msgstr "Listen again as much as you like, answer whenever you want."
 msgctxt "unité, secondes"
 msgid "s"
 msgstr "s"
+
+msgid "Active celui que tu veux entendre, ou choisis-en un pour voir ses versions."
+msgstr "Activate the one you want to hear, or pick one to see its versions."
+
+msgid "Activer {}"
+msgstr "Activate {}"
+
+msgid "{} duels · {} min"
+msgstr "{} duels · {} min"
+
+msgid "{} essais · {} min"
+msgstr "{} trials · {} min"
+
+msgid "Préparer ce test"
+msgstr "Set up this test"
+
+msgid "Choisir un autre test"
+msgstr "Choose another test"
+
+msgid "Écouter avant"
+msgstr "Hear before"
+
+msgid "Écouter après"
+msgstr "Hear after"
+
+msgid "Lance un son que tu connais, puis passe de l’un à l’autre."
+msgstr "Play a sound you know, then switch between the two."
+
+msgid "Les deux sont au même volume. Reclique pour arrêter : rien n’est encore activé."
+msgstr "Both are at the same volume. Click again to stop: nothing is activated yet."
+
+msgid "Volume perçu (estimé)"
+msgstr "Perceived volume (estimated)"
